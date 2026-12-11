@@ -508,18 +508,6 @@ class yzlhLib {
 
         return result;
     };
-    yzlhSetColor2(...args) {
-        let str = '', changeStyle = false;
-        for(const arg of args) {
-            if(typeof arg ==='string') {
-                str = arg
-            } else if(typeof arg === 'boolean') {
-                changeStyle = arg;
-            }
-        }
-        const result = extLib.yzlhSetColor(str);
-        return !changeStyle ? result : '<span style="font-family: yuanli; font-size: smaller">' + result + '</span>'
-    };
     yzlhSkillTips(...args) {
         let str1, str2, isBlue = true;
         const getStrs = args.filter(arg => typeof arg === 'string');
@@ -527,7 +515,11 @@ class yzlhLib {
             str1 = '无效参数';
             str2 = '无效参数';
         } else if(getStrs.length === 1) {
-            str1 = get.translation(getStrs[0]);
+            if(lib.skill[getStrs[0]] || lib.card[getStrs[0]]) {
+                str1 = `〖${get.translation(getStrs[0])}〗`;
+            } else {
+                str1 = get.translation(getStrs[0]);
+            }
             str2 = get.translation(getStrs[0] + '_info');
         } else {
             str1 = getStrs[0];
