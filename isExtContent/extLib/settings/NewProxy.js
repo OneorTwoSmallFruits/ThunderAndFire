@@ -606,10 +606,13 @@ const NewProxy = {
                 if(!translate) return;
                 for(const name in translate) {
                     if(name.endsWith('_info')) {
-                        lib.translate[name] = translate[name].replace(
-                            /<noname-poptip poptip = ([^>]+)><\/noname-poptip>/g,
-                            (match, id) => extLib.yzlhSkillTips(id)
-                        );
+                        const skillName = name.replace('_info','');
+                        if(lib.skill[skillName] || lib.card[skillName]) {
+                            lib.translate[name] = translate[name].replace(
+                                /<noname-poptip poptip = ([^>]+)><\/noname-poptip>/g,
+                                (match, id) => extLib.yzlhSkillTips(id)
+                            );
+                        }
                     } else {
                         if(lib.skill[name] && lib.skill[name].derivation) {
                             if(name === 'waterjiaoman') {
