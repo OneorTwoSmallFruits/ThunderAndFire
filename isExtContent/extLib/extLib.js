@@ -460,8 +460,7 @@ class yzlhLib {
             plainText = plainText.substring(0, range.start) + plainText.substring(range.end);
         });
 
-        const skillsTypes_old = ["势力转换技","非锁定技","锁定技","主公技","限定技","觉醒技","转换技","隐匿技","宗族技","势力技","使命技","蓄力技","阵法技","主将技","副将技","君主技","蓄能技","Charlotte","昂扬技","持恒技","连招技","威主技","战场技","衍生技","羁绊技","神隐技","状态技","光环技","绝恒技"];
-        const skillsTypes = [];
+        const skillsTypes = ["势力转换技","非锁定技","锁定技","主公技","限定技","觉醒技","转换技","隐匿技","宗族技","势力技","使命技","蓄力技","阵法技","主将技","副将技","君主技","蓄能技","Charlotte","昂扬技","持恒技","连招技","威主技","战场技","衍生技","羁绊技","神隐技","状态技","光环技","绝恒技"];
         const blackSymbols = ["♠", "♣"];  // #0088CC
         const redSymbols = ["♥", "♦"];    // #FF2400
         const letters = ["X", "Y", "Z"];   // #0088CC
