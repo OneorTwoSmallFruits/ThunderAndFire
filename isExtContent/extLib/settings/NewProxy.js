@@ -619,7 +619,6 @@ const NewProxy = {
                             }
                         }
                         if(lib.dynamicTranslate[name]){
-                            console.log(name, lib.dynamicTranslate[name]);
                             const originalFunc = lib.dynamicTranslate[name];
                             lib.dynamicTranslate[name] = new Proxy(originalFunc, {
                                 apply(target, thisArg, argumentsList) {
