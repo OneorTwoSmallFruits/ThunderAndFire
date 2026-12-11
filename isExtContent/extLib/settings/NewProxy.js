@@ -618,6 +618,23 @@ const NewProxy = {
                                 lib.skill[name].derivation = [];
                             }
                         }
+                        if(lib.dynamicTranslate[name]){
+                            console.log(name, lib.dynamicTranslate[name]);
+                            const originalFunc = lib.dynamicTranslate[name];
+                            lib.dynamicTranslate[name] = new Proxy(originalFunc, {
+                                apply(target, thisArg, argumentsList) {
+                                    const result = Reflect.apply(target, thisArg, argumentsList);
+                                    if(typeof result === 'string') {
+                                        return result.replace(
+                                            /<noname-poptip poptip = ([^>]+)><\/noname-poptip>/g,
+                                            (match, id) => extLib.yzlhSkillTips(id)
+                                        );
+                                    } else {
+                                        return result;
+                                    }
+                                }
+                            });
+                        }
                     }
                 }
             };
