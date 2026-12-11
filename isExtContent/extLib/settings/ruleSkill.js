@@ -879,6 +879,7 @@ const ruleSkills = {
             const filterFunc = (cards) => {
                 if(!cards || !Array.isArray(cards) || !cards.length) return false;
                 return cards.some(card => {
+                    if(!card.isFake) return false;
                     const id = card._cardid;
                     if(id && typeof id === "string") {
                         return allCards.some(card => card.cardid === id);
@@ -889,30 +890,48 @@ const ruleSkills = {
             return filterFunc(cards) || filterFunc(card.cards);
         },
         async content(event, trigger, player) {
-            const card = trigger.card, cards = trigger.cards;
-            const cardsx = card.cards;
-            const allCards = extGet.cardsForm(['allPile','hesjx']);
-            const changeCards = (cards) => {
-                if(!cards || !Array.isArray(cards) || !cards.length) return;
-                for (let i = 0; i < cards.length; i++) {
-                    const card = cards[i];
-                    const id = card._cardid;
-                    if(id && typeof id === "string") {
-                        const cardx = allCards.find(card => card.cardid === id);
-                        if(cardx) {
-                            cards[i] = cardx;
-                            const owner = get.owner(cardx);
-                            if(owner) owner.$throw(cardx);
+            game.broadcastAll(async function(extGet, trigger, player) {
+                const card = trigger.card, cards = trigger.cards;
+                const allCards = extGet.cardsForm(['allPile','hesjx']);
+                /**@type {string[]} */
+                const allSkills = game.expandSkills(player.getSkills(null));
+                const changeCards = async (cards, callBack = false) => {
+                    if(!cards || !Array.isArray(cards) || !cards.length) return;
+                    for (let i = 0; i < cards.length; i++) {
+                        const card = cards[i];
+                        if(!card.isFake) continue;
+                        const id = card._cardid;
+                        if(id && typeof id === "string") {
+                            const cardx = allCards.find(card => card.cardid === id);
+                            if(cardx) {
+                                const owner = get.owner(cardx);
+                                if(owner && callBack) await owner.$throw(cardx);
+                                if(callBack) {
+                                    for(const skill of allSkills) {
+                                        const info = get.info(skill);
+                                        if(!info || !info.ai || !info.ai.updateCards) continue;
+                                        if(typeof info.ai.updateCards !== 'function') continue;
+                                        const useFakeCard = info.ai.useFakeCard;
+                                        if(useFakeCard && typeof useFakeCard === 'function') {
+                                            await useFakeCard(skill, trigger, player, {
+                                                card: cardx,
+                                                fakeCard: card, 
+                                                tags: card.gaintag, 
+                                                target: owner, 
+                                            });
+                                        }
+                                    }
+                                }
+                                cards[i] = cardx;
+                            }
                         }
                     }
-                }
-            };
-            game.broadcastAll(function(changeCards, cards, cardsx) {
-                changeCards(cards);
-                changeCards(cardsx);
+                };
+                await changeCards(cards, true);
+                await changeCards(card.cards, false);
                 game.updateRoundNumber();
                 game.delayx();
-            }, changeCards, cards, cardsx);
+            }, extGet, trigger, player);
         },
         "_priority": Infinity,
     },
