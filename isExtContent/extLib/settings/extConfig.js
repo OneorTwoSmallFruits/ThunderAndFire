@@ -297,7 +297,7 @@ import {
  * @property {number|(skill: string, player: Player)=>number} [dyingNum] - ；令自身濒死临界值设定为谋个数值，该数值为设定初始值。规则：濒死临界值小于玩家的最大体力值上限，无下限。
  * @property {Skill} [changeCards] - ；(简化高达绝境写法)
  * @property {(skill: string, event: GameEvent, player: Player)=>void} [updateCards] ；(更新手牌)
- * @property {(skill: string, event: GameEvent, player: Player, result: {card: Card, fakeCard: Card, tags: string[], target: Player})=>void} [useFakeCard] ；(使用拷贝牌的回调，必须有updateCards属性才执行)
+ * @property {(skill: string, event: GameEvent, player: Player, result: {card: Card, fakeCard: Card, tags: string[], target: Player|undefined})=>void} [useFakeCard] ；(使用拷贝牌的回调，必须有updateCards属性才执行)
  * @property {number|(skill: string, player: Player)=>number} [setMaxHp] - ；(简化固定最大生命值设定)
  * @property {boolean} [noTurnover] - 不能被翻面 - 银竹离火扩展已添加对应功能。
  * @property {boolean} [noLink] - 不能被横置，有全局AI策略不用在技能上重复写 - 银竹离火扩展已添加对应功能。
