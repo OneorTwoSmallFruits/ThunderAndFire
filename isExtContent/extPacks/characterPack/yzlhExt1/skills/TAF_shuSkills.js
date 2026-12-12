@@ -1651,6 +1651,7 @@ export const TAF_shuSkills = {
             }
             return false
         },
+        yzlhViewAs:['TAF_huoshan'],
         viewAs: function (cards, player) {
             if (cards.length) {
                 /**@type {VCard[]} */
