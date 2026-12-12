@@ -1272,6 +1272,7 @@ export const TAF_weiSkills = {
                 return player.hasEnabledSlot(3) || player.hasEnabledSlot(4);
             }
         },
+        yzlhViewAs:['TAF_leishan'],
         async content(event, trigger, player) {
             const Time = event.triggername;
             if (Time == "useCardBefore") {
