@@ -232,7 +232,7 @@ const ruleSkills = {
                 const name = get.name(card, player);
                 const natureShanNames = ["TAF_leishan", "TAF_huoshan", "TAF_bingshan"];
                 if (!natureShanNames.includes(name)) return false;
-                return lib.filter.cardEnabled(card, player, "forceEnable") && extGame.checkPlayerHasUsableyzlhCard(player, name);
+                return lib.filter.cardEnabled(card, player, "forceEnable");
             });
             next.set( "respondTo", [trigger.player, trigger.card] );
             next.set("natureShanAI", (item) => {
@@ -241,7 +241,7 @@ const ruleSkills = {
                 const natureShanNames = ["TAF_leishan", "TAF_huoshan", "TAF_bingshan"];
                 /**@type {Card[]} */
                 const allCards = player.getHasAllCards('hes',true);
-                const natureShanCards = allCards.filter(card => natureShanNames.includes(get.name(card, player)) && extGame.checkPlayerHasUsableyzlhCard(player, get.name(card, player)) && lib.filter.cardEnabled(card, player, "forceEnable"));
+                const natureShanCards = allCards.filter(card => natureShanNames.includes(get.name(card, player)) && lib.filter.cardEnabled(card, player, "forceEnable"));
                 const getCanRespondCards = allCards.filter(card => !natureShanCards.includes(card) && player.canRespond(trigger.getParent("useCard"), card));
                 const natureShanBasicAI = (natureShan) => {
                     let eff = 0;
@@ -346,7 +346,7 @@ const ruleSkills = {
             next.set("prompt", extFunction.setColor("是否对所有角色使用【倒转乾坤】？"));
             next.set("filterCard", function (card, player) {
                 if (get.name(card, player) != "TAF_daozhuanqiankun") return false;
-                return lib.filter.cardEnabled(card, player, "forceEnable") && extGame.checkPlayerHasUsableyzlhCard(player, "TAF_daozhuanqiankun");
+                return lib.filter.cardEnabled(card, player, "forceEnable");
             });
             next.set("ai1", function (item) {
                 /**
