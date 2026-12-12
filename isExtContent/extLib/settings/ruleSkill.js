@@ -2,6 +2,18 @@ import { lib, game, ui, get, ai, _status } from "../../../../../noname.js";
 import { Card, Character, GameEvent, Player, VCard} from '../../../../../noname/library/element/index.js';
 import { extLib, extFunction, extGame, extGet, extSkin} from "../../main.js";
 /** @typedef {import('./extConfig.js').Skill} extSkill */
+/**
+ * 判断一张牌是否处于被禁用状态（读取引擎各禁卡表：单机当前模式、联机、对局内），与建牌堆时的禁卡过滤同源。
+ * @param { string } name 卡牌id
+ * @returns { boolean }
+ */
+const TAF_isBannedCard = function (name) {
+    if (typeof name !== "string" || !name) return false;
+    if (Array.isArray(lib.config.bannedcards) && lib.config.bannedcards.includes(name)) return true;
+    if (Array.isArray(lib.configOL?.bannedcards) && lib.configOL.bannedcards.includes(name)) return true;
+    if (Array.isArray(game.bannedcards) && game.bannedcards.includes(name)) return true;
+    return false;
+};
 /** @type {Object<string, extSkill>}*/
 const ruleSkills = {
     //------------卡牌或技能设定规则 ---------/
@@ -213,15 +225,15 @@ const ruleSkills = {
             const key = event._neutralized;
             if (key && key === true) return false;
             if (event.directHit || !get.tag(event.card, "damage") || get.tag(event.card, "damage") < 1) return false;
-            const natureShans = ["TAF_leishan", "TAF_huoshan", "TAF_bingshan"];
+            const natureShans = ["TAF_leishan", "TAF_huoshan", "TAF_bingshan"].filter(item => !TAF_isBannedCard(item));
             return natureShans.some(item => player.hasUsableCard(item));
         },
         async content(event, trigger, player) {
             const getPrompt = () => {
                 let namelist = [];
-                if (player.hasUsableCard("TAF_leishan")) namelist.push("雷闪");
-                if (player.hasUsableCard("TAF_huoshan")) namelist.push("火闪");
-                if (player.hasUsableCard("TAF_bingshan")) namelist.push("冰闪");
+                if (!TAF_isBannedCard("TAF_leishan") && player.hasUsableCard("TAF_leishan")) namelist.push("雷闪");
+                if (!TAF_isBannedCard("TAF_huoshan") && player.hasUsableCard("TAF_huoshan")) namelist.push("火闪");
+                if (!TAF_isBannedCard("TAF_bingshan") && player.hasUsableCard("TAF_bingshan")) namelist.push("冰闪");
                 const str = extFunction.setColor("「"+ namelist.join("丨") + "」");
                 return "是否使用"+ str +"响应" + get.translation(trigger.player) + "使用的" + get.translation(trigger.card) + "？";
             };
@@ -229,6 +241,7 @@ const ruleSkills = {
             next.set("type", "natureShan");
             next.set("prompt", getPrompt());
             next.set("filterCard", function (card, player) {
+                if (TAF_isBannedCard(get.name(card, player))) return false;
                 if (get.name(card, player) !== "TAF_leishan" && get.name(card, player) !== "TAF_huoshan" && get.name(card, player) !== "TAF_bingshan") return false;
                 return lib.filter.cardEnabled(card, player, "forceEnable");
             });
@@ -239,7 +252,7 @@ const ruleSkills = {
                 const natureShanNames = ["TAF_leishan", "TAF_huoshan", "TAF_bingshan"];
                 /**@type {Card[]} */
                 const allCards = player.getHasAllCards('hes',true);
-                const natureShanCards = allCards.filter(card => natureShanNames.includes(get.name(card, player)) && lib.filter.cardEnabled(card, player, "forceEnable"));
+                const natureShanCards = allCards.filter(card => natureShanNames.includes(get.name(card, player)) && !TAF_isBannedCard(get.name(card, player)) && lib.filter.cardEnabled(card, player, "forceEnable"));
                 const getCanRespondCards = allCards.filter(card => !natureShanCards.includes(card) && player.canRespond(trigger.getParent("useCard"), card));
                 const natureShanBasicAI = (natureShan) => {
                     let eff = 0;
@@ -336,6 +349,7 @@ const ruleSkills = {
         forced: true,
         cardSkill: true,
         filter: function (event, player, name) {
+            if (TAF_isBannedCard("TAF_daozhuanqiankun")) return false;
             return player.hasUsableCard("TAF_daozhuanqiankun");
         },
         async content(event, trigger, player) {
@@ -343,6 +357,7 @@ const ruleSkills = {
             next.set("type", "daozhuanqiankun");
             next.set("prompt", extFunction.setColor("是否对所有角色使用【倒转乾坤】？"));
             next.set("filterCard", function (card, player) {
+                if (TAF_isBannedCard(get.name(card, player))) return false;
                 if (get.name(card) != "TAF_daozhuanqiankun") return false;
                 return lib.filter.cardEnabled(card, player, "forceEnable");
             });
