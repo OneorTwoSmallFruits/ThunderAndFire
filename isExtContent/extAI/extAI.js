@@ -41,7 +41,7 @@ class yzlhAI {
         if(!hasViewAs) {
             return cards.filter(filterEnabled);
         } else {
-            const viewAs = extGet.viewAsCards();
+            const viewAs = [... new Set(extGet.viewAsCards().concat(extGet.yzlhViewAs()))];
             const getViewAs = [];
             for(const Vcard of viewAs) {
                 const name = get.name(Vcard, player);
