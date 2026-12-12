@@ -1537,6 +1537,43 @@ class yzlhGame {
         return [lib.commonArea, _status[pile1], _status[pile2], ui[pile1], ui[pile2]];
     };
     /**
+     * 判断一张牌是否处于被禁用状态（读取引擎各禁卡表：单机当前模式、联机、对局内），与建牌堆时的禁卡过滤同源。
+     * @param { string } name 卡牌id
+     */
+    checkIsBannedCard(name){
+        if (typeof name !== "string" || !name) return false;
+        if (Array.isArray(lib.config.bannedcards) && lib.config.bannedcards.includes(name)) return true;
+        if (Array.isArray(lib.configOL?.bannedcards) && lib.configOL.bannedcards.includes(name)) return true;
+        if (Array.isArray(game.bannedcards) && game.bannedcards.includes(name)) return true;
+        return false;
+    };
+    /**
+     * 检查玩家是否：有可用的《银竹离火》衍生卡
+     * @param {Player} player 
+     * @param {string} name 卡牌id
+     */
+    checkPlayerHasUsableyzlhCard(player, name){
+        if(!player || get.itemtype(player) !== 'player') return false;
+        if(!name || typeof name !== "string") return false;
+        const bool = player.hasUsableCard(name);
+        if(typeof bool !== 'boolean' || !bool) return false;
+        /**@type {string[]} */
+        const allSkills = game.expandSkills(player.getSkills(null));
+        const bool2 = allSkills.some(skill => {
+            const info = get.info(skill);
+            if(!info || !info.yzlhViewAs) return false;
+            const result = info.yzlhViewAs;
+            if(typeof result === 'string') {
+                return result === name;
+            } else if(Array.isArray(result)) {
+                return result.includes(name);
+            }
+            return false;
+        });
+        if(bool2) return true;
+        return !extGame.checkIsBannedCard(name);
+    };
+    /**
      * 检查技能是否是领域技
      * @param {string} skill 
      * @param {Player} player 
