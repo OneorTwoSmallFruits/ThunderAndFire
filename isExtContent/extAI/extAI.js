@@ -41,29 +41,16 @@ class yzlhAI {
         if(!hasViewAs) {
             return cards.filter(filterEnabled);
         } else {
-            const hasNames = [... new Set(cards.map(card => card.name))].filter(i => typeof i === 'string');
-            const viewAs = [];
-            /**@type {Map<string, VCard[]>} */
-            const ViewAsByName = extLib.countMap['allViewAsByName'];
-            if(ViewAsByName && ViewAsByName.size) {
-                for(const [name, vcardGroup] of ViewAsByName) {
-                    if(hasNames.includes(name)) continue;
-                    if(!player.hasUsableCard(name)) continue;
-                    for(let i = 0; i < vcardGroup.length; i++) {
-                        viewAs.push(vcardGroup[i]);
-                    }
-                }
-            } else {
-                /**@type {VCard[]} */
-                const vCards = extLib.countMap['allViewAs'] || [];
-                for(const Vcard of vCards) {
-                    const name = Vcard.name;
-                    if(hasNames.includes(name)) continue;
-                    if(!player.hasUsableCard(name)) continue;
-                    viewAs.push(Vcard);
-                }
+            const viewAs = extGet.viewAsCards();
+            const getViewAs = [];
+            for(const Vcard of viewAs) {
+                const name = get.name(Vcard, player);
+                const nature = get.nature(Vcard, player);//何时本体加入卡牌对象的判断啊
+                if(cards.some(card => get.name(card, player) === name)) continue;
+                if(!extGame.checkPlayerHasUsableyzlhCard(player, name)) continue;
+                getViewAs.push(Vcard);
             }
-            return cards.concat(viewAs).filter(filterEnabled);
+            return cards.concat(getViewAs).filter(filterEnabled);
         }
     };
     /**
