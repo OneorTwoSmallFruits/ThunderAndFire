@@ -1058,10 +1058,10 @@ const TAF_shenhua_skill = {
     //神姜维
     fireguxuan: {
         audio: "ext:银竹离火/audio/character/skill:2",
-        skillInfo: '你的手牌上限始终为已损失体力值数；当你成为其他角色使用锦囊牌的目标后，你可弃置自身每个区域至多一张牌，然后选择弃置(若自身弃置了至少两张牌，则可失去一点体力将弃置改为获得)场上其他角色对应区域一张牌。',
         mod: {
-            maxHandcardFinal: function (player, num) {
-                return player.getDamagedHp() || 0;
+            maxHandcardFinal:(player, num) => {
+                const dHp = Math.abs(player.maxHp - player.hp);
+                return Math.min(dHp, 7);
             },
         },
         trigger: {
@@ -1071,48 +1071,47 @@ const TAF_shenhua_skill = {
         filter(event, player, name) {
             if (get.type2(event.card) !== "trick") return false;
             if (event.player === player) return false;
-            const hs = player.getCards("h"), es = player.getCards("e"), js = player.getCards("j");
-            const targets = game.players.filter(o => o!== player && o.isIn());
-            const hs_targets = targets.filter(o => o.getDiscardableCards(player, 'h').length > 0);
-            const es_targets = targets.filter(o => o.getDiscardableCards(player, 'e').length > 0);
-            const js_targets = targets.filter(o => o.getDiscardableCards(player, 'j').length > 0);
-            const bool1 = hs.length > 0 && hs_targets.length > 0;
-            const bool2 = es.length > 0 && es_targets.length > 0;
-            const bool3 = js.length > 0 && js_targets.length > 0;
-            return bool1 || bool2 || bool3;
+            return player.countDiscardableCards(player, 'hej') > 0;
         },
         async cost(event, trigger, player) {
-            const map = { bool: false, selfDisCards: [], change: false, originals: {hs: [], es: [], js: []}, };
-            const hs = player.getCards("h"), es = player.getCards("e"), js = player.getCards("j");
-            const targets = game.players.filter(o => o!== player && o.isIn());
-            const hs_targets = targets.filter(o => o.getDiscardableCards(player, 'h').length > 0);
-            const es_targets = targets.filter(o => o.getDiscardableCards(player, 'e').length > 0);
-            const js_targets = targets.filter(o => o.getDiscardableCards(player, 'j').length > 0);
-            const hs_gains = targets.filter(o => o.getGainableCards(player, 'h').length > 0);
-            const es_gains = targets.filter(o => o.getGainableCards(player, 'e').length > 0);
-            const js_gains = targets.filter(o => o.getGainableCards(player, 'j').length > 0);
-            const bool1 = hs.length > 0 && hs_targets.length > 0;
-            const bool2 = es.length > 0 && es_targets.length > 0;
-            const bool3 = js.length > 0 && js_targets.length > 0;
-            const prompt = setColor("〖孤悬〗：请选择要弃置自身的牌：");
-            const list = [prompt];
-            let chooseNum = 0;
-            if(bool1) {
-                list.push('手牌区'); 
-                list.push(hs);
-                chooseNum++;
+            const getResult = { bool: false, cards: [], from: '', targets: [] };
+            const prompt = setColor("〖孤悬〗：请选择要弃置的牌：");
+            const list = ['h', 'e', 'j'];
+            let chooseNum = list.reduce((count, from) => {
+                let add = player.countDiscardableCards(player, from) > 0 ? 1 : 0;
+                return count + add;
+            }, 0);
+            const hs = player.getDiscardableCards(player, 'h');
+            const es = player.getDiscardableCards(player, 'e');
+            const js = player.getDiscardableCards(player, 'j');
+            const sorthe = (a, b) => get.value(a, player) - get.value(b, player);
+            const sortj = (a, b) => get.effect(player, a, player, player) - get.effect(player, b, player, player);
+            const aiChoose = () => {
+                const vauleCards = [];
+                const value_hs = hs.sort(sorthe).slice(0, 1);
+                const value_es = es.sort(sorthe).slice(0, 1);
+                const value_js = js.sort(sortj).slice(0, 1);
+                const getBool = (from) => game.hasPlayer(o => {
+                    if(o === player) return false;
+                    if(get.attitude(player, o) >= 2) return false;
+                    return o.countDiscardableCards(player, from) > 0;
+                });
+                if(value_hs.length && !player.canSaveCard(value_hs[0], player) && getBool('h')) {
+                    vauleCards.push(value_hs[0]);
+                }
+                if(value_es.length && getBool('e')) {
+                    vauleCards.push(value_es[0]);
+                }
+                if(value_js.length) {
+                    const eff = get.effect(player, value_js[0], player, player);
+                    if(eff <= 0) vauleCards.push(value_js[0]);
+                }
+                return vauleCards;
             };
-            if(bool2) {
-                list.push('装备区'); 
-                list.push(es);
-                chooseNum++;
-            };
-            if(bool3) {
-                list.push('判定区'); 
-                list.push(js);
-                chooseNum++;
-            };
-            const result = await player.chooseButton(list, [1, chooseNum]).set('filterButton', (button, player) => {
+            const vauleCards = aiChoose();
+            const result = await player.discardPlayerCard(
+                prompt, player, 'hej', [1, chooseNum]
+            ).set('filterButton', (button, player) =>{
                 const card = button.link;
                 const selected = ui.selected.buttons;
                 if (selected.length === 0) return true;
@@ -1123,382 +1122,179 @@ const TAF_shenhua_skill = {
                     if(js.includes(c) && js.includes(card)) return false;
                 }
                 return true;
-                /*
+            }).set('ai', (button) =>{
                 const card = button.link;
-                const selected = ui.selected.buttons;
-                if (selected.length === 0) return true;
-                const selectedCards = selected.map(button => button.link);
-                for (const c of selectedCards) {
-                    if(hs.includes(c) && hs.includes(card)) return false;
-                    if(js.includes(c) && js.includes(card)) return false;
-                }
-                if(es.includes(card) && selectedCards.filter(c => es.includes(c)).length >= 2) return false;
-                return true;
-                */
-            }).set('ai', (button) => {
-                const card = button.link;
-                const value = get.value(card, player);
-                if(bool1) {
-                    if (hs.includes(card) && value < compareValue(player, 'tao')) {
-                        const emptys = hs_targets.filter(o => get.attitude(player, o) < 2);
-                        if (emptys.length > 0) return 1;
-                    }
-                }
-                if(bool2) {
-                    if (es.includes(card) && value < compareValue(player, 'bagua')) {
-                        const emptys = es_targets.filter(o => get.attitude(player, o) < 2);
-                        if (emptys.length > 0) return 1;
-                    }
-
-                }
-                if(bool3) {
-                    if (js.includes(card)) {
-                        const effect = get.effect(player, card, player, player);
-                        /**@param {Player[]} targets */
-                        const getJcardsFunc = (targets) => {
-                            if(targets.length == 0) return false;
-                            for(const target of targets) {
-                                const att = get.attitude(player, target);
-                                const jcards = target.getCards('j').filter(card => {
-                                    const effect = get.effect(target, card, target, target);
-                                    return att >= 2 ? effect <= 0 : effect > 0;
-                                });
-                                if(jcards.length > 0) return true;
-                            }
-                            return false;
-                        };
-                        if(effect <= 0 || getJcardsFunc(js_targets)) return 1;
-                    }
-                }
-                return 0;
+                return vauleCards.includes(card) ? 1 : 0;
             }).forResult();
             if (result.bool) {
-                map.bool = true;
-                map.selfDisCards = result.links;
-                let newPrompt = setColor("〖孤悬〗：请选择一个区域。");
-                if (result.links.length >= 2) {
-                    const prompt = setColor("〖孤悬〗：是否要失去一点体力将弃置改为获得？");
-                    const loseHp = await player.chooseBool(prompt).set('ai', () => {
-                        return player.getAliveBool();
-                    }).forResult();
-                    if (loseHp.bool) {
-                        map.change = true;
-                    }
+                getResult.bool = true;
+                getResult.cards = result.cards;
+                for(const card of result.cards) {
+                    getResult.from += card.original;
                 }
-                let setnum = result.links.length;
-                let lists = [];
-                for(const card of result.links) {
-                    if(!map.change) {
-                        if(hs.includes(card)) {
-                            lists.push('手牌区');
-                        } else if(es.includes(card)) {
-                            lists.push('装备区');
-                        } else if(js.includes(card)) {
-                            lists.push('判定区');
-                        }
-                    } else {
-                        if(hs.includes(card) && hs_gains.length > 0) {
-                            lists.push('手牌区');
-                        } else if(es.includes(card) && es_gains.length > 0) {
-                            lists.push('装备区');
-                        } else if(js.includes(card) && js_gains.length > 0) {
-                            lists.push('判定区');
-                        }
-                    }
-                }
-                const setlists = lists.slice();
-                while (setnum > 0) {
-                    const control = await player.chooseControl(setlists).set('prompt', newPrompt).set ("ai", control => {
-                        return setlists.randomGet();
+                const skillTargets = game.filterPlayer(o=> {
+                    return o !== player && o.getDiscardableCards(player, getResult.from).length > 0;
+                });
+                if(skillTargets.length) {
+                    const skillPrompt = setColor(`〖孤悬〗：是否选择一名其他角色「${get.poptip('fireguxuanDis')}」其对应的每个区域至多一张牌？`);
+                    const TargetResult = await player.chooseTarget(skillPrompt, 1, (card, player, target) => {
+                        return target !== player && target.getDiscardableCards(player, getResult.from).length > 0;
+                    }).set('ai', target => {
+                        return - get.attitude(player, target);//技能重塑懒得优化AI
                     }).forResult();
-                    const str = control.control;
-                    const chooseTarget = async function (str) {
-                        const text = map.change ? '获得' : '弃置';
-                        const skillPrompt = setColor("〖孤悬〗：请选择一名其他角色，并" + text + "其" + str + "一张牌。");
-                        const getTargets = (str) => {
-                            switch (str) {
-                                case '手牌区':
-                                    return map.change ? hs_gains : hs_targets;
-                                case '装备区':
-                                    return map.change ? es_gains : es_targets;
-                                case '判定区':
-                                    return map.change ? js_gains : js_targets;
-                                default:
-                                    return [];
-                            }
-                        };
-                        const Targetresult = await player.chooseTarget(skillPrompt, 1, (card, player, target) => {
-                            return getTargets(str).includes(target);
-                        }).set('ai', target => {
-                            const getVauleTargets = () => {
-                                let result = [];
-                                const setTargets = getTargets(str);
-                                if (setTargets.length === 0) return result;
-                                const friends = setTargets.filter(o => get.attitude(player, o) >= 2);
-                                const enemies = setTargets.filter(o => !friends.includes(o));
-                                if (str === '判定区') {
-                                    let friendValues = [], enemyValues = [], used = [];
-                                    for(const target of setTargets) {
-                                        if (used.includes(target)) continue;
-                                        const att = get.attitude(player, target);
-                                        if (att >= 2) {
-                                            const jcards = target.getCards('j').filter(card => {
-                                                const effect = get.effect(target, card, target, target);
-                                                return effect <= 0;
-                                            });
-                                            if (jcards.length > 0) {
-                                                if(!friendValues.includes(target)) friendValues.push(target);
-                                                if(!used.includes(target)) used.push(target);
-                                            } 
-                                        } else {
-                                            const jcards = target.getCards('j').filter(card => {
-                                                const effect = get.effect(target, card, target, target);
-                                                return effect > 0;
-                                            });
-                                            if (jcards.length > 0) {
-                                                if (!enemyValues.includes(target)) enemyValues.push(target);
-                                                if(!used.includes(target)) used.push(target);
-                                            }
-                                        }
-                                    }
-                                    const otherTargets = setTargets.filter(o => !used.includes(o));
-                                    /**@type {Player []} */
-                                    const sotredfriendValues = player.getFriends_sorted(friendValues, false, true);
-                                    /**@type {Player []} */
-                                    const sotredenemyValues = player.getEnemies_sorted(enemyValues);
-                                    const sotredTargets = sotredfriendValues.concat(sotredenemyValues, otherTargets);
-                                    result = sotredTargets.slice(0, 1);
-                                } else {
-                                    /**@type {Player []} */
-                                    const sotredfriends = player.getFriends_sorted(friends, false, true);
-                                    /**@type {Player []} */
-                                    const sotredEnemies = player.getEnemies_sorted(enemies);
-                                    const sotredTargets = sotredEnemies.concat(sotredfriends);
-                                    result = sotredTargets.slice(0, 1);
-                                }
-                                return result;
-                            };
-                            const vauleTargets = getVauleTargets();
-                            if (vauleTargets.includes(target)) return 1;
-                            else return 0;
-                        }).forResult();
-                        if (Targetresult.bool) {
-                            switch (str) {
-                                case '手牌区':
-                                    map.originals.hs.push(...Targetresult.targets);
-                                    break;
-                                case '装备区':
-                                    map.originals.es.push(...Targetresult.targets);
-                                    break;
-                                case '判定区':
-                                    map.originals.js.push(...Targetresult.targets);
-                                    break;
-                                default:
-                                    break;
-                            }
-                            setnum --;
-                            setlists.splice(setlists.indexOf(str), 1);
-                        }
-                    };
-                    await chooseTarget(str);
+                    if(TargetResult.bool) {
+                        getResult.targets = TargetResult.targets;
+                    }
                 }
             }
-            if (map.bool === true) {
-                const logTargets = [];
-                const addTargets = (targets) => {
-                    if (targets.length > 0) {
-                        for(const target of targets) {
-                            if (!logTargets.includes(target)) logTargets.push(target);
-                        }
-                    }
-                }
-                addTargets(map.originals.hs);
-                addTargets(map.originals.es);
-                addTargets(map.originals.js);
-                event.result = {
-                    bool: true,
-                    targets: logTargets,//log日志
-                    cost_data: map,
-                };
-            }
+            event.result = getResult;
+            event.result.cost_data = getResult;
         },
         async content(event, trigger, player) {
-            const map = event.cost_data;
-            if (map && map.bool === true) {
-                const cards = map.selfDisCards;
-                if (cards && cards.length > 0) await player.discard(cards);
-                if (map.change && map.change === true) await player.loseHp();
-                const originals = map.originals;
-                if (originals) {
-                    if (map.change && map.change === true) {
-                        if (originals.hs && originals.hs.length > 0) {
-                            await player.gainPlayerCard(originals.hs[0], 'h', true);
-                        }
-                        if (originals.es && originals.es.length > 0) {
-                            await player.gainPlayerCard(originals.es[0], 'e', true);
-                        }
-                        if (originals.js && originals.js.length > 0) {
-                            await player.gainPlayerCard(originals.js[0], 'j', true);
-                        }
-                    } else {
-                        if (originals.hs && originals.hs.length > 0) {
-                            await player.discardPlayerCard(originals.hs[0], 1, 'h', true);
-                        }
-                        if (originals.es && originals.es.length > 0) {
-                            await player.discardPlayerCard(originals.es[0], 1, 'e', true);
-                        }
-                        if (originals.js && originals.js.length > 0) {
-                            await player.discardPlayerCard(originals.js[0], 1, 'j', true);
+            /** @type {{bool: boolean, cards: Card[], targets: Player[], from: string}}*/
+            const { bool, cards, targets, from } = event.cost_data;
+            if (bool && cards.length && targets.length) {
+                /** @param {Player} target */
+                const goon = async (target) => {
+                    let toGain = false;
+                    if(cards.length >= 2 && target.getGainableCards(player, from).length > 0) {
+                        const prompt = setColor(`〖孤悬〗：是否要失去一点体力改为「获得」${get.translation(target)}对应的每个区域至多一张牌？`);
+                        const loseHp = await player.chooseBool(prompt).set('ai', () => player.getAliveBool()).forResult();
+                        if(loseHp.bool) {
+                            await player.loseHp(1);
+                            toGain = true;
                         }
                     }
-                }
+                    const fromlist = from.split('');
+                    const str = toGain ? '获得' : '弃置';
+                    const getCardsFunc = toGain ? `getGainableCards` : `getDiscardableCards`;
+                    let chooseNum = fromlist.reduce((count, from) => {
+                        let add = target[getCardsFunc](player, from).length > 0 ? 1 : 0;
+                        return count + add;
+                    }, 0);
+                    if(chooseNum === 0) return;
+                    let hs = [], es = [], js = [];
+                    for(const f of fromlist) {
+                        if(f === 'h') hs = target[getCardsFunc](player, f);
+                        else if(f === 'e') es = target[getCardsFunc](player, f);
+                        else if(f === 'j') js = target[getCardsFunc](player, f);
+                    }
+                    let prompt = setColor(`〖孤悬〗：请选择要「${str}」${get.translation(target)}的牌：`);
+                    if(toGain) prompt = setColor(`〖孤悬〗：请选择要从${get.translation(target)}「${str}」的牌：`);
+                    const goonFunc = toGain ? `gainPlayerCard` : `discardPlayerCard`;
+                    const aiChoose = () => {
+                        const isFriend = get.attitude(player, target) >= 2;
+                        const sorthe = (a, b) => {
+                            if(toGain) {
+                                return get.value(b, player) - get.value(a, player);
+                            } else {
+                                return isFriend ? get.value(a, target) - get.value(b, target) : get.value(b, target) - get.value(a, target);
+                            }
+                        }
+                        const sortj = (a, b) => get.effect(target, a, player, player) - get.effect(target, b, player, player);
+                        let value_hs = [];
+                        if(player.hasSkillTag("viewHandcard", null, target, true)) {
+                            value_hs = hs.sort(sorthe).slice(0, 1);
+                        } else {
+                            const shown = hs.filter(c => get.is.shownCard(c));
+                            const unshown = hs.filter(c => !get.is.shownCard(c));
+                            const sortshown = shown.sort(sorthe);
+                            const sortunshown = extFunction.fyShuffle(unshown);
+                            value_hs = sortshown.concat(sortunshown).slice(0, 1);
+                        }
+                        const value_es = es.sort(sorthe).slice(0, 1);
+                        const value_js = js.sort(sortj).slice(0, 1);
+                        if(isFriend) {
+                            if(value_js.length) {
+                                const eff = get.effect(target, value_js[0], player, player);
+                                if(eff <= 0) return value_js;
+                            }
+                            return value_hs.concat(value_es, value_js).slice(0, 1);
+                        } else {
+                            if(value_js.length) {
+                                const eff = get.effect(target, value_js[0], player, player);
+                                if(eff <= 0) return value_hs.concat(value_es, value_js);
+                            }
+                            if(value_hs.concat(value_es).length > 0) return value_hs.concat(value_es);
+                            else return value_hs.concat(value_es, value_js);
+                        }
+                    };
+                    const valueCards = aiChoose();
+                    const result = await player[goonFunc](
+                        prompt, target, from, [1, chooseNum], true
+                    ).set('filterButton', (button, player) =>{
+                        const card = button.link;
+                        const selected = ui.selected.buttons;
+                        if (selected.length === 0) return true;
+                        const selectedCards = selected.map(button => button.link);
+                        for (const c of selectedCards) {
+                            if(hs.includes(c) && hs.includes(card)) return false;
+                            if(es.includes(c) && es.includes(card)) return false;
+                            if(js.includes(c) && js.includes(card)) return false;
+                        }
+                        return true;
+                    }).set('ai', (button) => {
+                        const card = button.link;
+                        return valueCards.includes(card) ? 1 : 0;
+                    }).forResult();
+                    if (result.bool) {
+                        const cards = result.cards;
+                        if(toGain && cards.length) {
+                            const equips = cards.filter(c => get.type(c, null, player) === 'equip' && player.canEquip(c,true));
+                            if(equips.length) {
+                                await Promise.all(equips.map(async (card) => {
+                                    await player.equip(card);
+                                }));
+                            }
+                        }
+                    }
+                };
+                await Promise.all(targets.map(goon));
             }
+        },
+        ai: {
+            noh: true,
+            skillTagFilter: function (player, tag, arg) {
+                switch (tag) {
+                    case "noh": 
+                        return player.countCards('h') == 1;
+                    default: 
+                        return false;
+                }
+            },
+            changeCards: {
+                filter: (event, player, name) => {
+                    const cards = extGet.cardsForm();
+                    return player.countCards('h') < 1 && cards.length > 0;
+                },
+                content: async (event, trigger, player) => {
+                    await player.draw();
+                },
+            },
+            effect: {
+                player: function(card, player, target) {
+                    if (get.tag(card, "recover") && extGame.checkIsScard(card) && target === player) {
+                        const needToDis = player.needsToDiscard();
+                        if(needToDis === 0) {
+                            const sCard = card.cards[0];
+                            const hs = player.getCards("h");
+                            if(hs.includes(sCard)) {
+                                return [1, -2];
+                            }
+                        }
+                    }
+                },
+            },
         },
         "_priority": 0,
     },
     firexingzhen: {
         audio: "ext:银竹离火/audio/character/skill:2",
-        skillInfo: '场上其他所有玩家若有手牌，则手牌中的〖星阵〗牌不少于一张，且〖星阵〗牌始终对你可见(随机生成，优先锦囊→基本→其他)；你的回合外/内，你可如手牌般使用或打出〖星阵〗牌中的基本牌/锦囊牌，然后此牌来源摸一张牌。',
-        mod: {
-            aiOrder:function (player, card, num) {
-                const cards = player.getCards("s", card => card.gaintag && card.gaintag.includes("firexingzhen_tag"));
-                if (cards.length === 0 || !cards.includes(card)) return;
-                /** @type {Card[]} */
-                const allCards = get.info("firexingzhen").getXingZhenCards();
-                if (!allCards || allCards.length === 0) return;
-                const friendCards = cards.filter(card => {
-                    const cardx = allCards.find(cardx => cardx.cardid == card._cardid);
-                    if (cardx) {
-                        const owner = get.owner(cardx);
-                        if (owner) {
-                            return get.attitude(player, owner) >= 2;
-                        }
-                    }
-                    return false;
-                });
-                const enemyCards = cards.filter(card => !friendCards.includes(card));
-                if (enemyCards.includes(card)) return num + 10;
-                return num;
-            },
-        },
-        async init(player, skill) {
-            if (!player.storage.firexingzhen) player.storage.firexingzhen = false;
-            if (!player.storage.firexingzhen_used) player.storage.firexingzhen_used = [];
-            player.storage.firexingzhen_used = [];
-        },
-        async onremove(player, skill) {
-
-        },
-        trigger: {
-            player: ["useCardBefore","respondBefore"],
-        },
-        locked: false,
-        forced: true,
-        disSkillAfter: (skill, player) => {
-            const cards = player.getCards("s", card => card.hasGaintag("firexingzhen_tag"));
-            game.deleteFakeCards(cards);
-            const players = game.players.filter(Boolean);
-            for (const p of players) {
-                const cards = p.getCards("h");
-                if (cards.some(card => card.hasGaintag("firexingzhen_tag"))) {
-                    p.removeGaintag("firexingzhen_tag");
-                }
-            }
-        },
-        filter(event, player) {
-            /** @type {Card[]} */
-            const allCards = get.info("firexingzhen").getXingZhenCards();
-            if (!allCards || allCards.length === 0) return false;
-            return event.cards && event.cards.some(card => {
-                return allCards.some(cardx => cardx.cardid == card._cardid);
-            });
-        },
-        async content(event, trigger, player) {
-            /** @type {Card[]} */
-            const allCards = get.info("firexingzhen").getXingZhenCards();
-            if (!allCards || allCards.length === 0) return;
-            for (let i = 0; i < trigger.cards.length; i++) {
-                const card = trigger.cards[i];
-                const cardx = allCards.find(cardx => cardx.cardid == card._cardid);
-                if (cardx) {
-                    const Vcard = { name: get.name(cardx), nature: get.nature(cardx), isCard: true, firexingzhen: true};
-                    if (!player.storage.firexingzhen_used.some(card => get.name(card) == get.name(Vcard) && get.nature(card) == get.nature(Vcard))) {
-                        player.storage.firexingzhen_used.push(Vcard);
-                    }
-                    trigger.cards[i] = cardx;
-                    trigger.card.cards[i] = cardx;
-                    trigger.throw = false;
-                    const owner = get.owner(cardx);
-                    if (owner) {
-                        player.line(owner, "fire");
-                        owner.$throw(cardx);
-                        await owner.draw();
-                    }
-                }
-            }
-        },
-        getXingZhenCards() {
-            const players = game.players.filter(Boolean);
-            const allCards = [];
-            for (const p of players) {
-                const cards = p.getCards("h");
-                for (const card of cards) {
-                    const gaintag = card.gaintag;
-                    if (gaintag && gaintag.includes("firexingzhen_tag")) allCards.push(card);
-                }
-            }
-            return allCards;
-        },
-        /**  @param {Player} player  */
-        addXingZhentag(player) {
-            let logSkill = false;
-            const filter = () => {
-                if (player.hasSkill("firexingzhen", null, null, false)) return false;
-                const tagcards = player.getCards("h").filter(card => card.hasGaintag("firexingzhen_tag"));
-                return tagcards.length === 0 && player.getCards("h").length > 0;
-            };
-            if (!filter()) return logSkill;
-            const getAddTagCard = () => {
-                const cards = player.getCards("h");
-                let selectedCard = null;
-                const tricks = cards.filter(card => get.type2(card) === "trick");
-                const basics = cards.filter(card => get.type(card) === "basic");
-                const others = cards.filter(card => !tricks.includes(card) && !basics.includes(card));
-                let fanzhuan = false;
-                for (const p of game.players.filter(Boolean)) {
-                    if (p.hasSkill("firexingzhen", null, null, false)) {
-                        const isTransformed = Boolean(p.storage.firexingzhen);
-                        if (isTransformed) {
-                            fanzhuan = true;
-                            break;
-                        }
-                    }
-                }
-                const priorityCards = fanzhuan ? [basics, tricks, others] : [tricks, basics, others];
-                for (const cards of priorityCards) {
-                    if (cards.length > 0) {
-                        selectedCard = cards.randomGet();
-                        break;
-                    }
-                }
-                return selectedCard;
-            };
-            const selectedCard = getAddTagCard();
-            if (selectedCard != null) {
-                player.addGainShownTag(selectedCard, "firexingzhen");
-                for (const p of game.players.filter(Boolean)) {
-                    if (p.hasSkill("firexingzhen", null, null, false) && p !== player) {
-                        game.addCardKnower(selectedCard, p);
-                        p.logSkill("firexingzhen", player, "fire");
-                    }
-                }
-                logSkill = true;
-            }
-            return logSkill;
-        },
         mark: true,
-        marktext: "<font color= #FF2400>星</font>",
+        marktext: "<font color= #FF2400>星阵</font>",
         intro: {
+            name: "<font color= #FF2400>星阵</font>",
+            onunmark: true,
             mark:function (dialog, storage, player) {
                 const prompt = setColor("没有〖星阵〗牌！");
                 const allCards = get.info("firexingzhen").getXingZhenCards();
@@ -1517,8 +1313,83 @@ const TAF_shenhua_skill = {
                 const allCards = get.info("firexingzhen").getXingZhenCards();
                 return allCards.length || 0;
             },
-            onunmark: true,
-            name: "<font color= #FF2400>星阵</font>",
+        },
+        init: async function (player, skill) {
+            if (!player.storage[skill]) player.storage[skill] = false;
+            if (!player.storage[skill + '_used']) player.storage[skill + '_used'] = [];
+        },
+        onremove: async function (player, skill) {
+            delete player.storage[skill];
+            delete player.storage[skill + '_used'];
+        },
+        mod: {
+            aiOrder:function (player, card, num) {
+                const tagCards = player.getCards("s", card => card.hasGaintag("firexingzhen_tag"));
+                if (tagCards.includes(card)) {
+                    const allCards = get.info("firexingzhen").getXingZhenCards();
+                   if (!allCards.length) return num;
+                    const friendCards = tagCards.filter(card => {
+                        const cardx = allCards.find(cardx => cardx.cardid == card._cardid);
+                        if (cardx) {
+                            const owner = get.owner(cardx);
+                            if (owner) {
+                                return get.attitude(player, owner) >= 2;
+                            }
+                        }
+                        return false;
+                    });
+                    const enemyCards = tagCards.filter(card => !friendCards.includes(card));
+                    if(friendCards.includes(card)) return num * 0.985;
+                    if(enemyCards.includes(card)) return num * 1.125;
+                    return num;
+                }
+                return num;
+            },
+        },
+        trigger: {
+            global: ["gameDrawAfter","equipAfter","addJudgeAfter","loseAfter","gainAfter","loseAsyncAfter","addToExpansionAfter"],
+        },
+        forced: true,
+        disSkillAfter: (skill, player) => {
+            const tagCards = player.getCards("s", card => card.hasGaintag("firexingzhen_tag"));
+            game.deleteFakeCards(tagCards);
+        },
+        filter:(event, player, name) => {
+            return game.hasPlayer(o => {
+                if(o === player) return false;
+                const hs = o.getCards("h");
+                if(!hs.length) return false;
+                const tagCards = o.getCards("h", card => card.hasGaintag("firexingzhen_tag"));
+                return !tagCards.length || tagCards.length > 1;
+            });
+        },
+        async content(event, trigger, player) {
+            /**@type {Player[]} */
+            const targets = game.filterPlayer(o => {
+                if(o === player) return false;
+                const hs = o.getCards("h");
+                if(!hs.length) return false;
+                const tagCards = o.getCards("h", card => card.hasGaintag("firexingzhen_tag"));
+                return !tagCards.length || tagCards.length > 1;
+            }).sortBySeat(player);
+            player.line(targets, "fire");
+            await Promise.all(targets.map(async (target) => {
+                const hs = target.getCards("h");
+                const tagCards = target.getCards("h", card => card.hasGaintag("firexingzhen_tag"));
+                if(!tagCards.length) {
+                    const card = extFunction.randomGet(hs);
+                    if(card) target.addGaintag(card, "firexingzhen_tag");
+                } else if(tagCards.length > 1) {
+                    const cards = extFunction.randomGets(tagCards, tagCards.length -1);
+                    target.removeGaintag("firexingzhen_tag", cards);
+                }
+            }));
+            player.markSkill(event.name);
+        },
+        getXingZhenCards() {
+            /**@type {Player[]} */
+            const targets = game.filterPlayer(()=>true);
+            return targets.map(target => target.getCards("h", card => card.hasGaintag("firexingzhen_tag"))).flat();
         },
         ai:{
             threaten: 1.5,
@@ -1532,516 +1403,344 @@ const TAF_shenhua_skill = {
             shownPlayerCard: (card, player, target, skill) => {
                 if(card.hasGaintag("firexingzhen_tag")) return true;
             },
-            effect: {
-                player:function (card, player, target) {
-                    const cards = player.getCards("s", card => card.gaintag && card.gaintag.includes("firexingzhen_tag"));
-                    if (cards.length === 0) return;
-                    /** @type {Card[]} */
-                    const allCards = get.info("firexingzhen").getXingZhenCards();
-                    if (!allCards || allCards.length === 0) return;
-                    const friendCards = cards.filter(card => {
-                        const cardx = allCards.find(cardx => cardx.cardid == card._cardid);
-                        if (cardx) {
-                            const owner = get.owner(cardx);
-                            if (owner) {
-                                return get.attitude(player, owner) >= 2;
-                            }
-                        }
-                        return false;
-                    });
-                    const enemyCards = cards.filter(card => !friendCards.includes(card));
-                    if (card && card.cards && card.cards.length === 1) {
-                        const effectcard = card.cards[0];
-                        if (get.name(card) !== get.name(effectcard) || !cards.includes(effectcard)) return;
-                        if(get.tag(card, 'damage') && get.attitude(player, target) < 2) {
-                            return [1, 1.5];
-                        } else if(get.tag(card, 'recover') && get.attitude(player, target) < 2) {
-                            return [1, -10];
-                        } else {
-                            return [1, 1];
-                        }
+            updateCards: (skill, event, player) => {
+                const allCards = get.info("firexingzhen").getXingZhenCards();
+                const inPhase = _status.currentPhase === player;
+                const bool = player.storage["firexingzhen"];
+                const toFakeCards = allCards.filter(card => {
+                    if(typeof bool === "boolean" && bool) {
+                        return inPhase ? get.type(card) === "basic" : get.type(card) !== "basic";
                     }
-                },
-            },
-        },
-        global: ['firexingzhen_gainByglobal'],
-        group: ["firexingzhen_gainByself"],
-        subSkill: {
-            gainByglobal:{
-                trigger: {
-                    global: ["gameDrawAfter","equipAfter","addJudgeAfter","loseAfter","gainAfter","loseAsyncAfter","addToExpansionAfter"],
-                },
-                charlotte: true,
-                popup: false,
-                nopop: true,
-                silent: true,
-                forced:true,
-                filter: function(event, player, name) {
-                    if (player.hasSkill("firexingzhen", null, null, false)) return false;
-                    const tagCards = player.getCards("h", card => card.gaintag && card.gaintag.includes("firexingzhen_tag"));
-                    if (tagCards.length === 0 && player.getCards("h").length > 0) return true;//逻辑补全
-                    if (player.getCards("h").length === 0) return true;//逻辑补全
-                    return false;
-                },
-                async content(event, trigger, player) {
-                    await get.info("firexingzhen").addXingZhentag(player);
-                    const eventChange = () => {
-                        const allCards = get.info("firexingzhen").getXingZhenCards();
-                        const tricks = allCards.filter(card => get.type2(card) === "trick");
-                        const basics = allCards.filter(card => get.type(card) === "basic");
-                        /**  @type {Object.<string, Card[]>} */
-                        const map = {};
-                        for (const p of game.players.filter(Boolean)) {
-                            if (p.hasSkill("firexingzhen", null, null, false)) {
-                                const id = p.playerid;
-                                if (!map[id]) map[id] = [];
-                                const isPhase = _status.currentPhase === p;
-                                const isTransformed = Boolean(p.storage.firexingzhen);
-                                const bool = isPhase ? !isTransformed : isTransformed;
-                                const extCards = bool ? tricks : basics;
-                                map[id] = extCards;
-                            }
-                        }
-                        return map;
+                    return inPhase ? get.type(card) !== "basic" : get.type(card) === "basic";
+                });
+                const tagCards = player.getCards("s", card => card.hasGaintag("firexingzhen_tag"));
+                if(!toFakeCards.length) {
+                    game.deleteFakeCards(tagCards);
+                } else {
+                    const changeFilter = () => {
+                        if(tagCards.length !== toFakeCards.length) return true;
+                        return toFakeCards.some(card => !tagCards.some(cardx => cardx._cardid === card.cardid));
                     };
-                    event.set("toViewAs", eventChange());
-                    await event.trigger("firexingzhenChange");
-                },
-                sub: true,
-                sourceSkill: "firexingzhen",
-                "_priority": -500,
-            },
-            gainByself:{
-                trigger: {
-                    global: ["phaseChange","firexingzhenChange"],
-                },
-                charlotte: true,
-                popup: false,
-                nopop: true,
-                silent: true,
-                forced:true,
-                filter: function(event, player, name) {
-                    const isPhase = _status.currentPhase === player;
-                    const isTransformed = Boolean(player.storage.firexingzhen);
-                    /** @type {Card[]} */
-                    const allCards = get.info("firexingzhen").getXingZhenCards();
-                    const tricks = allCards.filter(card => get.type2(card) === "trick");
-                    const basics = allCards.filter(card => get.type(card) === "basic");
-                    const tagCards = player.getCards("s", card => card.gaintag && card.gaintag.includes("firexingzhen_tag"));
-                    const bool = isPhase ? !isTransformed : isTransformed;
-                    const extCards = bool ? tricks : basics;
-                    if (name === "phaseChange") {
-                        if (tagCards.length !== extCards.length) return true;//逻辑补全
-                        const FindCards = tagCards.filter(card => {
-                            return !extCards.some(cardx => cardx.cardid == card._cardid);
-                        });
-                        return FindCards.length > 0;
-                    } else if (name === "firexingzhenChange") {
-                        if (tagCards.length !== extCards.length) return event.toViewAs && event.toViewAs[player.playerid];//逻辑补全
-                        const FindCards = tagCards.filter(card => {
-                            return !extCards.some(cardx => cardx.cardid == card._cardid);
-                        });
-                        return FindCards.length > 0 && event.toViewAs && event.toViewAs[player.playerid];//逻辑补全
-                    }
-                },
-                async content(event, trigger, player) {
-                    const time = event.triggername;
-                    if (time === "phaseChange") {
-                        const eventChange = () => {
-                            const allCards = get.info("firexingzhen").getXingZhenCards();
-                            const tricks = allCards.filter(card => get.type2(card) === "trick");
-                            const basics = allCards.filter(card => get.type(card) === "basic");
-                            /**  @type {Object.<string, Card[]>} */
-                            const map = {};
-                            const id = player.playerid;
-                            if (!map[id]) map[id] = [];
-                            const isPhase = _status.currentPhase === player;
-                            const isTransformed = Boolean(player.storage.firexingzhen);
-                            const bool = isPhase ? !isTransformed : isTransformed;
-                            const extCards = bool ? tricks : basics;
-                            map[id] = extCards;
-                            return map;
-                        };
-                        event.set("toViewAs", eventChange());
-                        await event.trigger("firexingzhenChange");
-                    } else if (time === "firexingzhenChange") {
-                        const step1 = async () => {
-                            game.deleteFakeCards(player.getCards("s", card => card.gaintag && card.gaintag.includes("firexingzhen_tag")));
-                            player.directgains(game.createFakeCards(trigger.toViewAs[player.playerid]), null, "firexingzhen_tag");
-                        };
-                        const step2 = async () => {
-                            /** @type {Card[]} */
-                            const allCards = get.info("firexingzhen").getXingZhenCards();
-                            const cards = player.getCards("s", card => card.gaintag && card.gaintag.includes("firexingzhen_tag"));
-                            for (const card of cards) {
-                                card.style.border = '3px solid red';
-                                card.style.boxShadow = '0 0 10px 5px red';
-                                const id = card._cardid;
-                                if (id) {
-                                    const cardx = allCards.find(cardx => cardx.cardid == id);
-                                    const owner = get.owner(cardx);
-                                    if (owner) {
-                                        const name = owner.name;
-                                        player.addGaintag(card, name);
-                                    }
+                    if(changeFilter()) {
+                        game.deleteFakeCards(tagCards);
+                        const newCards = game.createFakeCards(toFakeCards);
+                        player.directgains(newCards, null, "firexingzhen_tag");
+                        const nowTagCards = player.getCards("s", card => card.hasGaintag("firexingzhen_tag"));
+                        for (const card of nowTagCards) {
+                            const id = card._cardid;
+                            const cardx = toFakeCards.find(card => card._cardid === id);
+                            if(cardx) {
+                                const owner = get.owner(cardx);
+                                if (owner && get.itemtype(owner) == "player") {
+                                    const name = owner.name;
+                                    player.addGaintag(card, name);
                                 }
                             }
-                        };
-                        await step1();
-                        await step2();
+                        }
                     }
-                },
-                sub: true,
-                sourceSkill: "firexingzhen",
-                "_priority": -500,
+                }
+                player.markSkill('firexingzhen');
+            },
+            useFakeCard: async (skill, event, player, result) => {
+                player.when(['useCardAfter','respondAfter']).assign({ firstDo: true }).filter((event2, player2, name2) => {
+                    return event2 === event;
+                }).step(async (event2, trigger2, player2) => {
+                    const used = player2.storage["firexingzhen_used"];
+                    if(!used || !Array.isArray(used)) player2.storage["firexingzhen_used"] = [];
+                    let vCard = get.autoViewAs(trigger2.card, trigger2.cards, player2);
+                    vCard.storage["firexingzhen"] = true;
+                    if(!player2.storage["firexingzhen_used"].some(card => get.name(card, player2) == vCard.name && get.nature(card, player2) == vCard.nature)) {
+                        player2.storage["firexingzhen_used"].push(vCard);
+                    }
+                    const target = result.target;
+                    if(target && get.itemtype(target) === "player") {
+                        player2.line(target, "fire");
+                        await target.draw();
+                    }
+                });
             },
         },
         "_priority": 0,
     },
     firehuitian: {
         audio: "ext:银竹离火/audio/character/skill:2",
-        skillInfo:'　　每轮游戏开始时，或每回合结束时，若有角色于本回进入过濒死状态，你须执行至多X个可执行项(整体三项为循环列表，每被选择一项移除一项)：1.对一名其他角色造成X点火焰伤害；2.摸一张牌回复X点体力；3.体力上限+X，并获得一个额外的回合。X：每轮游戏开始为1，每回合结束时本回合角色进入濒死状态的次数且至多为3。',
-        async init(player, skill) {
-            if (!player.storage.firehuitian_Button) player.storage.firehuitian_Button = {};
-            player.storage.firehuitian_Button = { 0: true, 1: true, 2: true };
+        init: async function (player, skill) {
+            if (!player.storage[skill]) player.storage[skill] = {};
+            player.storage[skill] = { 0: true, 1: true, 2: true };
+        },
+        onremove: async function (player, skill) {
+            delete player.storage[skill];
         },
         trigger: {
             global: ["roundStart", "phaseEnd"],
         },
         locked: false,
-        filter(event, player, name) {
-            if (name === "roundStart") {
-                return true;
-            } else {
-                const evts = game.getGlobalHistory("everything", evt => {
-                    return evt.name == "dying";
-                });
-                return evts.length > 0;
+        filter:(event, player, name) => {
+            if(!('firehuitian' in player.storage) || typeof player.storage['firehuitian'] !== "object" || player.storage['firehuitian'] === null) {
+                player.storage['firehuitian'] = { 0: true, 1: true, 2: true };
             }
+            if (name === "roundStart") return true;
+            const evts = game.getGlobalHistory("everything", evt => evt.name == "dying");
+            return evts.length > 0;
         },
         async cost(event, trigger, player) {
-            const getlinks = () => {
+            const updateLinks = () => {
                 let links = [];
-                if (player.storage.firehuitian_Button[0]) links.push(0);
-                if (player.storage.firehuitian_Button[1]) links.push(1);
-                if (player.storage.firehuitian_Button[2]) links.push(2);
+                for(const num of [0, 1, 2]) {
+                    if (player.storage['firehuitian'][num]) links.push(num);
+                }
+                if(!links.length) {
+                    player.storage['firehuitian'] = { 0: true, 1: true, 2: true };
+                    return [0, 1, 2];
+                }
                 return links;
             };
-            const getchoicesNum = (type = true) => {
-                const time = event.triggername;
-                const links = getlinks();
-                if (time === "roundStart") {
+            const links = updateLinks();
+            const getChoicesNum = () => {
+                const name = event.triggername;
+                if (name === "roundStart") {
                     return Math.min(1, links.length);
                 } else {
-                    const evts = game.getGlobalHistory("everything", evt => {
-                        return evt.name == "dying";
-                    });
-                    return type ? Math.min(links.length, evts.length, 3) : Math.min(evts.length, 3);
+                    const evts = game.getGlobalHistory("everything", evt => evt.name == "dying");
+                    return Math.min(links.length, evts.length, 3);
                 }
             };
-            const clearlinks = () => {
-                if (getlinks().length == 0) {
-                    player.storage.firehuitian_Button = { 0: true, 1: true, 2: true };
-                }
-                return player.storage.firehuitian_Button;
-            };
-            clearlinks();
+            const chooseNum = getChoicesNum();
             const prompt = setColor("〖回天〗：");
             const list = [
-                setColor("〖选项一〗：对一名其他角色造成"+ get.cnNumber(getchoicesNum(false)) +"点火焰伤害。"),
-                setColor("〖选项二〗：摸一张牌回复"+ get.cnNumber(getchoicesNum(false)) +"点体力。"),
-                setColor("〖选项三〗：体力上限+"+ getchoicesNum(false) +"，并获得一个额外的回合。")
+                setColor("〖选项一〗：对一名其他角色造成"+ get.cnNumber(chooseNum) +"点火焰伤害。"),
+                setColor("〖选项二〗：摸一张牌回复"+ get.cnNumber(chooseNum) +"点体力。"),
+                setColor("〖选项三〗：体力上限+"+ chooseNum +"，并获得一个额外的回合。")
             ];
             const chooseButton = await player.chooseButton([prompt,
                 [list.map((item, i) => {return [i, item];}),"textbutton",],
             ]).set("filterButton", (button) => {
-                if(button.link === 0) return player.storage.firehuitian_Button[0];
-                if(button.link === 1) return player.storage.firehuitian_Button[1];
-                if(button.link === 2) return player.storage.firehuitian_Button[2];
-            }).set("selectButton", getchoicesNum()).set("ai", (button) => {
-                const getValueLinks = () => {
-                    const links = getlinks();
-                    const bool = player.isDamaged() && player.hp <= Math.floor(player.maxHp / 2);
-                    const valuelist = !bool? [2, 1, 0] : [1, 2, 0];
-                    const getSortlinks = links.sort((a, b) => valuelist.indexOf(a) - valuelist.indexOf(b));
-                    const getvalue = getSortlinks.slice(0, getchoicesNum());
-                    return getvalue;
-                };
-                if(getValueLinks().includes(button.link)) return 1;
+                const bool = player.storage['firehuitian'][button.link];
+                return typeof bool === "boolean" && bool;
+            }).set("selectButton", chooseNum).set("ai", (button) => {
+                const valuelist = player.getAliveBool() ? [1, 2, 0] : [2, 1, 0];
+                const getSortlinks = links.slice().sort((a, b) => valuelist.indexOf(a) - valuelist.indexOf(b));
+                const values = getSortlinks.slice(0, chooseNum);
+                if(values.includes(button.link)) return 1;
                 else return 0;
             }).set("forced", true).forResult();
             if (chooseButton.bool) {
                 const choices = chooseButton.links;
-                const updatelinks = (choices) => {
-                    if (choices.length) {
-                        if (choices.includes(0)) player.storage.firehuitian_Button[0] = false;
-                        if (choices.includes(1)) player.storage.firehuitian_Button[1] = false;
-                        if (choices.includes(2)) player.storage.firehuitian_Button[2] = false;
-                    }
-                    return player.storage.firehuitian_Button;
-                };
-                updatelinks(choices);
-                clearlinks();
-                event.result = {
-                    bool: true,
-                    targets: [player],//log日志
-                    cost_data: {
-                        num: getchoicesNum(false),
-                        choices: choices,
-                    },
-                };
+                for(const num of choices) player.storage['firehuitian'][num] = false;
+                updateLinks();
+                event.result = { bool: true, cost_data: choices };
             }
         },
         async content(event, trigger, player) {
-            const goonSortChoiced = async (choice,num) => {
-                if([0, 1, 2].includes(choice)) {
+            const choices = event.cost_data;
+            if(choices && Array.isArray(choices) && choices.every(choice => typeof choice === "number")) {
+                const chooseNum = choices.length;
+                for (let i = 0; i < choices.length; i++) {
+                    const choice = choices[i];
                     switch(choice) {
                         case 0: 
-                            const targets = game.players.filter(Boolean).filter(target => target !== player && target.isIn());
+                            const targets = game.filterPlayer(o => o !== player && o.isIn());
                             if (targets.length) {
-                                const prompt = setColor("〖回天〗：请选择一名其他角色，对其造成"+ get.cnNumber(num) +"点火焰伤害。");
-                                const result = await player.chooseTarget(prompt, 1, (card, player, target) => {
+                                const prompt = setColor("〖回天〗：请选择一名其他角色，对其造成"+ get.cnNumber(chooseNum) +"点火焰伤害。");
+                                const result = await player.chooseTarget(prompt, 1, true, (card, player, target) => {
                                     return targets.includes(target);
                                 }).set('ai', target => {
-                                    return get.damageEffect(target, player, player, "fire") > 0;
+                                    const sorted = targets.slice().sort((a, b) => get.damageEffect(b, player, player, "fire") - get.damageEffect(a, player, player, "fire"));
+                                    return sorted.slice(0,1).includes(target);
                                 }).forResult();
                                 if(result.bool) {
                                     const target = result.targets[0];
-                                    player.line(target);
-                                    await target.damage(num, 'fire', "nocard", player);
+                                    player.line(target, 'fire');
+                                    await target.damage(chooseNum, 'fire', "nocard", player);
                                 }
                             }
                             break;
                         case 1: 
                             await player.draw();
-                            await player.recover(num);
+                            await player.recover(chooseNum);
                             break;
                         case 2: 
-                            await player.gainMaxHp(num);
-                            player.insertPhase(event.name);
+                            await player.gainMaxHp(chooseNum);
+                            const next = player.phase('firehuitian');
+                            event.next.remove(next);
+                            trigger.next.push(next);
                             break;
                     }
                 }
-            };
-            /** @type {number[]} */
-            const {choices, num} = event.cost_data;
-            if (choices && choices.length && num && num > 0) {
-                for (let i = 0; i < choices.length; i++) {
-                    const choice = choices[i];
-                    await goonSortChoiced(choice,num);
-                }
             }
-        },
-        ai:{
-            maixie:true,
-            "maixie_hp":true,
-            threaten: 3,
-            skillTagFilter: function (player, tag, arg) {
-                switch (tag) {
-                    case "maixie": return true;
-                    case "maixie_hp": return true;
-                    default: return false;
-                }
-            },
-            effect:{
-                target:function(card, player, target) {
-                    if (get.tag(card, "damage")) {
-                        if (!target.hasFriend()) return;
-                        if (!target.getAliveBool()) return;
-                        if (target.hp <= 1 && get.attitude(player, target) > 0) return;
-                        return [1, 2];
-                    }
-                    if (get.tag(card, "recover") && _status.currentPhase == target && !target.needsToDiscard()) {
-                        return [1, -2];
-                    }
-                },
-            },
         },
         "_priority": 0,
     },
     firejuejin: {
         audio: "ext:银竹离火/audio/character/skill:2",
-        skillInfo:'持恒技，限定技：<br>　　出牌阶段，若你的体力值上限不小于9点：你可弃置区域内所有牌并获得至多半数向上取整张基本牌，然后从场上、牌堆或弃牌堆中获得因〖星阵〗而使用过的牌名至多各一张，然后你于本回合反转〖星阵〗牌，使用基本牌无次数限制且每造成一点伤害扣减一点体力值上限。回合结束后，若于本回合杀死过一名其他角色，则选择失去〖星阵〗或〖回天〗，否则失去〖星阵〗与〖回天〗。',
         mark: true,
         marktext: "<font color= #FF2400>绝烬</font>",
         intro: {
             content: "limited",
             name: "<font color= #FF2400>绝烬·限定技</font>",
         },
-        async init(player, skill) {
-            if (!player.storage.firehuitian) player.storage.firehuitian = false;
+        init: async function (player, skill) {
+            if (!player.storage[skill]) player.storage[skill] = false;
+            if (!player.storage[skill+ '_sourceDie']) player.storage[skill+ '_sourceDie'] = false;
+        },
+        onremove: async function (player, skill) {
+            delete player.storage[skill];
+            delete player.storage[skill+ '_sourceDie'];
         },
         enable: "phaseUse",
-        unique:true,
-        persevereSkill: true,
         limited: true,
         skillAnimation: true,
         animationColor: "fire",
         filter(event, player) {
-            return player.maxHp >= 9 && !player.storage.firehuitian;
+            return player.maxHp >= 9 && !player.storage['firejuejin'];
         },
         async content(event, trigger, player) {
-            const step1 = async () => {
-                const cards = player.getCards("hej").filter(card => {
-                    return !card.gaintag || !card.gaintag.includes("firexingzhen_tag");
-                });
-                await player.discard(player.getCards("hej"));
-                if (cards.length) {
-                    const num = Math.ceil(cards.length / 2);
-                    if (num > 0) await player.specifyCards("basic",num);
-                }
-                /** @type {VCard[]} */
-                const usedCards = player.storage.firexingzhen_used || [];
+            player.awakenSkill('firejuejin');
+            const hej = player.getCards("hej");
+            if(hej.length) {
+               await player.discard(hej); 
+               await player.specifyCards("basic",hej.length); 
+            }
+            const used = player.storage["firexingzhen_used"] || [];
+            if(used.length) {
                 const getCards = [];
                 const addedCards = new Set();
-                /** @type {Card[]} */
-                const allPilesCards = player.getCardsform_new(['allPile', 'hej']);
-                for (const card of allPilesCards) {
-                    const name = get.name(card);
-                    const nature = get.nature(card);
+                const cards = extGet.cardsForm(['allPile', 'hej']);
+                for (const Vcard of used) {
+                    const name = get.name(Vcard);
+                    const nature = get.nature(Vcard);
                     const cardKey = `${name}_${nature}`;
                     if (addedCards.has(cardKey)) continue;
-                    for (const Vcard of usedCards) {
-                        const Vname = get.name(Vcard);
-                        const Vnature = get.nature(Vcard);
-                        if (Vname === name && Vnature === nature) {
+                    for (const card of cards) {
+                        const name2 = get.name(card);
+                        const nature2 = get.nature(card);
+                        const cardKey2 = `${name2}_${nature2}`;
+                        if (addedCards.has(cardKey2)) continue;
+                        if (name2 === name && nature2 === nature) {
                             getCards.push(card);
                             addedCards.add(cardKey);
                             break;
                         }
                     }
                 }
-                if (getCards.length) {
-                    await player.gain(getCards, "gain2");
+                if (getCards.length) await player.gain(getCards, "gain2");
+            }
+            player.storage["firexingzhen"] = true;
+            await player.addSkill("firejuejin_useBasic");
+            player.when('phaseAfter').assign({ lastDo: true }).filter((event2, player2, name2) => {
+                return true;
+            }).step(async (event2, trigger2, player2) => {
+                player2.storage["firexingzhen"] = false;
+                const bool = player.storage['firejuejin_sourceDie'];
+                const list_skill = ["firexingzhen","firehuitian"];
+                if(!bool) {
+                    await player2.removeSkills(list_skill);
+                } else {
+                    const list_skill = ["firexingzhen","firehuitian"];
+                    const list = [ setColor("〖选项一〗：失去〖星阵〗。"), setColor("〖选项二〗：失去〖回天〗。")];
+                    const skills = player2.getSkills(null,null,false);
+                    if(list_skill.some(skill => skills.includes(skill))) {
+                        const chooseButton = await player2.chooseButton([setColor("〖绝烬〗") ,
+                            [list.map((item, i) => {return [i, item];}),"textbutton",],
+                        ]).set("filterButton", (button) => {
+                            if (button.link === 0) {
+                                return player2.hasSkill("firexingzhen", null, null, false);
+                            } else if (button.link === 1) {
+                                return player2.hasSkill("firehuitian", null, null, false);
+                            }
+                        }).set("selectButton", 1).set("ai", (button) => {
+                            const getlinks = () => {
+                                let links = [];
+                                if (player2.hasSkill("firexingzhen", null, null, false)) links.push(0);
+                                if (player2.hasSkill("firehuitian", null, null, false)) links.push(1);
+                                return links;
+                            };
+                            const getValueLink = () => {
+                                const links = getlinks();
+                                if(links.length === 1) {
+                                    return links[0];
+                                } else if(links.length === 2) {
+                                    const targets = game.players.filter(Boolean).filter(target => target !== player2);
+                                    if(targets.length > 2) return 1;
+                                    return 0;
+                                }
+                                return extFunction.randomGet(links);
+                            };
+                            return button.link === getValueLink();
+                        }).set('forced', true).forResult();
+                        if (chooseButton.bool) {
+                            const choices = chooseButton.links;
+                            if(choices.includes(0)) await player2.removeSkills("firexingzhen");
+                            if(choices.includes(1)) await player2.removeSkills("firehuitian");
+                        }
+                    }
                 }
-            };
-            await step1();
-            const step2 = async () => {
-                await player.addTempSkill("firejuejin_useBasic", { player: "phaseEnd" });
-                await player.addSkill("firejuejin_button");
-            };
-            await step2();
-            player.storage.firehuitian = true;
-            player.awakenSkill(event.name);
+            });
         },
         ai:{
             order: 15,
             threaten:1.5,
             result: {
                 player: function (player, target) {
-                    return 1;
+                    const enemys = game.filterPlayer(o =>{
+                        const att = get.attitude(player, o);
+                        return player.inRange(o) && att < 2;
+                    });
+                    return enemys.length;
                 },
             },
         },
         subSkill: {
             useBasic: {
                 mod: {
-                    cardUsable: function (card, player, num) {
-                        if (!card || get.type(card) !== "basic") return;
-                        return Infinity;
+                    cardUsable: (card, player, num) => {
+                        if (get.type(card) == "basic") return Infinity;
                     },
                 },
-                async init(player, skill) {
-                    if (!player.storage.firexingzhen) player.storage.firexingzhen = false;
-                    player.storage.firexingzhen = true;
-                },
-                async onremove(player, skill) {
-                    player.storage.firexingzhen = false;
-                },
                 trigger: {
-                    player: "phaseEnd",
-                    source: "damageSource",
+                    global: ["phaseAfter"],
+                    source: ["damageSource", "dieAfter"],
                 },
                 charlotte: true,
-                popup: false,
-                nopop: true,
-                silent: true,
+                lastDo: true,
                 forced:true,
                 filter(event, player, name) {
-                    if (name === "phaseEnd") return true;
-                    const card = event.card;
-                    const type = get.type(card);
-                    return type && type === "basic" && event.num && event.num > 0 && event.source;
+                    if (name === "phaseAfter") {
+                        return true;
+                    } else if (name === "dieAfter") {
+                        //若于此状态下杀死过一名其他角色
+                       return event.source === player && player.storage["firexingzhen"] === true; 
+                    } else {
+                        const source = event.source;
+                        if(!source || source !== player) return false;
+                        return event.num && event.num > 0;
+                    }
                 },
                 async content(event, trigger, player) {
-                    const time = event.triggername;
-                    if (time === "phaseEnd") {
-                        player.storage.firexingzhen = false;
+                    const name = event.triggername;
+                    if (name === "phaseAfter") {
                         await player.removeSkill("firejuejin_useBasic");
+                    } else if (name === "dieAfter") {
+                        player.storage['firejuejin_sourceDie'] = true;
                     } else {
                         await player.loseMaxHp(trigger.num);
                     }
                 },
+                ai: {
+                    effect: {
+                        player: function(card, player, target) {
+                            const damage = get.tag(card, "damage");
+                            if (damage && damage >= 1) {
+                                const maxHp = player.maxHp;
+                                const dyingNum = player.getDyingNum();
+                                if(maxHp - damage <= dyingNum) return [1, -161];
+                            }
+                        },
+                    },
+                },
                 sub: true,
                 sourceSkill: "firejuejin",
                 "_priority": -350,
-            },
-            button: { 
-                trigger: {
-                    global: "phaseAfter",
-                },
-                charlotte: true,
-                popup: false,
-                nopop: true,
-                silent: true,
-                forced:true,
-                filter(event, player) {
-                    return player.hasSkill("firexingzhen", null, null, false) || player.hasSkill("firehuitian", null, null, false);
-                },
-                async content(event, trigger, player) {
-                    const evts = game.getGlobalHistory("everything", evt => {
-                        if(evt.name == "die") {
-                            const target = evt.player;
-                            const source = evt.source;
-                            return source && source === player && target !== player;
-                        }
-                        return false;
-                    });
-                    if (evts.length > 0) {
-                        const list = [
-                            setColor("〖选项一〗：失去〖星阵〗。"),
-                            setColor("〖选项二〗：失去〖回天〗。"),
-                        ];
-                        const chooseButton = await player.chooseButton([setColor("〖绝烬〗") ,
-                            [list.map((item, i) => {return [i, item];}),"textbutton",],
-                        ]).set("filterButton", (button) => {
-                            if (button.link === 0) {
-                                return player.hasSkill("firexingzhen", null, null, false);
-                            } else if (button.link === 1) {
-                                return player.hasSkill("firehuitian", null, null, false);
-                            }
-                        }).set("selectButton", 1).set("ai", (button) => {
-                            const getlinks = () => {
-                                let links = [];
-                                if (player.hasSkill("firexingzhen", null, null, false)) links.push(0);
-                                if (player.hasSkill("firehuitian", null, null, false)) links.push(1);
-                                return links;
-                            };
-                            const getValueLink = () => {
-                                const links = getlinks();
-                                const targets = game.players.filter(Boolean).filter(target => target !== player);
-                                if(links.length === 0) return -1;
-                                if(links.length === 1) return links[0];
-                                if(targets.length > 2) return 1;
-                                return 0;
-                            };
-                            if (getValueLink() === -1) return false;
-                            return button.link === getValueLink();
-                        }).set('forced', true).forResult();
-                        if (chooseButton.bool) {
-                            const choices = chooseButton.links;
-                            if(choices.includes(0)) await player.removeSkill("firexingzhen");
-                            if(choices.includes(1)) await player.removeSkill("firehuitian");
-                        }
-                    } else {
-                        await player.removeSkill("firexingzhen");
-                        await player.removeSkill("firehuitian");
-                    }
-                    await player.removeSkill("firejuejin_button");
-                },
-                sub: true,
-                sourceSkill: "firejuejin",
-                "_priority": -250,
             },
         },
         "_priority": 0,
