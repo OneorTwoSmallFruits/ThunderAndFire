@@ -4271,6 +4271,7 @@ const TAF_shenhua_skill = {
             }
             return false
         },
+        yzlhViewAs:['TAF_huoshan'],
         viewAs: function (cards, player) {
             if (cards.length) {
                 /**@type {VCard[]} */
