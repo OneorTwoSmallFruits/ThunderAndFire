@@ -1921,6 +1921,63 @@ class yzlhGet {
         return viewAs;
     };
     /**
+     * 获取银竹离火衍生卡牌的ViewAs列表
+     * @returns {VCard[]}
+     * @example
+     * get.yzlhViewAs();
+     */
+    yzlhViewAs(){
+        const viewAs = [];
+        const list = extGet.yzlhCards(true);
+        const getNatures = (info) => {
+            const getNs = (nature) => {
+                const natures = new Set();
+                if (typeof nature === 'string') {
+                    natures.add(nature);
+                } else if (Array.isArray(nature)) {
+                    const values = nature.filter(n => typeof n === 'string');
+                    values.forEach(n => natures.add(n));
+                }
+                return [...natures];
+            };
+            const natureArgs = [], natures = new Set();
+            const nature = info.nature;
+            if(nature) natureArgs.push(nature);
+            const cardNature = info.cardnature;
+            if(cardNature) natureArgs.push(cardNature);
+            if(!natureArgs.length) return [];
+            for(const natureArg of natureArgs) {
+                const ns = getNs(natureArg);
+                ns.forEach(n => natures.add(n));
+            }
+            return [...natures];
+        };
+        for(const name of list) {
+            const info = lib.card[name];
+            if(!info || typeof info !== 'object' || info === null) continue;
+            const natures = getNatures(info);
+            if(natures.length) {
+                for(const nature of natures) {
+                    const Vcard = { name: name, nature: nature, isCard: true };
+                    const card = get.autoViewAs(Vcard, "unsure");
+                    viewAs.push(card);
+                }
+            } else {
+                const Vcard = { name: name, nature: undefined, isCard: true };
+                const card = get.autoViewAs(Vcard, "unsure");
+                viewAs.push(card);
+            }
+        }
+        const typeOrder = { basic: 0, trick: 1, delay: 2, equip: 3 };
+        viewAs.sort((a, b) => {
+            const typeA = typeOrder[get.type(a)] ?? 99;
+            const typeB = typeOrder[get.type(b)] ?? 99;
+            if(typeA !== typeB) return typeA - typeB;
+            return extGet.yzlhSetGet.nameNum(a, false) - extGet.yzlhSetGet.nameNum(b, false);
+        });
+        return viewAs;
+    };
+    /**
      * 获取卡牌的原始优先级
      * @param {string|Card|VCard} item 
      * @param {Player|undefined} player 
