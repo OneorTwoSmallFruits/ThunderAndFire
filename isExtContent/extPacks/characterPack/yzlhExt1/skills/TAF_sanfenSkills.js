@@ -1544,6 +1544,7 @@ export const TAF_sanfenSkills = {
             }
             return false;
         },
+        yzlhViewAs: ['TAF_leishan'],
         viewAs: function (cards, player) {
             const leishan = {name: 'TAF_leishan', nature: '', isCard: true, iceyizhao: true};
             const leisha = {name: 'sha', nature: 'thunder', isCard: true, iceyizhao: true};
