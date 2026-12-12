@@ -140,6 +140,7 @@ import {
  * @property {((skill: string, player: Player)=> number | boolean) | boolean | number} [sznLingyuSkill] - 十周年领域技设定
  * @property {function(string, Player):boolean} [skillBlocker] - blocker，封印类相关
  * @property {function(string, Player):boolean} [disSkillAfter] - 在player.disableSkill、player.addSkillBlocker、player.removeSkill、player.die后执行。
+ * @property {string | string[]} [yzlhViewAs] - 转化牌的技能可以在禁卡的时候，使用本扩展的衍生卡牌。
  * 
  * @property {boolean} [deadTarget] - 【主动技中使用】能否选择死亡的玩家
  * @property {boolean} [chessForceAll] - 【主动技中使用】能否在战棋/塔防模式中无视距离上限选择玩家
