@@ -3365,6 +3365,7 @@ const TAF_boss_yangjian = {//杨戬
         position: "hes",
         selectCard: [1,2],
         complexCard: true,
+        yzlhViewAs:['TAF_leishan','TAF_bingshan'],
         viewAs: (cards, player) => {
             if (cards.length) {
                 const ViewAs = get.info("TAF_boss_xuanjian").getViewAs(player);
