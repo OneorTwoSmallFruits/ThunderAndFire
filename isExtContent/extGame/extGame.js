@@ -541,7 +541,7 @@ class yzlhGame {
         const skill = event.skill;
         if(!skill || typeof skill !== 'string' || !lib.skill[skill]) return player;
         /**@type {string[]} */
-        const allSkills = game.expandSkills(player.getSkills(null));
+        const allSkills = game.expandSkills(player.getSkills(null).concat(lib.skill.global));
         if(!allSkills || !Array.isArray(allSkills) || allSkills.length === 0) return player;
         if(!allSkills.includes(skill)) return player;
         const info = get.info(skill);
@@ -572,7 +572,7 @@ class yzlhGame {
         const player = event.player;
         if(!player || get.itemtype(player) !== "player") return undefined;
         /**@type {string[]} */
-        const allSkills = game.expandSkills(player.getSkills(null));
+        const allSkills = game.expandSkills(player.getSkills(null).concat(lib.skill.global));
         if(!allSkills || !Array.isArray(allSkills) || allSkills.length === 0) return player;
         const goon = allSkills.some((skill) => {
             const info = get.info(skill);
