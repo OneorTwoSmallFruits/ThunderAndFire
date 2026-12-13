@@ -1084,21 +1084,6 @@ class yzlhGet {
         return [...fetterTargets];
     };
     /**
-     * 判断是否是势力转换技
-     * @param {string} skill 
-     * @param {Player} player 
-     */
-    checkChangeGroupSkill(skill, player){
-        if(!skill || typeof skill !== 'string') return false;
-        const info = get.info(skill);
-        /**@type {string[]} */
-        const changeGroup = info.changeGroup;
-
-
-        
-        if (!changeGroup || !Array.isArray(changeGroup) || changeGroup.length < 2) return false;
-    };
-    /**
      * 获取本扩展储存配置项的信息 - 局内调用
      * @param {string} key - 本扩展配置项
      * @param {boolean} isOriginal - 若结果为数字字符串，布尔值为false时返回数字，否则返回字符串
