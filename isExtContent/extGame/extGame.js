@@ -509,6 +509,115 @@ class yzlhGame {
             handleEnd();
         });
     };
+    /**更新UI按钮，避免重复添加*/
+    yzlhKeepUIControls(){
+        game.broadcastAll((ui)=>{
+            const seenKeys = new Set();
+            const keepControls = [];
+            for(let i = 0; i < ui.controls.length; i++) {
+                const control = ui.controls[i];
+                const key = control ? (control.className + '|' + (control.textContent || '').trim()) : ('null_' + i);
+                if(seenKeys.has(key)) {
+                    if(control && control.parentNode) {
+                        control.parentNode.removeChild(control);
+                    }
+                } else {
+                    seenKeys.add(key);
+                    keepControls.push(control);
+                }
+            }
+            ui.controls.length = 0;
+            ui.controls.push(...keepControls);
+            ui.update();
+        },ui);
+    };
+    async yzlhUpdateVirtualCardBegin(){
+        /**@type {GameEvent} */
+        const event = _status.event;
+        if(!event || get.itemtype(event) !== "event") return undefined;
+        /**@type {Player} */
+        const player = event.player;
+        if(!player || get.itemtype(player) !== "player") return undefined;
+        const skill = event.skill;
+        if(!skill || typeof skill !== 'string' || !lib.skill[skill]) return player;
+        /**@type {string[]} */
+        const allSkills = game.expandSkills(player.getSkills(null));
+        if(!allSkills || !Array.isArray(allSkills) || allSkills.length === 0) return player;
+        if(!allSkills.includes(skill)) return player;
+        const info = get.info(skill);
+        if(!('ui' in info) || typeof info.ui !== 'object' || info.ui === null) return player;
+        /**@type {Function | undefined} */
+        const control = info.ui.controlBegin;
+        game.broadcastAll(async (args, extLib, extFunction, extGame, lib, game, ui, get, ai, _status) => {
+            const controlFn = args[0];
+            if (controlFn && typeof controlFn === "function") {
+                await controlFn(args[1], args[2], args[3]);
+            } else {
+                for(const skill of args[4]) {
+                    const info = get.info(skill);
+                    if(!('ui' in info) || typeof info.ui !== 'object' || info.ui === null) continue;
+                    if(!info.ui.controlEnd || typeof info.ui.controlEnd !== 'function') continue;
+                    await info.ui.controlEnd(args[1], args[2], skill);
+                }
+            }
+            extGame.yzlhKeepUIControls();
+        }, [control, event, player, skill, allSkills], extLib, extFunction, extGame, lib, game, ui, get, ai, _status);
+        return player;
+    };
+    async yzlhUpdateVirtualCardEnd(){
+        /**@type {GameEvent} */
+        const event = _status.event;
+        if(!event || get.itemtype(event) !== "event") return undefined;
+        /**@type {Player} */
+        const player = event.player;
+        if(!player || get.itemtype(player) !== "player") return undefined;
+        /**@type {string[]} */
+        const allSkills = game.expandSkills(player.getSkills(null));
+        if(!allSkills || !Array.isArray(allSkills) || allSkills.length === 0) return player;
+        const goon = allSkills.some((skill) => {
+            const info = get.info(skill);
+            if(!('ui' in info) || typeof info.ui !== 'object' || info.ui === null) return false;
+            const control = info.ui.controlEnd;
+            return typeof control === 'function';
+        });
+        if(!goon) return player;
+        const getBool = ()=>{
+            const skill = event.skill;
+            if(!skill || typeof skill !== 'string' || !lib.skill[skill]) return false;
+            return allSkills.includes(skill);
+        };
+        const bool = getBool();
+        game.broadcastAll(async (args, extLib, extFunction, extGame, lib, game, ui, get, ai, _status) => {
+            const clearFunc = async () => {
+                for(const skill of args[3]) {
+                    const info = get.info(skill);
+                    if(!('ui' in info) || typeof info.ui !== 'object' || info.ui === null) continue;
+                    if(!info.ui.controlEnd || typeof info.ui.controlEnd !== 'function') continue;
+                    await info.ui.controlEnd(args[1], args[2], skill);
+                }
+            };
+            const boolFn = args[0];
+            if(!boolFn) {
+                await clearFunc();
+            } else {
+                for(let i = 0; i < ui.controls.length; i++) {
+                    const control = ui.controls[i];
+                    const originallastChild = control?.lastChild;
+                    if(originallastChild) {
+                        const originalOnClick = originallastChild.onclick;
+                        originallastChild.onclick = async function (...args) {
+                            await clearFunc();
+                            if (typeof originalOnClick === 'function') {
+                                originalOnClick.apply(this, args);
+                            }
+                        };
+                    }
+                }
+            }
+            extGame.yzlhKeepUIControls();
+        }, [bool, event, player, allSkills], extLib, extFunction, extGame, lib, game, ui, get, ai, _status);
+        return player;
+    };
     /**
      * 获取所有武将牌的技能。
      * @param {boolean} [derivation=false] 
