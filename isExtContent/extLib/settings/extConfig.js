@@ -276,6 +276,7 @@ import {
  * @property {string[]|string} [derivation] - 来源：若该来源技能不存在，则当前技能会被移除
  * @property {boolean} [forceLoad] - 强制加载该card配置，例如一些原本不用于contect模式得卡，设置该值可强制加载
  * @property {SkillAI} [ai] - ai的详细配置
+ * @property {SkillUI} [ui] - ui的详细配置
  * @property {((card: Card) => number|boolean|void) | ((event: GameEvent, player: Player, triggername?: string, indexedData?: any) => number|boolean|void) | (() => number|boolean|void)} [check] - ai用于检测的方法。基本ai.basic使用：ai如何选牌、选按钮、选玩家；在触发createTrigger中使用时：技能过滤触发条件（info.frequent=='check'时），或者告诉ai是否发动此技能（返回true则发动）
  * @property {boolean} [equipSkill] - 装备技能
  * @property {boolean} [cardSkill] - 卡牌技能
@@ -401,7 +402,12 @@ import {
  * @property {CardTagType} [tag.valueswap] - 【装备替换价值】
  * @property {function(Player,Player,Card):boolean|object} [canLink] - 是否要对"连锁"状态下的目标处理；新增，在get.effect中使用。参数：player(使用者)、target(目标，伤害传导的起点)、card(所使用卡牌)。返回是否处理(boolean)，或在确定要处理时返回一个存放所需数据的字典（默认设返回值.source为target）
  */
-
+/**
+ * ui的配置信息
+ * @typedef {Object} SkillUI
+ * @property {(event: GameEvent, player: Player, skill:string)=>void} [controlBegin] - 一般用于主动技能上，游戏内点击技能按钮时，执行该函数[举例：银竹离火扩展，神孙权筹汐，按下技能按钮后，才在手牌区生成可选牌]
+ * @property {(event: GameEvent, player: Player, skill:string)=>void} [controlEnd] - 一般用于主动技能上，若该技能被触发或取消，用于监听按钮动作更新玩家状态[举例：银竹离火扩展，神孙权筹汐，技能发动后，或取消技能发动，均执行此函数删除不该存在的可选牌]
+ */
 /**
  * 卡牌的tag的类型，注：作为方法的第二参数很少用上（一般用于二级类型判断）
  * @typedef {number|function(Card,string):(boolean|number)|function(Card):(boolean|number)} CardTagType
