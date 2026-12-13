@@ -1396,63 +1396,6 @@ class yzlhGame {
         return false;
     };
     /**
-     * @param {string} skill 新的牌堆名称
-     * @example
-     * game.createNewCardPile('icetonghe');
-     */
-    createNewCardPile(skill, initFunction) {
-        if(!skill || typeof skill !== 'string' || !skill.length) return undefined;
-        const skillName = get.translation(skill, 'skill');
-        const name1 = skillName + '牌堆', name2 = skillName + '弃牌堆';
-        const pile1 = skill + '_cardPile', pile2 = skill + '_discardPile';
-        game.broadcastAll((name1, name2, pile1, pile2, extLib, extFunction, extGame) => {
-            const createPile = () => {
-                const piles = [pile1, pile2];
-                for(let i = 0; i < piles.length; i++) {
-                    const pile = piles[i];
-                    const name = i === 0 ? name1 : name2;
-                    const isUnseen = i === 0 ? true : false;
-                    if (!lib.commonArea.has(pile)) {
-                        _status[pile] = [];
-                        ui[pile] = document.createElement('div');
-                        lib.commonArea.set(pile, {
-                            translate: name,
-                            areaStatusName: pile,
-                            isUnseen: isUnseen,
-                            toName: pile,
-                            fromName: pile,
-                            async addHandeler(event, trigger, player) {
-                                const { cards } = event;
-                                if(!cards || !Array.isArray(cards) || cards.length === 0) return;
-                                const getCards = cards.filter((card) => !card.willBeDestroyed(pile, null, event.relatedEvent));
-                                if(getCards.length) {
-                                    if(i === 0) {
-                                        const logP = extFunction.setColor("共有" + get.cnNumber(getCards.length) + "张牌，被移入" + name + "。");
-                                        game.log(logP);
-                                        _status[pile].addArray(getCards);
-                                    } else {
-                                        for(let i = getCards.length -1; i >= 0; i--) {
-                                            _status[pile].unshift(getCards[i]);
-                                        }
-                                        const logP = extFunction.setColor("被移入" + name + "。");
-                                        game.log(getCards, logP);
-                                    }
-                                }
-                            },
-                            async removeHandeler(event, trigger, player) {
-                                const { cards } = event;
-                                if(!cards || !Array.isArray(cards) || cards.length === 0) return;
-                                _status[pile].removeArray(cards);
-                            },
-                        });
-                    }
-                }
-            };
-            createPile();
-        }, name1, name2, pile1, pile2, extLib, extFunction, extGame);
-        return [lib.commonArea, _status[pile1], _status[pile2], ui[pile1], ui[pile2]];
-    };
-    /**
      * 判断一张牌是否处于被禁用状态（读取引擎各禁卡表：单机当前模式、联机、对局内），与建牌堆时的禁卡过滤同源。
      * @param { string } name 卡牌id
      */
