@@ -2368,68 +2368,6 @@ class yzlhPlayer {
 
     //-----------------------------分界线：以下是虚拟卡牌和杨戬的设定--------------------//
     /**
-     * DIY卡牌 - 《随机应变》技能属性 - 卡牌来源：天弓司马昭
-     * @param {boolean} bool - 为真刷新虚拟牌；否清除所有相关虚拟牌
-     */
-    updateZhaoXinCards(bool = true) {
-        const player = this.player;
-        if (get.itemtype(player) != "player") return;
-        game.broadcastAll(function(player, bool) {
-            const cleanUpVirtualCards = () => {
-                const vCards = player.getCards("s", card => 
-                    card.gaintag && card.gaintag.includes("sunzhaoxin_tag"));
-                game.deleteFakeCards(vCards);
-            };
-            if (bool !== true) {
-                cleanUpVirtualCards();
-                return;
-            }
-            if (!player.storage.sunzhaoxinViewAs) {
-                cleanUpVirtualCards();
-                return;
-            }
-            const checksuijiyingbian = [];
-            const setsuits = ['spade', 'heart', 'club', 'diamond'];
-            const simazhaos = game.players.filter(o => o.hasSkill('sunzhaoxin') && player.inRange(o) && player !== o);
-            for (const simazhao of simazhaos) {
-                const handcards = simazhao.getCards('h');
-                for (const card of handcards) {
-                    const suit = get.suit(card, simazhao);
-                    // 排除红桃和其他非法花色
-                    if (suit !== 'heart' && setsuits.includes(suit)) {
-                        checksuijiyingbian.push(card);
-                    }
-                }
-            }
-            if (checksuijiyingbian.length === 0) {
-                cleanUpVirtualCards();
-                return;
-            }
-            // 获取当前虚拟牌
-            const vCards = player.getCards("s", card => card.gaintag && card.gaintag.includes("sunzhaoxin_tag"));
-            // 检查是否需要更新虚拟牌
-            const needUpdate = vCards.length !== checksuijiyingbian.length || vCards.some(card => !checksuijiyingbian.some(cardx => cardx.cardid == card._cardid));
-            if (needUpdate) {
-                game.deleteFakeCards(vCards);
-                player.directgains(game.createFakeCards(checksuijiyingbian), null, "sunzhaoxin_tag");
-            }
-            const nowVCards = player.getCards("s", card => card.gaintag && card.gaintag.includes("sunzhaoxin_tag"));
-            for (const card of nowVCards) {
-                card.style.border = '3px solid red';
-                card.style.boxShadow = '0 0 10px 5px red';
-                const id = card._cardid;
-                if (id) {
-                    const cardx = checksuijiyingbian.find(cardx => cardx.cardid == id);
-                    const owner = get.owner(cardx);
-                    if (owner && get.itemtype(owner) == "player") {
-                        const name = owner.name;
-                        player.addGaintag(card, name);
-                    }
-                }
-            }
-        },player, bool);
-    };
-    /**
      * 神孙权技能《筹汐》更新虚拟牌
      * @param {boolean} bool - 为真刷新虚拟牌；否清除所有相关虚拟牌
      */
@@ -2465,50 +2403,6 @@ class yzlhPlayer {
                 
                 if (id) {
                     const cardx = sCards.find(cardx => cardx.cardid == id);
-                    const owner = get.owner(cardx);
-                    
-                    if (owner && get.itemtype(owner) == "player") {
-                        const name = owner.name;
-                        player.addGaintag(card, name);
-                    }
-                }
-            }
-        },player, bool);
-    };
-    /**
-     * 天弓司马师 - 更新"死士"属性标签卡牌。
-     * @param {boolean} bool - 为真刷新虚拟牌；否清除所有相关虚拟牌
-     */
-    updateSanShiCards(bool = true) {
-        const player = this.player;
-        if (get.itemtype(player) != "player") return;
-        game.broadcastAll(function(player, bool) {
-            const cleanUpVirtualCards = () => {
-                const vCards = player.getCards("s", card => card.gaintag && card.gaintag.includes("sunsanshi_tag"));
-                game.deleteFakeCards(vCards);
-            };
-            if (bool !== true) {
-                cleanUpVirtualCards();
-                return;
-            }
-            const cards = get.info("sunsanshi").getSanShiCards(player);
-            if (!cards || cards.length == 0) {
-                cleanUpVirtualCards();
-                return;
-            }
-            const vCards = player.getCards("s", card => card.gaintag && card.gaintag.includes("sunsanshi_tag"));
-            const needUpdate = vCards.length !== cards.length || vCards.some(card => !cards.some(cardx => cardx.cardid == card._cardid));
-            if (needUpdate) {
-                game.deleteFakeCards(vCards);
-                player.directgains(game.createFakeCards(cards), null, "sunsanshi_tag");
-            }
-            const nowVCards = player.getCards("s", card => card.gaintag && card.gaintag.includes("sunsanshi_tag"));
-            for (const card of nowVCards) {
-                card.style.border = '3px solid red';
-                card.style.boxShadow = '0 0 10px 5px red';
-                const id = card._cardid;
-                if (id) {
-                    const cardx = cards.find(cardx => cardx.cardid == id);
                     const owner = get.owner(cardx);
                     
                     if (owner && get.itemtype(owner) == "player") {
