@@ -1573,6 +1573,42 @@ class yzlhGame {
             return sznLingyuSkill;
         } else return false;
     };
+    /**
+     * 不重复添加已使用或打出的过的应变卡牌至_status['yzlh_YingBianViewAs']
+     * @param {VCard} card 
+     */
+    addUsedYingBianCard(card){
+        if(!card || typeof card !== 'object' || card === null) return false;
+        if(!(`name` in card) || !lib.card[card.name]) return false;
+        const item = 'yzlh_YingBianViewAs';
+        if(!card.storage || !(item in card.storage)) return false;
+        if(typeof card.storage[item] == 'boolean' && card.storage[item]) {
+            const name = get.name(card,false);
+            const nature = get.nature(card,false);
+            game.broadcastAll((_status2, item2) => {
+                if(!(item2 in _status2) || !Array.isArray(_status2[item2])) {
+                    _status2[item2] = [];
+                }
+            }, _status, item);
+            const usedCards = _status[item];
+            if(!usedCards.some(card => card.name === name && card.nature === nature)) {
+                const usedCard = {
+                    name: name, 
+                    nature: nature, 
+                    isCard: true, 
+                    yzlh_YingBianViewAs: true,
+                    sunqiantun: true
+                };
+                let getCard = get.autoViewAs(usedCard, "unsure");
+                getCard.storage[item] = true;
+                getCard.storage[`sunqiantun`] = true;
+                _status[item].push(getCard);
+                return true;
+            }
+            return false;
+        }
+        return false;
+    };
 };
 extFunction.bindClassToPrototype(yzlhGame, Game.prototype, 'game');
 let extGame = new yzlhGame();
