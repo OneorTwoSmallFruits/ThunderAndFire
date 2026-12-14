@@ -1077,39 +1077,9 @@ export const TAF_sunSkills = {
             /**@type {Player[]} */
             const targets = event.targets.slice();
             if(!targets || !Array.isArray(targets) || targets.length === 0) return false;
-
-            const thisType = get.type(event.card, null, event.player);
-            const chekBool = (target, thisUser = false) => {
-                /**@type {Player} */
-                let checkTarget = target;
-                const bool = thisUser && get.itemtype(thisUser) === "player";
-                if(bool) checkTarget = thisUser;
-                const evts = game.getRoundHistory("useCard", evt => {
-                    const card = evt.card, user = evt.player;
-                    if(bool && user !== thisUser) return false;
-                    const type = get.type(card, null, user);
-                    if(type !== thisType) return false;
-                    const targets = evt.targets || [];
-                    return !bool ? targets.includes(checkTarget) : targets.includes(player);
-                });
-                if(evts.length !== 1) return false;
-                const hs = checkTarget.getCards("h");
-                return hs.some(card => {
-                    if(!("sunsanshi_tag" in card.storage)) return true;
-                    if(typeof card.storage["sunsanshi_tag"] !== "boolean") return true;
-                    return card.storage["sunsanshi_tag"] === false;
-                });
-            };
-            if(targets.includes(player)) {//牌的目标包括你
-                const others = targets.filter(t => t !== player);
-                if(event.player === player) {//你是此牌来源
-                    return others.some(target => chekBool(target));
-                } else {//你不是此牌来源
-                    return others.some(target => chekBool(target)) || chekBool(null, event.player);
-                }
-            } else {//牌的目标不包含你
-                return targets.some(target => chekBool(target));
-            }
+            /**@type {Player[]} */
+            const skillTargets = get.info('sunsanshi').logTarget(event, player);
+            return skillTargets.length > 0;
         },
         logTarget:(event, player)=>{
             const targets = event.targets.slice();
