@@ -106,6 +106,7 @@ const NewProxy = {
                     if(typeof result === "boolean" && result) return result;
                     const card = argumentsList[0];
                     if(get.itemtype(card) !== "card") return result;
+                    if(card.isTurnedOver()) return false;//先添加再说2026年12月15日
                     const owner = get.owner(card);
                     if(!owner || get.itemtype(owner) !== "player") return result;
                     /**@type {Player[]} */
