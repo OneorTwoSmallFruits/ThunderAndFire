@@ -359,44 +359,45 @@ const ruleSkills = {
     },
     _TAF_suijiyingbian_change:{//《随机应变》卡牌规则
         trigger: {
-            player: ["useCard1", "respond"],
-            global: ["phaseBeginStart", "useCardAfter", "respondAfter"],
+            player: ["useCardAfter", "respondAfter"],
+            global: ["phaseBeginStart"],
         },
         ruleSkill: true,
         forced: true,
         cardSkill: true,
-        filter: function (event, player, name) {
+        filter:(event, player, name) => {
             switch (name) {
                 case "phaseBeginStart":
                     return true;
                 case "useCardAfter":
                 case "respondAfter":
-                    return event.card.sunzhaoxin;
-                default:
                     if(extGame.checkIsViewAs(event)) return false;
-                    const type = get.type(event.card);
+                    const type = get.type(event.card, null, player);
                     return type == "basic" || type == "trick";
+                default:
+                    return false;
             }
         },
         async content(event, trigger, player) {
             const name = event.triggername;
+            const item = `sunzhaoxinViewAs`;
             switch (name) {
                 case "phaseBeginStart":
+                    delete player.storage[item];
+                    break;
                 case "useCardAfter":
                 case "respondAfter":
-                    delete player.storage.sunzhaoxinViewAs;
-                    player.updateZhaoXinCards(false);
-                    break;
-                default:
-                    if(!player.storage.sunzhaoxinViewAs) player.storage.sunzhaoxinViewAs = {};
-                    player.storage.sunzhaoxinViewAs = {
-                        name: trigger.card.name,
-                        nature: trigger.card.nature,
-                        number: trigger.card.number,
-                        suit: trigger.card.suit,
-                        isCard: true,
-                        sunzhaoxin: true,
-                    };
+                    if(!(item in player.storage) || typeof player.storage[item] !== 'object' || player.storage[item] === null) {
+                        player.storage[item] = {};
+                    }
+                    const name = get.name(trigger.card, player);
+                    const nature = get.nature(trigger.card, player);
+                    const number = get.number(trigger.card, player);
+                    const suit = get.suit(trigger.card, player);
+                    const card = { name: name, nature: nature, number: number, suit: suit, isCard: true, yzlh_YingBianViewAs: true };
+                    let getCard = get.autoViewAs(card, "unsure");
+                    getCard.storage[`yzlh_YingBianViewAs`] = true;
+                    player.storage[item] = getCard;
                     break;
             }
         },
@@ -848,7 +849,7 @@ const ruleSkills = {
         firstDo: true,
         filter:(event, player, name) => {
             /**@type {string[]} */
-            const allSkills = game.expandSkills(player.getSkills(null));
+            const allSkills = game.expandSkills(player.getSkills(null).concat(lib.skill.global));
             return allSkills.some(skill =>{
                 const info = get.info(skill);
                 if(!info || !info.ai || !info.ai.updateCards) return false;
@@ -857,7 +858,7 @@ const ruleSkills = {
         },
         async content(event, trigger, player) {
             /**@type {string[]} */
-            const allSkills = game.expandSkills(player.getSkills(null));
+            const allSkills = game.expandSkills(player.getSkills(null).concat(lib.skill.global));
             for(const skill of allSkills) {
                 const info = get.info(skill);
                 if(!info || !info.ai || !info.ai.updateCards) continue;
@@ -896,7 +897,7 @@ const ruleSkills = {
                 const card = trigger.card, cards = trigger.cards;
                 const allCards = extGet.cardsForm(['allPile','hesjx']);
                 /**@type {string[]} */
-                const allSkills = game.expandSkills(player.getSkills(null));
+                const allSkills = game.expandSkills(player.getSkills(null).concat(lib.skill.global));
                 const changeCards = async (cards, callBack = false) => {
                     if(!cards || !Array.isArray(cards) || !cards.length) return;
                     for (let i = 0; i < cards.length; i++) {
@@ -911,15 +912,14 @@ const ruleSkills = {
                                 if(callBack) {
                                     for(const skill of allSkills) {
                                         const info = get.info(skill);
-                                        if(!info || !info.ai || !info.ai.updateCards) continue;
-                                        if(typeof info.ai.updateCards !== 'function') continue;
+                                        if(!info || !info.ai || !info.ai.useFakeCard) continue;
                                         const useFakeCard = info.ai.useFakeCard;
                                         if(useFakeCard && typeof useFakeCard === 'function') {
                                             await useFakeCard(skill, trigger, player, {
                                                 card: cardx,
                                                 fakeCard: card, 
                                                 tags: card.gaintag, 
-                                                target: owner, 
+                                                owner: owner, 
                                             });
                                         }
                                     }
@@ -951,19 +951,16 @@ const ruleSkills = {
         async content(event, trigger, player) {
             if(player.isDead()) {
                 /**@type {string[]} */
-                const allSkills = game.expandSkills(player.getSkills(null, null, false));
+                const allSkills = game.expandSkills(player.getSkills(null, null, false).concat(lib.skill.global));
                 for(const s of allSkills) {
                     const info = get.info(s);
                     if(info.disSkillAfter && typeof info.disSkillAfter === 'function') {
                         info.disSkillAfter(s,player);
                     }
                 }
-                const tags = ["sunzhaoxin_tag","TAF_yousijian_tag"];
+                const tags = ["TAF_yousijian_tag"];
                 const tagCards = player.getCards("s", card => {
-                    if(card.gaintag && card.isFake) {
-                        return card.gaintag.some(tag => tags.includes(tag));
-                    }
-                    return false;
+                    return tags.some(tag => card.hasGaintag(tag));
                 });
                 game.deleteFakeCards(tagCards);
             }
