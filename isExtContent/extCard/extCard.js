@@ -121,6 +121,7 @@ class yzlhCard {
             }
         }
         next.setContent(async (event, trigger2, player2 ) => {
+            /**@type {{card: Card, forever: Boolean, owner: Player, source: Player}} */
             const { card, forever, owner, source } = event;
             event.result = {
                 bool: false,
