@@ -2467,6 +2467,64 @@ class yzlhGet {
         num = Math.max(maxMagatama‌s - magatamas‌, 0);
         return num;
     };
+    /**
+     * 获取以目标角色的视角下，场上其攻击范围所有司马昭角色的非红桃手牌的实体卡牌列表
+     * @param {Player} target 
+     * @returns {Card[]}
+     * @example 
+     * get.zxYingBianCards(game.me);
+     */
+    zxYingBianCards(target){
+        const result = [];
+        if(!target || get.itemtype(target) !== 'player') return result;
+        const item = `sunzhaoxinViewAs`;
+        const card = target.storage[item];
+        if(!card || typeof card !== 'object' || card === null) return result;
+        if(!(`name` in card) || !lib.card[card.name]) return result;
+        /** @type {Player[]} */
+        const smzs = game.filterPlayer(o => extGet.checkTargetHas(o,'司马昭') && target.inRange(o));
+        if(extGet.checkTargetHas(target,'司马昭') && !smzs.includes(target)) smzs.unshift(target);
+        return smzs.map(o => o.getCards('h', card => get.suit(card, o) !== 'heart')).flat();
+    };
+    /**
+     * 获取以目标角色的视角下，可以供【随机应变】使用或打出的所有实体卡牌列表。
+     * @param {Player} target 
+     * @returns {Card[]}
+     * @example 
+     * get.allYingBianCards(game.me);
+     */
+    allYingBianCards(target){
+        const result = [];
+        if(!target || get.itemtype(target) !== 'player') return result;
+        const item = `sunzhaoxinViewAs`;
+        const card = target.storage[item];
+        if(!card || typeof card !== 'object' || card === null) return result;
+        if(!(`name` in card) || !lib.card[card.name]) return result;
+        const zxCards = extGet.zxYingBianCards(target);
+        const thisCards = target.getCards('h', card => !zxCards.includes(card) && get.name(card,target) === "TAF_suijiyingbian");
+        return thisCards.concat(zxCards);
+    };
+    /**
+     * 获取本局游戏中，已使用或打出的过的应变卡牌列表
+     * @returns {VCard[]}
+     * @example 
+     * get.yingbianUsedCards();
+     */
+    yingbianUsedCards(){
+        const item = 'yzlh_YingBianViewAs';
+        game.broadcastAll((_status2, item2) => {
+            if(!(item2 in _status2) || !Array.isArray(_status2[item2])) {
+                _status2[item2] = [];
+            }
+        }, _status, item);
+        const typeOrder = { basic: 0, trick: 1, delay: 2, equip: 3 };
+        return _status[item].sort((a, b) => {
+            const typeA = typeOrder[get.type(a)] ?? 99;
+            const typeB = typeOrder[get.type(b)] ?? 99;
+            if(typeA !== typeB) return typeA - typeB;
+            return extGet.yzlhSetGet.nameNum(a, false) - extGet.yzlhSetGet.nameNum(b, false);
+        });
+    };
 };
 extFunction.bindClassToPrototype(yzlhGet, Get.prototype, 'get');
 let extGet = new yzlhGet();
