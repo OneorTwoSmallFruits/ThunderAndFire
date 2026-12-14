@@ -1277,56 +1277,59 @@ export const 锦囊牌 = {
                 order: (card, player) => {
                     let order = 0.15;
                     if(!player || get.itemtype(player) !== "player") return order;
-                    if(!player.storage.sunzhaoxinViewAs) return order;
-                    const Vcard = player.storage.sunzhaoxinViewAs;
-                    return extGet.originalOrder(Vcard, player) * 1.125;
+                    const ybCards = extGet.allYingBianCards(player);
+                    if(!ybCards.length) return 0;
+                    const vCard = player.storage[`sunzhaoxinViewAs`];
+                    return extGet.originalOrder(vCard, player) + 0.125;
                 },
                 value: function (card, player, index, method) {
                     let value = 0.15;
                     if(!player || get.itemtype(player) !== "player") return value;
-                    if(!player.storage.sunzhaoxinViewAs) return value;
-                    const Vcard = player.storage.sunzhaoxinViewAs;
-                    return extGet.originalValue(Vcard, player) * 0.5;
+                    const ybCards = extGet.allYingBianCards(player);
+                    if(!ybCards.length) return 0;
+                    const vCard = player.storage[`sunzhaoxinViewAs`];
+                    return extGet.originalValue(vCard, player) * 0.5;
                 },
                 useful: 0,
             },
             result: {
-                target: function(){
-                    let result = 0;
-                    const player = get.player();
-                    if(!player.storage || !player.storage.sunzhaoxinViewAs) return result;
-                    const Vcard = player.storage.sunzhaoxinViewAs;
-                    const name = Vcard.name;
-                    if(name && lib.card[name] && lib.card[name].ai && lib.card[name].ai.result) {
-                        const any = lib.card[name].ai.result.target;
-                        if(any) {
-                            if(typeof any === "function") {
-                                return any.apply(this, arguments);
-                            } else if(typeof any === "number") {
-                                return any;
+                target: function(player, target, card, linking){
+                    //get.effect(game.me.next, {name: "TAF_suijiyingbian"}, game.me, game.me);
+                    const ybCards = extGet.allYingBianCards(player);
+                    if(ybCards.length) {
+                        const vCard = player.storage[`sunzhaoxinViewAs`];
+                        const name = vCard.name;
+                        if(name && lib.card[name] && lib.card[name].ai && lib.card[name].ai.result && lib.card[name].ai.result.target) {
+                            const any = lib.card[name].ai.result.target;
+                            if(any) {
+                                if(typeof any === "function") {
+                                    return any.call(this, player, target, card, linking);
+                                } else if(typeof any === "number") {
+                                    return any;
+                                }
                             }
                         }
                     }
-                    return result;
+                    return 0;
                 },
-                player: function(){
-                    let result = 0;
-                    const player = get.player();
-                    if(!player.storage || !player.storage.sunzhaoxinViewAs) return result;
-                    const Vcard = player.storage.sunzhaoxinViewAs;
-                    const name = Vcard.name;
-                    if(name && lib.card[name] && lib.card[name].ai && lib.card[name].ai.result) {
-                        const any = lib.card[name].ai.result.player;
-                        if(any) {
-                            if(typeof any === "function") {
-                                return any.apply(this, arguments);
-                            } else if(typeof any === "number") {
-                                return any;
+                player: function(player, target, card, linking){
+                    const ybCards = extGet.allYingBianCards(player);
+                    if(ybCards.length) {
+                        const vCard = player.storage[`sunzhaoxinViewAs`];
+                        const name = vCard.name;
+                        if(name && lib.card[name] && lib.card[name].ai && lib.card[name].ai.result && lib.card[name].ai.result.player) {
+                            const any = lib.card[name].ai.result.player;
+                            if(any) {
+                                if(typeof any === "function") {
+                                    return any.call(this, player, target, card, linking);
+                                } else if(typeof any === "number") {
+                                    return any;
+                                }
                             }
                         }
                     }
-                    return result;
-                }
+                    return 0;
+                },
             },
         },
     },
