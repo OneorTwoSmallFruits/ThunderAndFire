@@ -104,6 +104,7 @@ class yzlhAI {
     };
     /**
      * 获取玩家自身判定区的含有判定函数的卡牌中，对于自身角度来讲收益为负的卡牌。
+     * @returns {Card[]} 
      * @example
      * game.me.getbadJudgeCards()
      */
@@ -952,6 +953,32 @@ class yzlhAI {
      */
     checkHasPhase(findPhase){
         return extGet.hasPhase(findPhase);
+    };
+    /**
+     * 获取目标是否为队友
+     * @param {Player} target 
+     * @returns {boolean}
+     * @example 
+     * const isFriend = game.me.getTargetIsFriend(game.me.next);
+     */
+    getTargetIsFriend(target){
+        const player = this.player;
+        if(get.itemtype(player) !== "player") return false;
+        if(get.itemtype(target) !== "player") return false;
+        return get.attitude(player, target) >= 2 && get.attitude(target, player) >= 2;
+    };
+    /**
+     * 获取目标是否为敌人
+     * @param {Player} target 
+     * @returns {boolean}
+     * @example 
+     * const isEnemy = game.me.getTargetIsEnemy(game.me.next);
+     */
+    getTargetIsEnemy(target){
+        const player = this.player;
+        if(get.itemtype(player) !== "player") return false;
+        if(get.itemtype(target) !== "player") return false;
+        return !extAI.getTargetIsFriend(player, target);
     };
 };
 let extAI = new yzlhAI();
