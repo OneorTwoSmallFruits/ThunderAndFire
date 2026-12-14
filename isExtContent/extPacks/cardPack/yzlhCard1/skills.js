@@ -77,7 +77,10 @@ const equipSkills = {
                 return;
             }
             const createCards = [];
+
+
             const ejs = game.players.flatMap(o => o.isIn()? o.getCards('ej') : []).filter(card => get.name(card, false) != "TAF_yousijian");
+            
             for(const Vcard of ViewAs) {
                 if(!filter(Vcard, player, event)) continue;
                 if(get.name(Vcard, false) == 'sha') {
@@ -110,12 +113,6 @@ const equipSkills = {
                     }
                 }
             }
-        },
-        async hooksCheckBegin(event, player, skill) {
-            get.info('TAF_yousijian_skill').updateYousiCards(player);
-        },
-        async hooksCheckEnd(event, player, skill) {
-            get.info('TAF_yousijian_skill').updateYousiCards(player, false);
         },
         filter: (event, player) => {
             if(!event.filterCard || typeof event.filterCard !== "function") return false;
@@ -240,29 +237,20 @@ const equipSkills = {
             }
         },
         precontent: async function (event, trigger, player) {
-            if(!event?.result?.bool) return;
-            const cards = event.result.cards;
-            if(cards && cards.length) {
-                const ejs = game.players.flatMap(o => o.isIn()? o.getCards('ej') : []).filter(card => get.name(card, false) != "TAF_yousijian");
-                for(let i = 0; i < event.result.cards.length; i++) {
-                    const card = event.result.cards[i];
-                    const cardx = ejs.find(cardx => cardx.cardid == card._cardid);
-                    if (cardx) {
-                        event.result.cards[i] = cardx;
-                        const owner = get.owner(cardx);
-                        if(owner) owner.$throw(cardx);
-                    }
+            player.when("useCard").assign({ firstDo: true }).filter((event2, player2, name2) => {
+                return event.getParent() === event2.getParent();
+            }).step(async (event2, trigger2, player2) => {
+                const prompt = setColor(`〖幽思剑〗：请选择弃置一张牌。`);
+                const heCards = player.getCards("he", card => get.name(card, false) != "TAF_yousijian");
+                if(heCards.length) {
+                    const result = await player.chooseToDiscard(prompt, 1, 'he', true, (card) => {
+                        return heCards.includes(card);
+                    }).set('ai', (card) => {
+                        return - get.value(card);
+                    }).forResult();
                 }
-            }
-            const prompt = setColor(`〖幽思剑〗：请选择弃置一张牌。`);
-            const heCards = player.getCards("he", card => get.name(card, false) != "TAF_yousijian");
-            if(heCards.length) {
-                const result = await player.chooseToDiscard(prompt, 1, 'he', true, (card) => {
-                    return heCards.includes(card);
-                }).set('ai', (card) => {
-                    return - get.value(card);
-                }).forResult();
-            }
+                await player2.removeSkill(event2.name);
+            });
             player.when({source: ["damageSource"],}).assign({ firstDo: true }).filter((event2, player2, name2) => {
                 return event.getParent() === event2.getParent("chooseToUse");
             }).step(async (event2, trigger2, player2) => {
@@ -319,6 +307,14 @@ const equipSkills = {
                 if(name === Vcard.name) return true;
             }
             return false;
+        },
+        ui:{
+            controlBegin: async(event, player, skill) => {
+                get.info('TAF_yousijian_skill').updateYousiCards(player);
+            },
+            controlEnd: async(event, player, skill) => {
+                get.info('TAF_yousijian_skill').updateYousiCards(player, false);
+            },
         },
         ai:{
             order: function (item, playerxx) {
@@ -414,6 +410,9 @@ const equipSkills = {
                     if(!valueCards.length) return 0;
                     return player.hasSkillTag('noh') ? order * 1.125 : order * 0.875;
                 }
+            },
+            useFakeCard: async (skill, event, player, result) => {
+
             },
             result: {
                 player: function(player, target, card) {
@@ -2151,283 +2150,393 @@ const otherSkills = {
         charlotte: true,
         silent: true,
         popup: false,
-        /**  @param {Player} player */
-        getZxYingBianCards(player) {
-            const getcards = [];
-            const simazhaos = game.players.filter(o => {
-                return o.hasSkill('sunzhaoxin') && player.inRange(o) && player !== o;
-            });
-            if(player.hasSkill('sunzhaoxin') && !simazhaos.includes(player)) simazhaos.push(player);
-            const setsuits = ['spade', 'heart', 'club', 'diamond'];
-            for (const simazhao of simazhaos) {
-                /**@type {Card[]} */
-                const handcards = simazhao.getCards('h');
-                if(handcards.length === 0) continue;
-                for(const card of handcards) {
-                    const suit = get.suit(card, simazhao);//站在此司马昭角度的卡牌花色
-                    if(suit === 'heart' || !setsuits.includes(suit)) continue;
-                    getcards.push(card);
+        disSkillAfter: (skill, player) => {
+            const tagCards = player.getCards("s", card => card.hasGaintag("TAF_suijiyingbian_tag"));
+            game.deleteFakeCards(tagCards);
+        },
+        updateZhaoXinCards:(player, clear = false) => {
+            const tagCards = player.getCards("s", card => card.hasGaintag("TAF_suijiyingbian_tag"));
+            if(clear) {
+                game.deleteFakeCards(tagCards);
+            } else {
+                const cards = extGet.zxYingBianCards(player).filter(card => {
+                    return extGet.checkTargetHas(player,'司马昭') ? !player.getCards('h').includes(card) : true;
+                });
+                if(!cards.length) {
+                    game.deleteFakeCards(tagCards);
+                } else {
+                    const changeFilter = () => {
+                        if(tagCards.length !== cards.length) return true;
+                        return cards.some(card => !tagCards.some(cardx => cardx._cardid === card.cardid));
+                    };
+                    if(changeFilter()) {
+                        game.deleteFakeCards(tagCards);
+                        const newCards = game.createFakeCards(cards);
+                        player.directgains(newCards, null, "TAF_suijiyingbian_tag");
+                        const nowTagCards = player.getCards("s", card => card.hasGaintag("TAF_suijiyingbian_tag"));
+                        for(const card of nowTagCards) {
+                            const id = card._cardid;
+                            const cardx = cards.find(cardx => cardx.cardid == id);
+                            if(!cardx) continue;
+                            const owner = get.owner(cardx);
+                            if (owner && get.itemtype(owner) == "player") {
+                                const name = owner.name;
+                                player.addGaintag(card, name);
+                            }
+                        }
+                    }
                 }
             }
-            const otherCards = player.getCards("hes").filter(card => get.name(card,player) == "TAF_suijiyingbian" && !getcards.includes(card));
-            return getcards.concat(otherCards);
         },
-        async hooksCheckBegin(event, player, skill) {
-            player.updateZhaoXinCards();
-        },
-        async hooksCheckEnd(event, player, skill) {
-            player.updateZhaoXinCards(false);
-        },
-        /**  @param {Player} player */
-        filter: function(event, player) {
-            if(!player.storage.sunzhaoxinViewAs) return false;
+        filter:(event, player) => {
+            const ybCards = extGet.allYingBianCards(player);
+            if(!ybCards.length) return false;
             const filter = event.filterCard;
             if(!filter || typeof filter !== "function") return false;
-            const Vcard = player.storage.sunzhaoxinViewAs;
-            if (filter(get.autoViewAs(Vcard, "unsure"), player, event)) {
-                return get.info('TAF_suijiyingbian_viewAs').getZxYingBianCards(player).length > 0;
-            } else {
-                return false;
+            return filter(player.storage[`sunzhaoxinViewAs`], player, event);
+        },
+        filterCard:(card, player, event) => {
+            event = event || _status.event;
+            const filter = event._backup.filterCard;
+            const vCard = player.storage[`sunzhaoxinViewAs`];
+            if(!filter(vCard, player, event)) return false;
+            const tagCards = player.getCards("s", card => card.hasGaintag("TAF_suijiyingbian_tag"));
+            if(tagCards.includes(card)) return true;
+            if(extGet.checkTargetHas(player, '司马昭')) {
+                const suit = get.suit(card, player);
+                if(suit !== 'heart') return true;
             }
-        },
-        /**  @param {Player} player */
-        getChooseCards(player) {
-            const cards = player.getCards("hes");
-            const tagCards = player.getCards("s", card => card.gaintag && card.gaintag.includes("sunzhaoxin_tag"));
-            const getChooseCards = cards.filter(card => {
-                if(tagCards.includes(card)) return true;
-                if(get.name(card,player) == "TAF_suijiyingbian") return true;
-                if(player.hasSkill('sunzhaoxin')) {
-                    const setsuits = ['spade', 'heart', 'club', 'diamond'];
-                    const suit = get.suit(card,player);//站在此司马昭角度的卡牌花色
-                    return setsuits.includes(suit) && suit !== 'heart';
-                }
-                return false;
-            });
-            return getChooseCards;
-        },
-        filterCard: function (card, player, event) {
-            const getChooseCards = get.info('TAF_suijiyingbian_viewAs').getChooseCards(player);
-            if(getChooseCards.includes(card)) return true;
-            else return false;
+            return get.name(card, player) === "TAF_suijiyingbian";
         },
         position: "hes",
         selectCard: 1,
-        viewAs: function (cards, player) {
+        viewAs:(cards, player) => {
             if (cards.length) {
-                return player.storage.sunzhaoxinViewAs;
+                return player.storage[`sunzhaoxinViewAs`];
             }
             return null;
         },
-        /** @param {Player} NowPlayer */
-        getValueCards(NowPlayer){
-            const chooseValueCards = [];
-            if(!NowPlayer.storage.sunzhaoxinViewAs) return chooseValueCards;
-            /**@type {Card[]} - 是货真价实的实体卡牌*/
-            const getZxYingBianCards = get.info('TAF_suijiyingbian_viewAs').getZxYingBianCards(NowPlayer);
-            if(getZxYingBianCards.length === 0) return chooseValueCards;
-            /**@type {Card[]} - 你要选择的牌*/
-            const getChooseCards = get.info('TAF_suijiyingbian_viewAs').getChooseCards(NowPlayer);
-            if(getChooseCards.length === 0) return chooseValueCards;
-            const Vcard = NowPlayer.storage.sunzhaoxinViewAs;
-            const viewAs = get.autoViewAs(Vcard, "unsure");
+        check: (card) => {
+            /**@type {Player} */
+            const player = get.owner(card);
             const event = get.event();
-            const type = event.type;
-            const friendCards = [], enemysCards = [];
-            for(const card of getChooseCards) {
-                const scardx = getZxYingBianCards.find(cardx => cardx.cardid == card._cardid);
-                if(scardx) {
-                    const owner = get.owner(scardx);
-                    if(owner && get.itemtype(owner) === 'player') {
-                        if(get.attitude(NowPlayer, owner) >= 2) {
-                            friendCards.push(card);
+            if(!event || get.itemtype(event) !== "event") return 0;
+            const getFilter = () =>{
+                let filter = event?._backup?.filterCard;
+                if(!filter || typeof filter !== 'function') {
+                    filter = event?.filterCard;
+                }
+                return filter;
+            }
+            const filter = getFilter();
+            if(!filter || typeof filter !== "function") return 0;
+            const vCard = player.storage[`sunzhaoxinViewAs`];
+            if(!filter(vCard, player, event)) return 0;
+            const getValue = (type = "dying") => {
+                const tagCards = player.getCards("s", card => card.hasGaintag("TAF_suijiyingbian_tag"));
+                let notHeartCards = [];
+                if(extGet.checkTargetHas(player, '司马昭')) {
+                    notHeartCards = player.getCards('h', card=>{
+                        return get.suit(card, player) !== 'heart'
+                    });
+                }
+                const thisCards = player.getCards('h', card => {
+                    return !notHeartCards.includes(card) && get.name(card,player) === "TAF_suijiyingbian";
+                });
+                const ownerCards = thisCards.concat(notHeartCards);
+                const cards_f = [...ownerCards], cards_e = [], others = [];
+                const cards = extGet.zxYingBianCards(player).filter(card => {
+                    return extGet.checkTargetHas(player,'司马昭') ? !player.getCards('h').includes(card) : true;
+                });
+                for(const card of tagCards) {
+                    const id = card._cardid;
+                    const cardx = cards.find(cardx => cardx.cardid == id);
+                    if(cardx && get.owner(cardx) && get.itemtype(get.owner(cardx)) === "player") {
+                        const att = get.attitude(player, get.owner(cardx));
+                        if(att >= 2) {
+                            cards_f.push(card);
                         } else {
-                            enemysCards.push(card);
+                            cards_e.push(card);
                         }
                     } else {
-                        enemysCards.push(card);
+                        others.push(card);
                     }
-                } else {
-                    friendCards.push(card);
                 }
-            }
-            if(type === "phase") {
-                const useValueBool = NowPlayer.getUseValue(viewAs) > 0;
-                if(!useValueBool) return chooseValueCards;
-                if (enemysCards.length) {
-                    const sorted = enemysCards.sort((a, b) => get.value(b, NowPlayer) - get.value(a, NowPlayer));
-                    chooseValueCards.push(sorted[0]);
-                } else if (friendCards.length) {
-                    const getValueCards = friendCards.filter(card => {
-                        /**@type {Player} */
-                        const friend = get.owner(card);
-                        if(friend.canSaveCard(card,friend)) return false;
-                        const canSaveNames = ["TAF_leishan", "TAF_huoshan", "TAF_bingshan", "caochuan"];
-                        const name = get.name(card,friend);
-                        if(canSaveNames.includes(name)) return false;
-                        return NowPlayer.getUseValue(viewAs) >= NowPlayer.getUseValue(card);
-                    }).sort((a, b) => get.value(a, NowPlayer) - get.value(b, NowPlayer));
-                    if(getValueCards.length) {
-                        chooseValueCards.push(getValueCards[0]);
-                    }
+                const sort_e = (a,b) => get.value(b, player) - get.value(a, player);
+                const sorted_e = cards_e.sort(sort_e);
+                const sorted_o = others.sort(sort_e);
+                let valueCards = [];
+                const value_e = sorted_e.concat(sorted_o);
+                if(value_e.length) {
+                    valueCards = value_e.slice(0, 1);
+                } else {
+                    const sort_f = (a,b) => get.value(a, get.owner(a)) - get.value(b,get.owner(b));
+                    const sorted_f = cards_f.filter(card => {
+                        if(type === "dying") {
+                            return true;
+                        } else {
+                            const owner = get.owner(card);  
+                            return !owner.canSaveCard(card, owner);
+                        }
+                    }).sort(sort_f);
+                    valueCards = sorted_f.slice(0, 1);
+                }
+                return valueCards;
+            };
+            const type = event.type;
+            const valueCards = getValue(type);
+            if(!valueCards.length) return 0;
+            if(type === "phase" && player.hasValueTarget(vCard)) {
+                return valueCards.includes(card) ? 1 : 0;
+            } else if(type === "dying") {
+                /**@type {Player} */
+                const dying = event.dying;
+                if(get.attitude(player, dying) >= 2) {
+                    return valueCards.includes(card) ? 1 : 0;
+                } else {
+                    return 0;
                 }
             } else {
-                if (enemysCards.length) {
-                    const sorted = enemysCards.sort((a, b) => get.value(b, NowPlayer) - get.value(a, NowPlayer));
-                    chooseValueCards.push(sorted[0]);
-                } else if (friendCards.length) {
-                    const getValueCards = friendCards.filter(card => {
-                        /**@type {Player} */
-                        const friend = get.owner(card);
-                        if(friend.canSaveCard(card,NowPlayer)) return false;
-                        if(NowPlayer.getAliveBool()) {
-                            const canSaveNames = ["TAF_leishan", "TAF_huoshan", "TAF_bingshan", "caochuan"];
-                            const name = get.name(card,friend);
-                            return !canSaveNames.includes(name);
-                        } else {
-                            return true;
-                        }
-                    }).sort((a, b) => get.value(a, NowPlayer) - get.value(b, NowPlayer));
-                    if(getValueCards.length) {
-                        chooseValueCards.push(getValueCards[0]);
-                    }
-                }
+                return valueCards.includes(card) ? 1 : 0;
             }
-            return chooseValueCards;
-        },
-        check: function (card) {
-            /**@type {Player} */
-            const NowPlayer = get.player();
-            const vlaueCards = get.info('TAF_suijiyingbian_viewAs').getValueCards(NowPlayer);
-            if(vlaueCards.includes(card)) return 1;
-            else return 0;
         },
         precontent: async function (event, trigger, player) {
-            extFunction.diyCardsAudio("TAF_suijiyingbian",player);
             const result = event.result;
-            if(result.bool) {
-                delete player.storage.sunzhaoxinViewAs;
-                player.updateZhaoXinCards();
-                const Vcard = result.card, Scards = result.cards;
-                const name = get.translation(Vcard.name), nature = get.translation(Vcard.nature) || "";
+            if(!result.bool) return;
+            extFunction.extPlayCardAudio("TAF_suijiyingbian", player);
+            /**@type {{card:Card, cards:Card[]}}*/
+            const { card, cards } = result;
+            extGame.addUsedYingBianCard(card);
+            let owner, suit;
+            if(cards && cards.length) {
+                const id = cards[0]._cardid;
+                if(id && typeof id === "string") {
+                    const zxSCards = extGet.zxYingBianCards(player);
+                    const cardx = zxSCards.find(card => card.cardid === id);
+                    if(cardx) {
+                        owner = get.owner(cardx);
+                        suit = get.suit(cardx, owner);
+                    }
+                } else {
+                    owner = get.owner(cards[0]);
+                    suit = get.suit(cards[0], owner);
+                }
+            }
+            delete player.storage[`sunzhaoxinViewAs`];
+            get.info('TAF_suijiyingbian_viewAs').updateZhaoXinCards(player,true);
+            if(card) {
+                const name = get.translation(card.name), nature = get.translation(card.nature) || "";
                 let cardName = name;
-                if(Vcard.name == "sha") cardName = nature + name;
-                const prompt1 = Scards.length ? setColor("使用了「应变"+ cardName + "」，对应的实体卡牌为：") : setColor("使用了「应变"+ cardName + "」");
+                if(card.name == "sha") cardName = nature + name;
+                const prompt1 = cards && cards.length ? setColor("使用了「应变"+ cardName + "」，对应的实体卡牌为：") : setColor("使用了「应变"+ cardName + "」");
                 const prompt2 = setColor("，并重置了自身的「应变状态」。");
-                if(Scards.length) {
-                    game.log(player, prompt1, Scards, prompt2);
+                if(cards && cards.length) {
+                    game.log(player, prompt1, cards, prompt2);
                 } else{
                     game.log(player, prompt1, prompt2);
                 }
-                if(Scards && Scards.length) {
-                    if(player.hasSkill('sunzhaoxin')) {
-                        const card = Scards[0];
-                        const suit = get.suit(card);
-                        const setsuits = ['spade', 'heart', 'club', 'diamond'];
-                        if (setsuits.includes(suit)) {
-                            if(!player.storage.sunzhaoxin) player.storage.sunzhaoxin = [];
-                            if(!player.storage.sunzhaoxin.includes(suit)) {
-                                player.storage.sunzhaoxin.push(suit);
-                                player.logSkill('sunzhaoxin');
-                                player.markSkill('sunzhaoxin');
+            }
+            if(owner && get.itemtype(owner) === 'player' && extGet.checkTargetHas(owner, '司马昭') && suit !== 'heart') {
+                const sotrageKey = `TAF_suijiyingbian_buff`;
+                if(!(sotrageKey in owner.storage) || !Array.isArray(owner.storage[sotrageKey])) owner.storage[sotrageKey] = [];
+                if(!owner.storage[sotrageKey].includes(suit)) {
+                    owner.storage[sotrageKey].push(suit);
+                }
+                if(!owner.hasSkill('TAF_suijiyingbian_buff', null, null, false)) await owner.addSkill('TAF_suijiyingbian_buff');
+                owner.markSkill('TAF_suijiyingbian_buff');
+            }
+        },
+        promptfunc: function (event, player) {
+            const vCard = player.storage[`sunzhaoxinViewAs`];
+            const name = get.translation(vCard.name), nature = get.translation(vCard.nature) || "";
+            let cardName = name;
+            if(vCard.name == "sha") cardName = nature + name;
+            return setColor("是否要将一张牌当作「"+ cardName + "」使用或打出？");
+        },
+        hiddenCard: function (player, name) {
+            const ybCards = extGet.allYingBianCards(player);
+            if(!ybCards.length) return false;
+            const item = `sunzhaoxinViewAs`;
+            const card = player.storage[item];
+            return name == card.name;
+        },
+        ui:{
+            controlBegin: async(event, player, skill) => {
+                get.info('TAF_suijiyingbian_viewAs').updateZhaoXinCards(player);
+            },
+            controlEnd: async(event, player, skill) => {
+                get.info('TAF_suijiyingbian_viewAs').updateZhaoXinCards(player,true);
+            },
+        },
+        ai:{
+            order: function (item, playerxx) {
+                //get.order('TAF_suijiyingbian_viewAs', game.me);
+                /**@type {Player} */
+                let player = get.player();
+                if(playerxx && get.itemtype(playerxx) === 'player') player = playerxx;
+                const ybCards = extGet.allYingBianCards(player);
+                if(!ybCards.length) return 0;
+                const event = get.event();
+                if(!event || get.itemtype(event) !== "event") return 0;
+                const getFilter = () =>{
+                    let filter = event?._backup?.filterCard;
+                    if(!filter || typeof filter !== 'function') {
+                        filter = event?.filterCard;
+                    }
+                    return filter;
+                }
+                const filter = getFilter();
+                if(!filter || typeof filter !== "function") return 0;
+                const vCard = player.storage[`sunzhaoxinViewAs`];
+                if(!filter(vCard, player, event)) return 0;
+                const getValue = (type = "dying") => {
+                    const cards_f = [], cards_e = [], others = [];
+                    for(const card of ybCards) {
+                        if(card && get.owner(card) && get.itemtype(get.owner(card)) === "player") {
+                            if(player.getTargetIsFriend(get.owner(card))) {
+                                cards_f.push(card);
+                            } else {
+                                cards_e.push(card);
                             }
+                        } else {
+                            others.push(card);
                         }
+                    }
+                    const sort_e = (a,b) => get.value(b, player) - get.value(a, player);
+                    const sorted_e = cards_e.sort(sort_e);
+                    const sorted_o = others.sort(sort_e);
+                    let valueCards = [];
+                    const value_e = sorted_e.concat(sorted_o);
+                    if(value_e.length) {
+                        valueCards = value_e.slice(0, 1);
                     } else {
-                        for(let i = 0; i < result.cards.length; i++) {
-                            const card = result.cards[i];
-                            const taglist = card.gaintag;
-                            if(taglist && taglist.includes("sunzhaoxin_tag")) {
-                                const players = game.players.filter(Boolean);
-                                for (const target of players) {
-                                    const cards = target.getCards("hes");
-                                    const cardx = cards.find(cardx => cardx.cardid == card._cardid);
-                                    if(cardx) {
-                                        result.cards[i] = cardx;
-                                        const suit = get.suit(cardx);
-                                        /**@type {Player} */
-                                        const owner = get.owner(cardx);
-                                        if(owner && get.itemtype(owner) == "player") {
-                                            owner.$throw(cardx);
-                                            if(owner.hasSkill('sunzhaoxin')) {
-                                                const setsuits = ['spade', 'heart', 'club', 'diamond'];
-                                                if (setsuits.includes(suit)) {
-                                                    if(!owner.storage.sunzhaoxin) owner.storage.sunzhaoxin = [];
-                                                    if(!owner.storage.sunzhaoxin.includes(suit)) {
-                                                        owner.storage.sunzhaoxin.push(suit);
-                                                        owner.logSkill('sunzhaoxin',player,'thunder');
-                                                        owner.markSkill('sunzhaoxin');
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
+                        const sort_f = (a,b) => get.value(a, get.owner(a)) - get.value(b,get.owner(b));
+                        const sorted_f = cards_f.filter(card => {
+                            if(type === "dying") {
+                                return true;
+                            } else {
+                                const owner = get.owner(card);  
+                                return !owner.canSaveCard(card, owner);
+                            }
+                        }).sort(sort_f);
+                        valueCards = sorted_f.slice(0, 1);
+                    }
+                    return valueCards;
+                };
+                const type = event.type;
+                const valueCards = getValue(type);
+                if(!valueCards.length) return 0;
+                const order = extGet.originalOrder(vCard, player);
+                if(type === "phase" && player.hasValueTarget(vCard)) {
+                    return order + 0.125;
+                } else if(type === "dying") {
+                    /**@type {Player} */
+                    const dying = event.dying;
+                    if(player.getTargetIsEnemy(dying)) {
+                        return 0;
+                    } else {
+                        return 2;
+                    }
+                } else {
+                    return 2;
+                }
+            },
+            result: {
+                target: function(player, target, card, linking){
+                    //get.effect(game.me.next, {name: "TAF_suijiyingbian"}, game.me, game.me);
+                    const ybCards = extGet.allYingBianCards(player);
+                    if(ybCards.length) {
+                        const vCard = player.storage[`sunzhaoxinViewAs`];
+                        const name = vCard.name;
+                        if(name && lib.card[name] && lib.card[name].ai && lib.card[name].ai.result && lib.card[name].ai.result.target) {
+                            const any = lib.card[name].ai.result.target;
+                            if(any) {
+                                if(typeof any === "function") {
+                                    return any.call(this, player, target, card, linking);
+                                } else if(typeof any === "number") {
+                                    return any;
                                 }
                             }
                         }
                     }
-                }
-            }
-        },
-        onrespond: function (event,player) {
-
-        },
-        onuse: async function (result, player) {
-
-        },
-        promptfunc: function (event, player) {
-            const Vcard = player.storage.sunzhaoxinViewAs;
-            const name = get.translation(Vcard.name), nature = get.translation(Vcard.nature) || "";
-            let cardName = name;
-            if(Vcard.name == "sha") cardName = nature + name;
-            return setColor("是否要将一张牌当作「应变"+ cardName + "」使用或打出？");
-        },
-        /** @param {Player} player */
-        hiddenCard: function (player, name) {
-            if(!player.storage.sunzhaoxinViewAs) return false;
-            const Vcard = player.storage.sunzhaoxinViewAs;
-            if (name == Vcard.name) {
-                const getChooseCards = player.getCards("hes").filter(card => {
-                    if(card.isFake && card._cardid) {
-                        return card.gaintag && card.gaintag.includes("sunzhaoxin_tag") || get.name(card) == "TAF_suijiyingbian";
-                    } else {
-                        if(get.name(card,player) == "TAF_suijiyingbian") return true;
-                        if(player.hasSkill('sunzhaoxin')) {
-                            const setsuits = ['spade', 'heart', 'club', 'diamond'];
-                            const suit = get.suit(card,player);//站在此司马昭角度的卡牌花色
-                            return setsuits.includes(suit) && suit !== 'heart';
-                        } else {
-                            return false;
+                    return 0;
+                },
+                player: function(player, target, card, linking){
+                    const ybCards = extGet.allYingBianCards(player);
+                    if(ybCards.length) {
+                        const vCard = player.storage[`sunzhaoxinViewAs`];
+                        const name = vCard.name;
+                        if(name && lib.card[name] && lib.card[name].ai && lib.card[name].ai.result && lib.card[name].ai.result.player) {
+                            const any = lib.card[name].ai.result.player;
+                            if(any) {
+                                if(typeof any === "function") {
+                                    return any.call(this, player, target, card, linking);
+                                } else if(typeof any === "number") {
+                                    return any;
+                                }
+                            }
                         }
                     }
-                });
-                return getChooseCards.length > 0;
-            }
-            return false;
-        },
-        ai:{
-            /**  @param {string} item  @param {Player} player */
-            order: function (item, player) {
-                /**@type {Player} */
-                let NowPlayer = get.player();
-                if(player && get.itemtype(player) === 'player') NowPlayer = player;
-                let order = 0;
-                const Vcard = NowPlayer.storage.sunzhaoxinViewAs;
-                if(Vcard) {
-                    const viewAs = get.autoViewAs(Vcard, "unsure");
-                    order = extGet.originalOrder(viewAs, NowPlayer) * 1.125;
-                }
-                return order;
-            },
-            result: {
-                player: function(player) {
-                    if (_status.event.dying) {
-                        return get.attitude(player, _status.event.dying);
-                    }
-                    return 1;
+                    return 0;
                 },
             },
         },
         "_priority": 0,
+    },
+    TAF_suijiyingbian_buff: {//应变buff
+        mark: true,
+        marktext: "<font color= #EE9A00>应变</font>",
+        intro: {
+            name:"<font color= #EE9A00>应变</font>",
+            onunmark: true,
+            content:(storage = [], player) => {
+                const suits = player.storage[`TAF_suijiyingbian_buff`] || [];
+                return `已记录的花色：${suits.map(suit => get.translation(suit)).join('、')}。`;
+            },
+            markcount:function(storage, player) {
+                const suits = player.storage[`TAF_suijiyingbian_buff`] || [];
+                return `${suits.map(suit => get.translation(suit))}`;
+            },
+        },
+        init: async function (player, skill) {
+            if(!(`TAF_suijiyingbian_buff` in player.storage) || !Array.isArray(player.storage[`TAF_suijiyingbian_buff`])) {
+                player.storage[`TAF_suijiyingbian_buff`] = [];
+            }
+            player.markSkill(`TAF_suijiyingbian_buff`);
+        },
+        onremove: async function (player, skill) {
+            delete player.storage[`TAF_suijiyingbian_buff`];
+            player.unmarkSkill(`TAF_suijiyingbian_buff`);
+        },
+        mod: {
+            suit:(card, suit) => {
+                const player = get.owner(card);
+                if(player && get.itemtype(player) == "player") {
+                    const suits = player.storage[`TAF_suijiyingbian_buff`] || [];
+                    for(const s of suits) {
+                        if(suit === s) return 'heart';
+                    }
+                }
+            },
+            globalTo:(from, to, distance) => {
+                const suits = to.storage[`TAF_suijiyingbian_buff`] || [];
+                return distance + suits.length;
+            },
+        },
+        trigger: {
+            global: ["phaseAfter"],
+        },
+        cardSkill: true,
+        firstDo: true,
+        charlotte: true,
+        popup: false,
+        nopop: true,
+        silent: true,
+        forced:true,
+        async content(event, trigger, player) {
+            await player.removeSkill('TAF_suijiyingbian_buff');
+        },
+        "_priority": 1314,
     },
     TAF_huoshan_skill: {//火闪buff
         mark: true,
