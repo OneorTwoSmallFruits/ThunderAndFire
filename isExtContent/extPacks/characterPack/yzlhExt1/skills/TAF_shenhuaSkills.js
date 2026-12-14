@@ -1383,6 +1383,8 @@ const TAF_shenhua_skill = {
                     const cards = extFunction.randomGets(tagCards, tagCards.length -1);
                     target.removeGaintag("firexingzhen_tag", cards);
                 }
+                target.directgains(target.getCards("h"));
+                target.update();
             }));
             player.markSkill(event.name);
         },
@@ -1428,7 +1430,7 @@ const TAF_shenhua_skill = {
                         const nowTagCards = player.getCards("s", card => card.hasGaintag("firexingzhen_tag"));
                         for (const card of nowTagCards) {
                             const id = card._cardid;
-                            const cardx = toFakeCards.find(card => card._cardid === id);
+                            const cardx = toFakeCards.find(card => card.cardid === id);
                             if(cardx) {
                                 const owner = get.owner(cardx);
                                 if (owner && get.itemtype(owner) == "player") {
@@ -1442,6 +1444,7 @@ const TAF_shenhua_skill = {
                 player.markSkill('firexingzhen');
             },
             useFakeCard: async (skill, event, player, result) => {
+                if(!result.tags.includes("firexingzhen_tag")) return;
                 player.when(['useCardAfter','respondAfter']).assign({ firstDo: true }).filter((event2, player2, name2) => {
                     return event2 === event;
                 }).step(async (event2, trigger2, player2) => {
@@ -1452,7 +1455,7 @@ const TAF_shenhua_skill = {
                     if(!player2.storage["firexingzhen_used"].some(card => get.name(card, player2) == vCard.name && get.nature(card, player2) == vCard.nature)) {
                         player2.storage["firexingzhen_used"].push(vCard);
                     }
-                    const target = result.target;
+                    const target = result.owner;
                     if(target && get.itemtype(target) === "player") {
                         player2.line(target, "fire");
                         await target.draw();
@@ -2580,12 +2583,6 @@ const TAF_shenhua_skill = {
             const cards = player.getCards("s", card => card.hasGaintag("watercangming_mark"));
             game.deleteFakeCards(cards);
         },
-        async hooksCheckBegin(event, player, skill) {
-            player.updateChouXiCards();
-        },
-        async hooksCheckEnd(event, player, skill) {
-            player.updateChouXiCards(false);
-        },
         /**  @param {Player} player  */
         getChouXiCards(player, type = "viewAs") {
             const players = game.players.filter(Boolean);
@@ -2866,6 +2863,14 @@ const TAF_shenhua_skill = {
                 if(card.name === name) return true;
             }
             return false;
+        },
+        ui:{
+            controlBegin: async(event, player, skill) => {
+                player.updateChouXiCards();
+            },
+            controlEnd: async(event, player, skill) => {
+                player.updateChouXiCards(false);
+            },
         },
         ai:{
             respondSha: true,
