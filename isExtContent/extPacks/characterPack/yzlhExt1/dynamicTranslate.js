@@ -32,16 +32,15 @@ const yzlhdynamicTranslate_one = {
     },
     sunzhenrao(player){
         const bool = player.storage.sunzhenrao;
-        const prompt = "转换技：<br>　　每轮游戏开始时，自选阴阳状态：阳，你可如手牌般使用或打出一张「死士」牌，此牌来源摸一张牌；阴，你可将任意一张黑桃/其他「死士」牌当作无懈可击/出其不意使用或打出。";
-        let yang = "你可如手牌般使用或打出一张「死士」牌，此牌来源摸一张牌",
-            yin = "你可将任意一张黑桃/其他「死士」牌当作无懈可击/出其不意使用或打出";
+        let yang = `你可如手牌般使用或打出一张「${get.poptip('sunsanshi_sishi')}」牌，此牌来源摸一张牌`,
+            yin = `你可将任意一张黑桃/其他「${get.poptip('sunsanshi_sishi')}」牌当作${get.poptip('wuxie')}/${get.poptip('TAF_chuqibuyi')}使用或打出`;
         if (!bool) {
             yang = `<span class=firetext>${yang}</span>`;
         } else {
             yin = `<span class=bluetext>${yin}</span>`;
         }
-        const start = "转换技：<br>　　每轮游戏开始时，自选阴阳状态：",
-            end = "。";
+        const start = "转换技，",
+            end = "；每轮游戏开始时，可自选阴阳状态。";
         return `${start}阳，${yang}；阴，${yin}${end}`;
     },
     waterchouxi(player){
