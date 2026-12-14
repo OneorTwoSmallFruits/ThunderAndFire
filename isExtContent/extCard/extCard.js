@@ -98,25 +98,117 @@ class yzlhCard {
     };
     /**
      * 令一张牌翻面(背面翻至正面，正面翻至背面)
-     * @param {Boolean} bool - 是否为特殊翻面(半永久,可以是任意牌)，false为普通翻面
+     * @param {Boolean|Player} args - 布尔值 - 是否为特殊翻面(半永久)，false为普通翻面；source - 令此牌翻面的玩家
      * @example
-     * [game.me.getCards()[0].$turnOver()]
-     * [game.me.node.handcards1]
+     * await game.me.getCards()[0].turnOver().forResult()
+     * await game.me.getCards()[0].turnOver(game.me).forResult()
+     * await game.me.getCards()[0].turnOver(game.me.next).forResult()
+     * await game.me.getCards('e')[0].turnOver(game.me.next).forResult()
      */
-    $turnOver(bool = false){
+    turnOver(...args){
         const card = this.card;
-        if(get.itemtype(card) !== 'card') return card;
-        game.broadcastAll((card2, bool2, extCard2, lib2, game2, ui2, get2, ai2, _status2) => {
-            const tag = !bool2 ? "yzlh_turnedover2" : "yzlh_turnedover";
-            if(card2.isTurnedOver()) {
-                const removeFunc = !bool2 ? "removeGaintag" : "removeCardtag";
-                card2[removeFunc](tag);
-            } else {
-                const addFunc = !bool2 ? "addGaintag" : "addCardtag";
-                card2[addFunc](tag);
+        let next = game.createEvent("cardTurnOver");
+        next.card = card;
+        next.cards = [card];
+        next.owner = get.owner(card);
+        next.forever = false;
+        next.source = undefined;
+        for(const arg of args) {
+            if(typeof arg === 'boolean') {
+                next.forever = arg;
+            } else if(get.itemtype(arg) === 'player') {
+                next.source = arg;
             }
-        }, card, bool, extCard, lib, game, ui, get, ai, _status);
-        return card;
+        }
+        next.setContent(async (event, trigger2, player2 ) => {
+            const { card, forever, owner, source } = event;
+            event.result = {
+                bool: false,
+                forever: forever,
+                from: undefined,
+                to: undefined,
+                cards: [],
+                targets: [],
+            };
+            if(!card || get.itemtype(card) !== 'card') {
+                event.finish();
+                return;
+            } else {
+                event.result.cards = [card];
+                const getShown = () => {
+                    if(get.is.shownCard(card)) return true;
+                    if(owner && get.itemtype(owner) === 'player') return owner.getCards('ej').includes(card);
+                    return false;
+                };
+                const isShown =  getShown();
+                const tag = !forever ? "yzlh_turnedover2" : "yzlh_turnedover";
+                const addFunc = !forever ? "addGaintag" : "addCardtag";
+                const removeFunc = !forever ? "removeGaintag" : "removeCardtag";
+                const beforeBool = card.isTurnedOver();
+                if(beforeBool) {
+                    event.result.from = '背面';
+                    await card[removeFunc](tag);
+                } else {
+                    event.result.from = '正面';
+                    await card[addFunc](tag);
+                }
+                const afterBool = card.isTurnedOver();
+                if(afterBool) {
+                    event.result.to = '背面';
+                    if(owner && get.itemtype(owner) === 'player') {
+                        event.result.targets = [owner];
+                        const ejs = owner.getCards('ej');
+                        if(ejs.includes(card)) {
+                            await owner.loseToDiscardpile({ cards: [card] });
+                        }
+                    }
+                } else {
+                    event.result.to = '正面';
+                }
+                const changeBool = afterBool !== beforeBool;
+                if(changeBool) {
+                    if(isShown) {
+                        if(source && get.itemtype(source) === 'player') {
+                            if(owner && get.itemtype(owner) === 'player') {
+                                if(source !== owner) {
+                                    game.log(owner, `的`, card, `被`, source, `翻至${event.result.to}。`);
+                                } else {
+                                    game.log(source, `将`, card, `翻至${event.result.to}。`);
+                                }
+                            } else {
+                                game.log(source, `将`, card, `翻至${event.result.to}。`);
+                            }
+                        } else {
+                            if(owner && get.itemtype(owner) === 'player') {
+                                game.log(owner, `的`, card, `被翻至${event.result.to}。`);
+                            } else {
+                                game.log(card, `被翻至${event.result.to}。`);
+                            }
+                        }
+                    } else {
+                        if(source && get.itemtype(source) === 'player') {
+                            if(owner && get.itemtype(owner) === 'player') {
+                                if(source !== owner) {
+                                    game.log(owner, `的一张牌被`, source, `翻至${event.result.to}。`);
+                                } else {
+                                    game.log(source, `将一张牌翻至${event.result.to}。`);
+                                }
+                            } else {
+                                game.log(source, `将一张牌翻至${event.result.to}。`);
+                            }
+                        } else {
+                            if(owner && get.itemtype(owner) === 'player') {
+                                game.log(owner, `的一张牌被翻至${event.result.to}。`);
+                            } else {
+                                game.log(`一张牌被翻至${event.result.to}。`);
+                            }
+                        }
+                    }
+                    event.result.bool = changeBool;
+                }
+            }
+        });
+        return next;
     };
 };
 extFunction.bindClassToPrototype(yzlhCard, lib.element.Card.prototype, 'card');
