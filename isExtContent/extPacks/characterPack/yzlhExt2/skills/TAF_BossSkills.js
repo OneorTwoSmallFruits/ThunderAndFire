@@ -2266,6 +2266,8 @@ const TAF_boss_sunwukong = {//孙悟空
                     const card = extFunction.randomGet(toCards);
                     if(card && get.itemtype(card) === "card") {
                         target.addGaintag(card,"boss_qitian_tag");
+                        target.directgains(target.getCards("h"));
+                        target.update();
                         player.storage['TAF_boss_qitian']++;
                         player.markSkill('TAF_boss_qitian');
                     }
