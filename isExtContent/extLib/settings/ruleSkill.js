@@ -5,6 +5,21 @@ import { extLib, extFunction, extGame, extGet, extSkin} from "../../main.js";
 /** @type {Object<string, extSkill>}*/
 const ruleSkills = {
     //------------卡牌或技能设定规则 ---------/
+    _ThunderAndFire_CardturnOver:{//卡牌背置规则
+        mod: {
+            cardEnabled(card, player) {
+                if(extGame.checkIsScard(card) && card?.cards?.some((cardx) => cardx.isTurnedOver())) return false;
+            },
+            cardRespondable(card, player) {
+                if(extGame.checkIsScard(card) && card?.cards?.some((cardx) => cardx.isTurnedOver())) return false;
+            },
+            cardSavable(card, player) {
+                if(extGame.checkIsScard(card) && card?.cards?.some((cardx) => cardx.isTurnedOver())) return false;
+            }
+        },
+        ruleSkill: true,
+        forced: true,
+    },
     _ThunderAndFire_SznLingyuSkill:{//领域技规则设定
         trigger: {
             global: ["gameStart","phaseBefore","changeSznLingyuSkill","dieAfter"],
