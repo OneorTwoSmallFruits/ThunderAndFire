@@ -1067,291 +1067,210 @@ export const TAF_sunSkills = {
     //司马师
     sunsanshi: {
         audio: "ext:银竹离火/audio/character/skill:4",
-        async init(player, skill) {
-            game.addGlobalSkill('sunsanshi_rule');
-        },
-        async onremove(player, skill) {
-            /**@type {Player[]} */
-            const players = game.players.filter((o) => {
-                return o.hasSkill('sunsanshi',null,null,false) && o !== player;
-            });
-            if(!players.length) {
-                game.removeGlobalSkill('sunsanshi_rule');
-            }
-        },
         trigger: {
-            global: ["useCard"],
+            global: ["useCardToPlayered"],
         },
-        locked: false,
-        filter: function(event, player, name) {
-            const targets = event.targets;
-            if(!targets || targets.length === 0) return false;
-            const nowtype = get.type(event.card,event.player);
-            const evts = game.getRoundHistory("everything", evt => {
-                if(evt.name == "useCard") {
-                    const type = get.type(evt.card,evt.player);
-                    if(type == nowtype) {
-                        const ts = evt.targets;
-                        if(!ts || ts.length === 0) return false;
-                        return targets.some(t => ts.includes(t));
-                    }
-                }
-                return false;
-            });
-            if(!evts || evts.length === 0) return false;
-            const getfirstBeTargets = () => {
-                const findFirsts = [];
-                for(const target of targets) {
-                    let count = 0;
-                    for(const evt of evts) {
-                        if(evt.targets.includes(target)) count++;
-                    }
-                    if(count === 1) {
-                        findFirsts.push(target);
-                    }
-                }
-                return findFirsts;
-            };
-            return getfirstBeTargets().length > 0;
-        },
-        async cost(event, trigger, player) {
+        forced: true,
+        global:['sunsanshi_tagRule'],
+        filter:(event, player) => {
+            if (event.getParent().triggeredTargets3.length > 1) return false;
             /**@type {Player[]} */
-            const targets = trigger.targets;
-            const nowtype = get.type(trigger.card,trigger.player);
-            const evts = game.getRoundHistory("everything", evt => {
-                if(evt.name == "useCard") {
-                    const type = get.type(evt.card,evt.player);
-                    if(type == nowtype) {
-                        const ts = evt.targets;
-                        if(!ts || ts.length === 0) return false;
-                        return targets.some(t => ts.includes(t));
-                    }
-                }
-                return false;
-            });
-            if(!evts || evts.length === 0) return;
-            const getfirstBeTargets = () => {
-                const findFirsts = [];
-                for(const target of targets) {
-                    let count = 0;
-                    for(const evt of evts) {
-                        if(evt.targets.includes(target)) count++;
-                    }
-                    if(count === 1) {
-                        findFirsts.push(target);
-                    }
-                }
-                return findFirsts;
-            };
-            const firstBeTargets = getfirstBeTargets();
-            if(firstBeTargets.length === 0) return;
-            /**@type {Player[]} */
-            let canUseTargets = [];
-            if(!firstBeTargets.includes(player)) {
-                canUseTargets = firstBeTargets;
-            } else {//牌的目标包含你。
-                const user = trigger.player;//此牌使用者
-                const bool = user === player;
-                if(bool) {//你是此牌的使用者
-                    canUseTargets = firstBeTargets.filter(t => t !== player);
-                } else {//你不是此牌的使用者
-                    let counts = firstBeTargets.filter(t => t !== player);
-                    if(!counts.includes(user)) counts.push(user);
-                    canUseTargets = counts;
-                }
-            }
-            if(canUseTargets.length === 0) return;
-            const skillTargets = canUseTargets.filter(target => {
-                const cards = target.getCards("h").filter((card) => {
-                    if(!card.storage.sunsanshi) return true;
-                    if(card.storage.sunsanshi === false) return true;
-                    return false;
+            const targets = event.targets.slice();
+            if(!targets || !Array.isArray(targets) || targets.length === 0) return false;
+
+            const thisType = get.type(event.card, null, event.player);
+            const chekBool = (target, thisUser = false) => {
+                /**@type {Player} */
+                let checkTarget = target;
+                const bool = thisUser && get.itemtype(thisUser) === "player";
+                if(bool) checkTarget = thisUser;
+                const evts = game.getRoundHistory("useCard", evt => {
+                    const card = evt.card, user = evt.player;
+                    if(bool && user !== thisUser) return false;
+                    const type = get.type(card, null, user);
+                    if(type !== thisType) return false;
+                    const targets = evt.targets || [];
+                    return !bool ? targets.includes(checkTarget) : targets.includes(player);
                 });
-                return cards.length > 0;
-            });
-            if(skillTargets.length > 0) {
-                event.result = {
-                    bool: true,
-                    targets: skillTargets,//log日志
-                    cost_data: skillTargets,
-                };
+                if(evts.length !== 1) return false;
+                const hs = checkTarget.getCards("h");
+                return hs.some(card => {
+                    if(!("sunsanshi_tag" in card.storage)) return true;
+                    if(typeof card.storage["sunsanshi_tag"] !== "boolean") return true;
+                    return card.storage["sunsanshi_tag"] === false;
+                });
+            };
+            if(targets.includes(player)) {//牌的目标包括你
+                const others = targets.filter(t => t !== player);
+                if(event.player === player) {//你是此牌来源
+                    return others.some(target => chekBool(target));
+                } else {//你不是此牌来源
+                    return others.some(target => chekBool(target)) || chekBool(null, event.player);
+                }
+            } else {//牌的目标不包含你
+                return targets.some(target => chekBool(target));
             }
         },
+        logTarget:(event, player)=>{
+            const targets = event.targets.slice();
+            const thisType = get.type(event.card, null, event.player);
+            const chekBool = (target, thisUser = false) => {
+                /**@type {Player} */
+                let checkTarget = target;
+                const bool = thisUser && get.itemtype(thisUser) === "player";
+                if(bool) checkTarget = thisUser;
+                const evts = game.getRoundHistory("useCard", evt => {
+                    const card = evt.card, user = evt.player;
+                    if(bool && user !== thisUser) return false;
+                    const type = get.type(card, null, user);
+                    if(type !== thisType) return false;
+                    const targets = evt.targets || [];
+                    return !bool ? targets.includes(checkTarget) : targets.includes(player);
+                });
+                if(evts.length !== 1) return false;
+                const hs = checkTarget.getCards("h");
+                return hs.some(card => {
+                    if(!("sunsanshi_tag" in card.storage)) return true;
+                    if(typeof card.storage["sunsanshi_tag"] !== "boolean") return true;
+                    return card.storage["sunsanshi_tag"] === false;
+                });
+            };
+            if(targets.includes(player)) {
+                const others = targets.filter(t => t !== player);
+                if(event.player === player) {
+                    return others.filter(target => chekBool(target));
+                } else {
+                    const list = others.filter(target => chekBool(target));
+                    if(chekBool(null, event.player) && !list.includes(event.player)) {
+                        list.push(event.player);
+                    }
+                    return list;
+                }
+            } else {
+                return targets.filter(target => chekBool(target));
+            }
+        },
+        line:'thunder',
         async content(event, trigger, player) {
-            /**@param {Player} target */
-            const useSkill  = (target) => {
-                if(get.itemtype(target) == "player") {
-                    const cards = target.getCards("h").filter((card) => {
-                        if(!card.storage.sunsanshi) return true;
-                        if(card.storage.sunsanshi === false) return true;
-                        return false;
-                    });
-                    if(cards && cards.length > 0) {
-                        const card = cards.randomGet();
-                        target.addGainShownTag(card,"sunsanshi",true);
-                        game.addCardKnower(card, player);
-                        if(player.hasSkill("sunzhenrao")) {
-                            if(!player.storage.sunzhenrao) player.storage.sunzhenrao = false;//转换技切换
-                            const bool = player.storage.sunzhenrao;
-                            if(!bool) {//阳
-                                player.updateSanShiCards();
-                            } else {//阴
-                                player.updateSanShiCards(false);
-                            }
-                        }
-                    }
-                }
-            };
-            const targets = event.cost_data;
-            if(targets && targets.length > 0) {
-                for(const target of targets) {
-                    useSkill(target);
-                }
-            }
-        },
-        /** @param {Player} player  */
-        getSanShiCards: function(player) {
-            const cards = [];
-            if(!player.hasSkill("sunsanshi")) return cards;
-            for(const target of game.players.filter(o => o != player)) {
-                const getCards = target.getCards("h").filter((card) => {
-                    if(card.storage["sunsanshi_tag"]) return card.storage["sunsanshi_tag"] === true;
-                    return false;
+            /**@type {Player[]} */
+            const skillTargets = get.info('sunsanshi').logTarget(trigger, player);
+            await Promise.all(skillTargets.map(async (target) => {
+                const noTagCards = target.getCards("h",card =>{
+                    if(!("sunsanshi_tag" in card.storage)) return true;
+                    if(typeof card.storage["sunsanshi_tag"] !== "boolean") return true;
+                    return card.storage["sunsanshi_tag"] === false;
                 });
-                if(!getCards.length) continue;
-                cards.push(...getCards);
-            }
-            return [...new Set(cards)];
+                if(noTagCards.length) {
+                    const card = extFunction.randomGet(noTagCards);
+                    card.storage["sunsanshi_tag"] = true;
+                    target.directgains(target.getCards("h"));
+                    target.update();
+                }
+            }));
+        },
+        getSanShiCards: (player) => {
+            /**@type {Player[]}*/
+            const targets = game.filterPlayer(o => o != player);
+            return targets.map(target => {
+                return target.getCards("h", card => {
+                    if(!("sunsanshi_tag" in card.storage)) return false;
+                    if(typeof card.storage["sunsanshi_tag"] !== "boolean") return false;
+                    return card.storage["sunsanshi_tag"] === true;
+                });
+            }).flat();
         },
         ai:{
             shownPlayerCard: (card, player, target, skill) => {
                 if(card.storage["sunsanshi_tag"]) return true;
             },
         },
+        subSkill: {
+            tagRule: {
+                trigger: {
+                    player:["gainEnd","loseAsyncEnd"],
+                    global:["loseAfter","equipAfter","addJudgeAfter","gainAfter","loseAsyncAfter","addToExpansionAfter"],
+                },
+                ruleSkill: true,
+                forced: true,
+                lastDo: true,
+                popup: false,
+                filter:(event, player, name) => {
+                    if(["gainEnd","loseAsyncEnd"].includes(name)) {
+                        const func = event.getg;
+                        if(!func || typeof func !== "function") return false;
+                        const cards = event.getg(player);
+                        if(!cards || !Array.isArray(cards) || cards.length === 0) return false;
+                        return cards.some(card => {
+                            if(!("sunsanshi_tag" in card.storage)) return false;
+                            if(typeof card.storage["sunsanshi_tag"] !== "boolean") return false;
+                            return card.storage["sunsanshi_tag"] === false;
+                        });
+                    } else {
+                        return game.hasPlayer2(o => {
+                            const evt = event.getl(o);
+                            if(!evt || !evt.hs || !Array.isArray(evt.hs) || evt.hs.length === 0) return false;
+                            return evt.hs.some(card => {
+                                if(!("sunsanshi_tag" in card.storage)) return false;
+                                if(typeof card.storage["sunsanshi_tag"] !== "boolean") return false;
+                                return card.storage["sunsanshi_tag"] === true;
+                            });
+                        });
+                    }
+                },
+                async content(event, trigger, player) {
+                    const name = event.triggername;
+                    if(["gainEnd","loseAsyncEnd"].includes(name)) {
+                        const cards = trigger.getg(player);
+                        await Promise.all(cards.map(async (card) => {
+                            if(!("sunsanshi_tag" in card.storage)) return;
+                            if(typeof card.storage["sunsanshi_tag"] !== "boolean") return;
+                            if(card.storage["sunsanshi_tag"] !== false) return;
+                            delete card.storage["sunsanshi_tag"];
+                        }));
+                    } else {
+                        for(const target of game.filterPlayer2(Boolean)) {
+                            const evt = trigger.getl(target);
+                            if(!evt || !evt.hs || !Array.isArray(evt.hs) || evt.hs.length === 0) continue;
+                            await Promise.all(evt.hs.map(async (card) => {
+                                if(!("sunsanshi_tag" in card.storage)) return;
+                                if(typeof card.storage["sunsanshi_tag"] !== "boolean") return;
+                                if(card.storage["sunsanshi_tag"] !== true) return;
+                                card.storage["sunsanshi_tag"] = false;
+                            }));
+                        }
+                    }
+                },
+                sub: true,
+                sourceSkill: "sunsanshi",
+                "_priority": -75,
+            },
+        },
         "_priority": 0,
     },
-    sunsanshi_rule: {
-        audio: false,
-        trigger: {
-            global: [
-                "gainEnd","loseAsyncEnd",
-                "loseAfter","equipAfter","addJudgeAfter","gainAfter","loseAsyncAfter","addToExpansionAfter"
-            ],
-        },
-        firstDo: true,
-        charlotte: true,
-        popup: false,
-        silent: true,
-        forced: true,
-        filter: function(event, player, name) {
-            if(name && typeof name == "string") {
-                switch(name) {
-                    case "gainEnd":
-                    case "loseAsyncEnd":
-                        return game.hasPlayer((current) => {
-                            const cards = event.getg(current);
-                            if(cards && cards.length) {
-                                return cards.some(card => card.storage && card.storage["sunsanshi_tag"] === false);
-                            }
-                            return false;
-                        });
-                    default:
-                        return game.hasPlayer((current) => {
-                            const evt = event.getl(current);
-                            if(evt && evt.cards2.length) {
-                                return evt.cards2.some((card) => {
-                                    if(card.storage["sunsanshi_tag"]) {
-                                        return card.storage["sunsanshi_tag"] === true;
-                                    }
-                                    return false;
-                                });
-                            }
-                            return false;
-                        });
-                }
-            }
-            return false;
-        },
-        async content(event, trigger, player) {
-            const name = event.triggername;
-            /**@type {Player[]} */
-            const targets = game.players.filter(Boolean);
-            if(name && typeof name == "string") { 
-                switch(name) {
-                    case "gainEnd":
-                    case "loseAsyncEnd":
-                        //const todeleteCards = [];//彻底删除的卡牌的死士属性
-                        for(const target of targets) {
-                            const cards = trigger.getg(target);
-                            if(cards && cards.length) {
-                                for(const card of cards) {
-                                    if(card.storage && card.storage["sunsanshi_tag"] === false) {
-                                        delete card.storage["sunsanshi_tag"];
-                                        //todeleteCards.push(card);
-                                    }
-                                }
-                            }
-                        }
-                        break;
-                    default:
-                        const tofalseCards = [];//将卡牌的死士属性改为false
-                        for(const target of targets) {
-                            const evt = trigger.getl(target);
-                            if(evt && evt.cards2.length) {
-                                for(const card of evt.cards2) {
-                                    if(card.storage["sunsanshi_tag"] && card.storage["sunsanshi_tag"] === true) {
-                                        card.storage["sunsanshi_tag"] = false;
-                                        //tofalseCards.push(card);
-                                    }
-                                }
-                            }
-                        }
-                        for(const target of targets) {
-                            if(target.hasSkill("sunsanshi")) {//未失效
-                                if(!target.storage.sunzhenrao) target.storage.sunzhenrao = false;//转换技切换
-                                const bool = target.storage.sunzhenrao;
-                                if(!bool) {//阳
-                                    target.updateSanShiCards();
-                                } else {//阴
-                                    target.updateSanShiCards(false);
-                                }
-                            }
-                        }
-                        break;
-                }
-            }
-        },
-        "_priority": Infinity,
-    },
     sunzhenrao: {
+        audio: "ext:银竹离火/audio/character/skill:4",
+        init: async function (player, skill) {
+            if(!player.storage[skill]) player.storage[skill] = false;
+        },
+        onremove: async function (player, skill) {
+            delete player.storage[skill];
+        },
         mod: {
             aiOrder:function (player, card, num) {
-                const getChooseCards = player.getCards("hes").filter(card => {
-                    if(card.isFake && card._cardid) {
-                        return card.gaintag && card.gaintag.includes("sunsanshi_tag");
-                    } else {
-                        return false;
-                    }
-                });
-                if (getChooseCards.length === 0 || !getChooseCards.includes(card)) return;
+                const tagCards = player.getCards("s", card => card.hasGaintag("sunsanshi_tag"));
+                if(!tagCards.includes(card)) return num;
                 /**@type {Card[]} */
                 const cards = get.info("sunsanshi").getSanShiCards(player);
-                if(!cards || cards.length == 0) return;
-                const findCards = getChooseCards.filter(card => {
-                    const cardx = cards.find(c => c.cardid === card._cardid);
-                    if(cardx) {
-                        const owner = get.owner(cardx);
-                        if (owner) {
-                            return get.attitude(player, owner) < 2;
-                        }
-                    }
-                    return false
+                const cards_f = tagCards.filter(card => {
+                    const id = card._cardid;
+                    const cardx = cards.find(cardx => cardx.cardid == id);
+                    if(!cardx) return false;
+                    const owner = get.owner(cardx);
+                    if(!owner || get.itemtype(owner) !== "player") return false;
+                    return get.attitude(player, owner) >= 2;
                 });
-                if(findCards.length === 0) {
-                    return num * 1.05;
-                } else {
-                    return findCards.includes(card)? num * 2 : num * 1.05;
-                }
+                if(cards_f.includes(card)) return num * 0.985;
+                return num * 1.125;
             },
         },
         mark: true,
@@ -1359,56 +1278,53 @@ export const TAF_sunSkills = {
         zhuanhuanji: true,
         intro: {
             content: function(storage, player) {
-                const bool = player.storage.sunzhenrao;
-                let yang = "阳，你可如手牌般使用或打出一张「死士」牌，此牌来源摸一张牌。",
-                    yin = "阴，你可将任意一张黑桃/其他「死士」牌当作无懈可击/出其不意使用或打出。";
+                const bool = player.storage['sunzhenrao'];
+                let yang = `阳，你可如手牌般使用或打出一张「${get.poptip('sunsanshi_sishi')}」牌，此牌来源摸一张牌`,
+                    yin = `阴，你可将任意一张黑桃/其他「${get.poptip('sunsanshi_sishi')}」牌当作${get.poptip('wuxie')}/${get.poptip('TAF_chuqibuyi')}使用或打出`;
                 return !bool ? setColor(yang) : setColor(yin);
             }
-        },
-        audio: "ext:银竹离火/audio/character/skill:4",
-        async init(player, skill) {
-            if(!player.storage.sunzhenrao) player.storage.sunzhenrao = false;//转换技切换
-            player.markSkill("sunzhenrao");
-        },
-        async onremove(player, skill) {
-            player.updateSanShiCards(false);
-            delete player.storage.sunzhenrao;
-            player.unmarkSkill("sunzhenrao");
         },
         enable:["chooseToUse","chooseToRespond"],
         locked: false,
         disSkillAfter: (skill, player) => {
-            const cards = player.getCards("s", card => card.hasGaintag("sunsanshi_tag"));
-            game.deleteFakeCards(cards);
+            const tagCards = player.getCards("s", card => card.hasGaintag("sunsanshi_tag"));
+            game.deleteFakeCards(tagCards);
         },
-        async hooksCheckBegin(event, player, skill) {
-            player.updateSanShiCards();
-        },
-        async hooksCheckEnd(event, player, skill) {
-            const bool = player.storage.sunzhenrao;
-            if(!bool) {//阳
-                player.updateSanShiCards();
-            } else {//阴
-                player.updateSanShiCards(false);
+        updateSanShiCards: (player, clear = false) => {
+            const tagCards = player.getCards("s", card => card.hasGaintag("sunsanshi_tag"));
+            if(clear) {
+                game.deleteFakeCards(tagCards);
+            } else {
+                const cards = get.info("sunsanshi").getSanShiCards(player);
+                if(!cards.length) {
+                    game.deleteFakeCards(tagCards);
+                } else {
+                    const changeFilter = () => {
+                        if(tagCards.length !== cards.length) return true;
+                        return cards.some(card => !tagCards.some(cardx => cardx._cardid === card.cardid));
+                    };
+                    if(changeFilter()) {
+                        game.deleteFakeCards(tagCards);
+                        const newCards = game.createFakeCards(cards);
+                        player.directgains(newCards, null, "sunsanshi_tag");
+                        const nowTagCards = player.getCards("s", card => card.hasGaintag("sunsanshi_tag"));
+                        for(const card of nowTagCards) {
+                            const id = card._cardid;
+                            const cardx = cards.find(cardx => cardx.cardid == id);
+                            if(!cardx) continue;
+                            const owner = get.owner(cardx);
+                            if (owner && get.itemtype(owner) == "player") {
+                                const name = owner.name;
+                                player.addGaintag(card, name);
+                            }
+                        }
+                    }
+                }
             }
         },
-        onChooseToUse(event) {
-            if (game.online) return;
-            if(!('sunzhenrao' in event.player.storage)) event.player.storage.sunzhenrao = false;//转换技切换
-            const bool = event.player.storage.sunzhenrao;
-            if(!bool) {//阳
-                event.player.updateSanShiCards();
-            } else {//阴
-                event.player.updateSanShiCards(false);
-            }
-        },
-        onChooseToRespond(event) {
-            get.info("sunzhenrao").onChooseToUse(event);
-        },
-        /**@param {Player} player */
-        getViewAs: function (player) {
+        getViewAs: (player) => {
             const ViewAs = [];
-            const bool = player.storage.sunzhenrao;
+            const bool = player.storage['sunzhenrao'];
             if(!bool) return ViewAs;
             /**@type {Card[]} */
             const sCard = get.info("sunsanshi").getSanShiCards(player);
@@ -1417,20 +1333,19 @@ export const TAF_sunSkills = {
                 { name: "TAF_chuqibuyi", nature: "", isCard: true, sunzhenrao: true},
                 { name: "wuxie", nature: "", isCard: true, sunzhenrao: true},
             ];
-            if(sCard.filter(card => get.suit(card,player) !== "spade").length > 0) {
+            if(sCard.some(card => get.suit(card,player) !== "spade")) {
                 const Vcard = get.autoViewAs(Vcards[0], "unsure");
                 ViewAs.push(Vcard);
             }
-            if(sCard.filter(card => get.suit(card,player) === "spade").length > 0) {
+            if(sCard.some(card => get.suit(card,player) === "spade")) {
                 const Vcard = get.autoViewAs(Vcards[1], "unsure");
                 ViewAs.push(Vcard);
             }
             return ViewAs;
         },
-        filter: function(event, player) {
+        filter:(event, player) => {
             const filter = event.filterCard;
             if(!filter || typeof filter !== "function") return false;
-            /**@type {VCard[]} */
             const ViewAs = get.info("sunzhenrao").getViewAs(player);
             if(!ViewAs || ViewAs.length === 0) return false;
             return ViewAs.some(card => filter(card, player, event));
@@ -1438,7 +1353,7 @@ export const TAF_sunSkills = {
         filterCard: function (card, player, event) {
             event = event || _status.event;
             const filter = event._backup.filterCard;
-            const tagCards = player.getCards("s", card => card.gaintag && card.gaintag.includes("sunsanshi_tag"));
+            const tagCards = player.getCards("s", card => card.hasGaintag("sunsanshi_tag"));
             if(!tagCards || tagCards.length === 0) return false;
             const spades = tagCards.filter(card => get.suit(card,player) === "spade");
             const others = tagCards.filter(card => get.suit(card,player) !== "spade");
@@ -1448,36 +1363,34 @@ export const TAF_sunSkills = {
                 if(!filter(Vcard, player, event)) continue;
                 const name = Vcard.name;
                 if(name === "TAF_chuqibuyi") {
-                    if(others.includes(card)) return true;
+                    return others.includes(card);
                 } else {
-                    if(spades.includes(card)) return true;
+                    return spades.includes(card);
                 }
             }
             return false;
         },
         position: "hes",
         selectCard: 1,
-        viewAs: function (cards, player) {
+        viewAs: (cards, player) => {
             if(cards.length) {
                 const suit = get.suit(cards[0],player);
-                /**@type {VCard[]} */
-                const ViewAs = get.info("sunzhenrao").getViewAs(player);
-                for(const Vcard of ViewAs) {
-                    const name = Vcard.name;
-                    if(name === "TAF_chuqibuyi" && suit !== "spade") {
-                        return Vcard;
-                    } else if(name === "wuxie" && suit === "spade") {
-                        return Vcard;
-                    }
-                }
-                return null;
+                const name = suit === "spade" ? "wuxie" : "TAF_chuqibuyi";
+                return { 
+                    name: name, 
+                    nature: undefined, 
+                    cards:cards, 
+                    isCard: true, 
+                    sunzhenrao: true
+                };
             }
             return null;
         },
-        /** @param {Player} NowPlayer */
-        getValueCards(NowPlayer, isOrder = false){
-            let chooseValueCards = [], order = 0;
+        check: (card) => {
+            /**@type {Player} */
+            const player = get.owner(card);
             const event = get.event();
+            if(!event || get.itemtype(event) !== "event") return 0;
             const getFilter = () =>{
                 let filter = event?._backup?.filterCard;
                 if(!filter || typeof filter !== 'function') {
@@ -1486,108 +1399,61 @@ export const TAF_sunSkills = {
                 return filter;
             }
             const filter = getFilter();
-            if(!filter || typeof filter !== 'function') return !isOrder ? chooseValueCards : order;
-            const tagCards = NowPlayer.getCards("s", card => card.gaintag && card.gaintag.includes("sunsanshi_tag"));
+            if(!filter || typeof filter !== "function") return 0;
+            const ViewAs = get.info("sunzhenrao").getViewAs(player);
+            if(!ViewAs || ViewAs.length === 0) return 0;
             const type = event.type;
-            const spades = tagCards.filter(card => get.suit(card,NowPlayer) === "spade");
-            const others = tagCards.filter(card => get.suit(card,NowPlayer) !== "spade");
-            /**@param {Card[]} cards */
-            const goonSortCards = (cards) => {
-                const valueCards = [];
-                const friendsCards = [], enemiesCards = [];
+            const getValue = () => {
                 /**@type {Card[]} */
-                const sCard = get.info("sunsanshi").getSanShiCards(NowPlayer);
-                if(!cards || cards.length === 0) return valueCards;
-                for(const card of cards) {
-                    const findCard = sCard.find(cardx => cardx.cardid === card.cardid);
-                    if(findCard) {
-                        /**@type {Player} */
-                        const owner = get.owner(findCard);
-                        if(owner && get.itemtype(owner) === 'player') {
-                            if(get.attitude(NowPlayer, owner) >= 2) {
-                                if(owner.canSaveCard(card,owner)) continue;
-                                const canSaveNames = ["TAF_leishan", "TAF_huoshan", "TAF_bingshan", "caochuan"];
-                                if(canSaveNames.includes(card.name)) continue;
-                                friendsCards.push(card);
-                            } else {
-                                enemiesCards.push(card);
-                            }
+                const cards = get.info("sunsanshi").getSanShiCards(player);
+                const tagCards = player.getCards("s", card => card.hasGaintag("sunsanshi_tag"));
+                const cards_f = [], cards_e = [], others = [];
+                for(const card of tagCards) {
+                    const id = card._cardid;
+                    const cardx = cards.find(cardx => cardx.cardid == id);
+                    if(cardx && get.owner(cardx) && get.itemtype(get.owner(cardx)) === "player") {
+                        const att = get.attitude(player, get.owner(cardx));
+                        if(att >= 2) {
+                            cards_f.push(card);
                         } else {
-                            enemiesCards.push(card);
+                            cards_e.push(card);
                         }
                     } else {
-                        enemiesCards.push(card);
+                        others.push(card);
                     }
                 }
-                if(enemiesCards.length > 0) {
-                    const sorted = enemiesCards.sort((a, b) => get.value(b, NowPlayer) - get.value(a, NowPlayer));
-                    valueCards.push(sorted[0]);
-                } else if(friendsCards.length > 0) {
-                    const sorted = friendsCards.sort((a, b) => get.value(a, NowPlayer) - get.value(b, NowPlayer));
-                    valueCards.push(sorted[0]);
+                const sort_e = (a,b) => get.value(b,player) - get.value(a,player);
+                const sorted_e = cards_e.sort(sort_e);
+                const sorted_o = others.sort(sort_e);
+                let valueCards = [];
+                const value_e = sorted_e.concat(sorted_o);
+                if(value_e.length) {
+                    valueCards = value_e.slice(0, 1);
+                } else {
+                    const sort_f = (a,b) => get.value(a, get.owner(a)) - get.value(b,get.owner(b));
+                    const sorted_f = cards_f.filter(card => {
+                        const owner = get.owner(card);  
+                        return !owner.canSaveCard(card, owner);
+                    }).sort(sort_f);
+                    if(sorted_f.length) {
+                        valueCards = sorted_f.slice(0, 1);
+                    }
                 }
                 return valueCards;
             };
-            /**@type {VCard[]} */
-            const ViewAs = get.info("sunzhenrao").getViewAs(NowPlayer);
-            for(const Vcard of ViewAs){
-                if(!filter(Vcard, NowPlayer, event)) continue;
-                const name = Vcard.name;
-                if(type === 'phase') {
-                    const Vorder = get.order(Vcard, NowPlayer);
-                    if (Vorder && Vorder > 0 && NowPlayer.getUseValue(Vcard) > 0) {
-                        if(Vorder > order) {
-                            order = Vorder;
-                            const gotoChooseCards = name === "TAF_chuqibuyi" ? others : spades;
-                            if(gotoChooseCards.length) {
-                                chooseValueCards = goonSortCards(gotoChooseCards);
-                            }
-                        }
-                    }
+            const valueCards = getValue();
+            for(const Vcard of ViewAs) {
+                if(!filter(Vcard, player, event)) continue;
+                if(type === "phase" && player.hasValueTarget(Vcard)) {
+                    return valueCards.includes(card) ? 1 : 0;
                 } else {
-                    order = 2;
-                    const gotoChooseCards = name === "TAF_chuqibuyi" ? others : spades;
-                    if(gotoChooseCards.length) {
-                        chooseValueCards = goonSortCards(gotoChooseCards);
-                    }
+                    return valueCards.includes(card) ? 1 : 0;
                 }
             }
-            return !isOrder ? chooseValueCards : order * 1.125;
-        },
-        check: function (card) {
-            /**@type {Player} */
-            const NowPlayer = get.player();
-            const vlaueCards = get.info("sunzhenrao").getValueCards(NowPlayer);
-            if(vlaueCards.includes(card)) return 1;
-            else return 0;
+            return 0;
         },
         precontent: async function (event, trigger, player) {
-            const result = event.result;
-            if(result.bool) {
-                const Vcard = result.card, Scards = result.cards;
-                if (Scards.length) {
-                    for(let i = 0; i < result.cards.length; i++) {
-                        const card = result.cards[i];
-                        const taglist = card.gaintag;
-                        if(taglist && taglist.includes("sunsanshi_tag")) {
-                            const players = game.players.filter(Boolean);
-                            for (const target of players) {
-                                const cards = target.getCards("hes");
-                                const cardx = cards.find(cardx => cardx.cardid == card._cardid);
-                                if(cardx) {
-                                    result.cards[i] = cardx;
-                                    const owner = get.owner(cardx);
-                                    if(owner && get.itemtype(owner) == "player") {
-                                        owner.$throw(cardx);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                player.changeZhuanhuanji("sunzhenrao");
-                player.updateSanShiCards(false);
-            }
+            
         },
         onrespond: async function (event,player) {
 
@@ -1596,123 +1462,227 @@ export const TAF_sunSkills = {
 
         },
         promptfunc: function (event, player) {
-            //阴，你可将任意一张黑桃/其他「死士」牌当作无懈可击/出其不意使用或打出。
-            /**@type {Card[]} */
-            const sCard = get.info("sunsanshi").getSanShiCards(player);
-            const spades = sCard.filter(card => get.suit(card,player) === "spade");
-            const others = sCard.filter(card => get.suit(card,player) !== "spade");
-            let str1 = "黑桃/其他「死士」牌", str2 = "无懈可击/出其不意";
-            if(spades.length > 0 && others.length > 0) {
-                str1 = "黑桃/其他「死士」牌";
-                str2 = "无懈可击/出其不意";
-            } else if(others.length > 0 && spades.length == 0) {
-                str1 = "非黑桃「死士」牌";
-                str2 = "出其不意";
-            } else if(others.length === 0 && spades.length > 0) {
-                str1 = "黑桃「死士」牌";
-                str2 = "无懈可击";
+            const type = event.type;
+            if(type === 'wuxie') {
+                return `阴，是否要一张黑桃「${get.poptip('sunsanshi_sishi')}」牌当作${get.poptip('wuxie')}使用？`;
+            } else {
+                return `阴，是否要一张非黑桃「${get.poptip('sunsanshi_sishi')}」牌当作${get.poptip('TAF_chuqibuyi')}使用？`;
             }
-            return setColor("阴：是否要将一张"+str1+"当作"+str2+"使用或打出？");
         },
         hiddenCard: function (player, name) {
-            const bool = player.storage.sunzhenrao;
-            if(!bool) return false;
-            /**@type {Card[]} */
-            const sCard = get.info("sunsanshi").getSanShiCards(player);
-            const spades = sCard.filter(card => get.suit(card,player) === "spade");
-            const others = sCard.filter(card => get.suit(card,player) !== "spade");
-            if (name == 'wuxie') return spades.length > 0;
-            if (name == 'TAF_chuqibuyi') return others.length > 0;
+            const ViewAs = get.info("sunzhenrao").getViewAs(player);
+            if(!ViewAs || ViewAs.length === 0) return false;
+            for(const Vcard of ViewAs) {
+                if(Vcard.name === name) return true;
+            }
             return false;
+        },
+        ui:{
+            controlBegin: async(event, player, skill) => {
+                const getFilter = () =>{
+                    let filter = event?._backup?.filterCard;
+                    if(!filter || typeof filter !== 'function') {
+                        filter = event?.filterCard;
+                    }
+                    return filter;
+                }
+                const filter = getFilter();
+                if(!filter || typeof filter !== "function") return;
+                const ViewAs = get.info("sunzhenrao").getViewAs(player);
+                if(!ViewAs || ViewAs.length === 0) return;
+                const createCards = [];
+                const cards = get.info("sunsanshi").getSanShiCards(player);
+                for(const card of ViewAs) {
+                    if(!filter(card, player, event)) continue;
+                    const name = card.name;
+                    switch(name) {
+                        case 'TAF_chuqibuyi':
+                            const others = cards.filter(card => get.suit(card,player) !== "spade");
+                            createCards.push(...others);
+                            break;
+                        case 'wuxie':
+                            const spades = cards.filter(card => get.suit(card,player) === "spade");
+                            createCards.push(...spades);
+                            break;
+                    }
+                }
+                const tagCards = player.getCards("s", card => card.hasGaintag("sunsanshi_tag"));
+                const changeFilter = () => {
+                    if(tagCards.length !== createCards.length) return true;
+                    return createCards.some(card => !tagCards.some(cardx => cardx._cardid === card.cardid));
+                };
+                if(changeFilter()) {
+                    game.deleteFakeCards(tagCards);
+                    player.directgains(game.createFakeCards(createCards), null, "sunsanshi_tag");
+                    const nowTagCards = player.getCards("s", card => card.hasGaintag("sunsanshi_tag"));
+                    for(const card of nowTagCards) {
+                        const id = card._cardid;
+                        const cardx = createCards.find(cardx => cardx.cardid == id);
+                        if(!cardx) continue;
+                        const owner = get.owner(cardx);
+                        if (owner && get.itemtype(owner) == "player") {
+                            const name = owner.name;
+                            player.addGaintag(card, name);
+                        }
+                    }
+                }
+            },
+            controlEnd: async(event, player, skill) => {
+                const bool = player.storage['sunzhenrao'];
+                if(!bool) {//阳
+                    get.info('sunzhenrao').updateSanShiCards(player);
+                } else {//阴
+                    get.info('sunzhenrao').updateSanShiCards(player,true);
+                }
+            },
         },
         ai:{
             expose: 0.2,
-            order: function (item, player) {
+            order: function (item, playerxx) {
                 /**@type {Player} */
-                let NowPlayer = get.player();
-                if(player && get.itemtype(player) === 'player') NowPlayer = player;
-                const order = get.info("sunzhenrao").getValueCards(NowPlayer, true);
-                return order;
+                let player = get.player();
+                if(playerxx && get.itemtype(playerxx) === 'player') player = playerxx;
+                const ViewAs = get.info("sunzhenrao").getViewAs(player);
+                if(!ViewAs || ViewAs.length === 0) return 0;
+                const event = get.event();
+                if(!event || get.itemtype(event) !== "event") return 0;
+                const getFilter = () =>{
+                    let filter = event?._backup?.filterCard;
+                    if(!filter || typeof filter !== 'function') {
+                        filter = event?.filterCard;
+                    }
+                    return filter;
+                }
+                const filter = getFilter();
+                if(!filter || typeof filter !== "function") return 0;
+                const type = event.type;
+                const getValue = () => {
+                    /**@type {Card[]} */
+                    const cards = get.info("sunsanshi").getSanShiCards(player);
+                    const cards_f = [], cards_e = [], others = [];
+                    for(const card of cards) {
+                        if(card && get.owner(card) && get.itemtype(get.owner(card)) === "player") {
+                            const att = get.attitude(player, get.owner(card));
+                            if(att >= 2) {
+                                cards_f.push(card);
+                            } else {
+                                cards_e.push(card);
+                            }
+                        } else {
+                            others.push(card);
+                        }
+                    }
+                    const sort_e = (a,b) => get.value(b,player) - get.value(a,player);
+                    const sorted_e = cards_e.sort(sort_e);
+                    const sorted_o = others.sort(sort_e);
+                    let valueCards = [];
+                    const value_e = sorted_e.concat(sorted_o);
+                    if(value_e.length) {
+                        valueCards = value_e.slice(0, 1);
+                    } else {
+                        const sort_f = (a,b) => get.value(a, get.owner(a)) - get.value(b,get.owner(b));
+                        const sorted_f = cards_f.filter(card => {
+                            const owner = get.owner(card);  
+                            return !owner.canSaveCard(card, owner);
+                        }).sort(sort_f);
+                        if(sorted_f.length) {
+                            valueCards = sorted_f.slice(0, 1);
+                        }
+                    }
+                    return valueCards;
+                };
+                const valueCards = getValue();
+                if(!valueCards.length) return 0;
+                for(const Vcard of ViewAs) {
+                    if(!filter(Vcard, player, event)) continue;
+                    if(type === "phase" && player.hasValueTarget(Vcard)) {
+                        return extGet.originalOrder(Vcard, player) + 0.5;
+                    } else {
+                        return 2;
+                    }
+                }
+                return 0;
             },
-            basic: {
-                useful: [6,4,3],
-                value: [6,4,3],
+            updateCards: (skill, event, player) => {
+                const bool = player.storage['sunzhenrao'];
+                if(!bool) {//阳
+                    get.info('sunzhenrao').updateSanShiCards(player);
+                } else {//阴
+                    get.info('sunzhenrao').updateSanShiCards(player,true);
+                }
+            },
+            useFakeCard: async (skill, event, player, result) => {
+                if(!result.tags.includes("sunsanshi_tag")) return;
+                const bool = player.storage['sunzhenrao'];
+                if(!bool) {
+                    player.when(['useCardAfter','respondAfter']).assign({ firstDo: true }).filter((event2, player2, name2) => {
+                        return event2 === event;
+                    }).step(async (event2, trigger2, player2) => {
+                        const target = result.owner;
+                        if(target && get.itemtype(target) === "player") {
+                            player.logSkill('sunzhenrao', target, "thunder");
+                            await target.draw();
+                        }
+                    });
+                }
+                player.changeZhuanhuanji("sunzhenrao");
+                const bool2 = player.storage['sunzhenrao'];
+                if(!bool2) {//阳
+                    get.info('sunzhenrao').updateSanShiCards(player);
+                } else {//阴
+                    get.info('sunzhenrao').updateSanShiCards(player,true);
+                }
             },
         },
         group: ["sunzhenrao_change"],
         subSkill: {
             change: {
+                audio: "sunzhenrao",
                 trigger: {
-                    player: ["useCardBefore","respondBefore"],
                     global: ["roundStart"],
                 },
                 firstDo: true,
-                charlotte: true,
-                popup: false,
-                nopop: true,
-                silent: true,
-                forced:true,
-                filter: function(event, player, name) {
+                locked: false,
+                filter:(event, player) => {
                     return true;
                 },
+                async cost(event, trigger, player) {
+                    const list = [];
+                    const bool = player.storage['sunzhenrao'];
+                    if(!bool) list.push("阴");
+                    else list.push("阳");
+                    list.push("cancel2");
+                    const prompt = setColor("〖震扰〗：是否更改本技能的阴阳状态？");
+                    const result = await player.chooseControl(list).set('prompt', prompt).set ("ai", () => {
+                        /**@type {Card[]} */
+                        const sCard = get.info("sunsanshi").getSanShiCards(player);
+                        const spades = sCard.filter(card => get.suit(card,player) === "spade");
+                        const judgeBool = game.hasPlayer(o => {
+                            const att = get.attitude(player, o);
+                            if(att < 2) return false;
+                            return o.getbadJudgeCards().length > 0;
+                        });
+                        if(!bool) {//阳 转 阴
+                            if(!sCard.length) return "cancel2";
+                            if(!spades.length) return "cancel2";
+                            return judgeBool ? "阴" : "cancel2";
+                        } else {//阴 转 阳
+                            if(!sCard.length) return "阳";
+                            if(!spades.length) return "阳";
+                            return judgeBool ? "cancel2" : "阳";
+                        }
+                    }).forResult();
+                    if(result.control !== "cancel2") {
+                        event.result = { bool: true };
+                    }
+                },
                 async content(event, trigger, player) {
-                    if (["useCard", "respond"].includes(trigger.name)) {
-                        for (let i = 0; i < trigger.cards.length; i++) {
-                            const card = trigger.cards[i];
-                            const taglist = card.gaintag;
-                            if(taglist && taglist.includes("sunsanshi_tag")) {
-                                const players = game.players.filter(Boolean);
-                                for (const target of players) {
-                                    const cards = target.getCards("hes");
-                                    const cardx = cards.find(cardx => cardx.cardid == card._cardid);
-                                    if(cardx) {
-                                        await player.logSkill("sunzhenrao",target,'thunder');
-                                        player.changeZhuanhuanji("sunzhenrao");
-                                        player.updateSanShiCards(false);
-                                        trigger.cards[i] = cardx;
-                                        trigger.card.cards[i] = cardx;
-                                        trigger.throw = false;
-                                        const owner = get.owner(cardx);
-                                        if(owner && get.itemtype(owner) == "player") {
-                                            owner.$throw(cardx);
-                                            await owner.draw(1);
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        if(!player.storage.sunzhenrao) player.storage.sunzhenrao = false;//转换技切换
-                        let lists = ["阴","阳"];
-                        let prompt = setColor("〖震扰〗：请选择本技能的阴阳状态：");
-                        const result = await player.chooseControl(lists).set('prompt', prompt).set ("ai", control => {
-                            /**@type {Card[]} */
-                            const sCard = get.info("sunsanshi").getSanShiCards(player);
-                            if(sCard.length === 0) {
-                                return "阳";
-                            } else {
-                                const spades = sCard.filter(card => get.suit(card,player) === "spade");
-                                if(spades.length === 0) return "阳";
-                                let badJudges = player.getbadJudges();
-                                if(spades.length > 0 && badJudges.length > 0) {
-                                    return "阴";
-                                }
-                                return "阳";
-                            }
-                        }).forResult();
-                        const bool = player.storage.sunzhenrao;
-                        await player.logSkill("sunzhenrao");
-                        if (result.control == "阳") {
-                            if(bool) {//阴 转 阳
-                                player.changeZhuanhuanji("sunzhenrao");
-                                player.updateSanShiCards();
-                            }
-                        } else {
-                            if(!bool) {//阳 转 阴
-                                player.changeZhuanhuanji("sunzhenrao");
-                                player.updateSanShiCards(false);
-                            }
-                        }
+                    player.changeZhuanhuanji("sunzhenrao");
+                    const bool = player.storage['sunzhenrao'];
+                    if(!bool) {//阳
+                        get.info('sunzhenrao').updateSanShiCards(player);
+                    } else {//阴
+                        get.info('sunzhenrao').updateSanShiCards(player,true);
                     }
                 },
                 sub: true,
@@ -1772,55 +1742,13 @@ export const TAF_sunSkills = {
     //司马昭昭
     sunzhaoxin: {
         audio: "ext:银竹离火/audio/character/skill:2",
-        mark: true,
-        marktext: "<font color= #EE9A00>昭心</font>",
-        intro: {
-            name:"<font color= #EE9A00>昭心</font>",
-            onunmark: true,
-            content:(storage = [], player) => {
-                let result = "已记录的花色：";
-                const usedsuits = player.storage.sunzhaoxin || [];
-                if (usedsuits.length) {
-                    result += usedsuits.map(suit => get.translation(suit)).join('、');
-                } else {
-                    result += "无";
-                }
-                return result + '。';
-            },
-            markcount:function(storage, player) {
-                const usedsuits = player.storage.sunzhaoxin || [];
-                return usedsuits.map(suit => get.translation(suit));
-            },
-        },
-        mod: {
-            suit: function(card, suit) {
-                const player = get.owner(card);
-                if(player && get.itemtype(player) == "player") {
-                    const setSuits = player.storage.sunzhaoxin || [];
-                    for(const s of setSuits) {
-                        if(suit === s) return 'heart';
-                    }
-                }
-            },
-            globalTo: function (from, to, distance) {
-                if(!to.storage.sunzhaoxin) to.storage.sunzhaoxin = [];
-                return distance + to.storage.sunzhaoxin.length;
-            },
-        },
-        async init(player, skill) {
-            if(!player.storage.sunzhaoxin) player.storage.sunzhaoxin = [];
-            player.markSkill('sunzhaoxin');
-        },
-        async onremove(player, skill) {
-            delete player.storage.sunzhaoxin;
-            player.unmarkSkill('sunzhaoxin');
-        },
         trigger: {
             global: ["gameDrawAfter","equipAfter","addJudgeAfter","loseAfter","gainAfter","loseAsyncAfter","addToExpansionAfter"],
         },
         forced: true,
+        firstDo: true,
         global: ["TAF_suijiyingbian_viewAs"],
-        filter: function(event, player, name) {
+        filter:(event, player) => {
             const cards = player.getCards('h');
             return cards.some(card => {
                 const suit = get.suit(card, player);
@@ -1838,12 +1766,8 @@ export const TAF_sunSkills = {
                     player.removeGaintag("sunzhaoxin_tag",card);
                 }
             }
-            player.when({ global:["phaseBegin","phaseEnd"] }).filter((event2, player2, name2) => {
-                return true;
-            }).step(async (event2, trigger2, player2) => {
-                player2.storage.sunzhaoxin = [];
-                await player2.removeSkill(event2.name);
-            });
+            player.directgains(player.getCards("h"));
+            player.update();
         },
         ai:{
             shownTargetCard: (card, player, target, skill) => {
@@ -1891,6 +1815,7 @@ export const TAF_sunSkills = {
         },
         locked: false,
         forced: true,
+        lastDo: true,
         filter: function(event, player, name) {
             const evt = event.getl(player);
             if(evt && evt.hs && evt.hs.length > 0) {
@@ -1905,99 +1830,33 @@ export const TAF_sunSkills = {
             const cards = player.getCards('h');
             const suit = get.suit(cards[0], player);
             const setsuits = ['spade', 'heart', 'club', 'diamond'];
-            const findsuit = setsuits.filter(s => s!== suit).randomGet();
-            const cards2 = get.specifyCards(findsuit);
-            if(cards2 && cards2.length > 0){
-                await player.gain(cards2,'gain2');
+            const findsuit = setsuits.filter(s => s!== suit);
+            const sortEd = extFunction.fyShuffle(findsuit);
+            for(const suit of sortEd) {
+                const cards = await player.specifyCards(suit);
+                if(cards && cards.length > 0){
+                    break;
+                }
             }
-  
-            /*
-            if(getCards.length > 0) {废案
-                if(!player.storage.sunxiezheng) player.storage.sunxiezheng = 0;
-                player.storage.sunxiezheng ++;
-                await player.addTempSkill('sunxiezheng_maxHandcard');
-                player.markSkill("sunxiezheng_maxHandcard");
-            }
-                */
         },
-        subSkill: {
-            maxHandcard: {
-                mark: true,
-                marktext:"<font color= #EE9A00>挟</font>",
-                intro:{
-                    name:"<font color= #EE9A00>挟征</font>",
-                    mark:function(dialog, storage, player) {
-                        const num =  player.getHandcardLimit();
-                        const changeNum = Math.min(num, 5);
-                        const setnum = player.storage.sunxiezheng || 0;
-                        return "手牌上限+" + setnum + "；本回合结束时，将手牌调整至" + changeNum + "张。";
-                    },
-                    markcount:function(storage, player) {
-                        const setnum = player.storage.sunxiezheng || 0;
-                        return setnum;
-                    },
-                },
-                async init(player, skill) {
-                    if(!player.storage.sunxiezheng) player.storage.sunxiezheng = 0;
-                    player.markSkill("sunxiezheng_maxHandcard");
-                },
-                async onremove(player, skill) {
-                    player.unmarkSkill('sunxiezheng_maxHandcard');
-                },
-                mod: {
-                    maxHandcard: function (player, num) {
-                        const setnum = player.storage.sunxiezheng || 0;
-                        return setnum + num;
-                    },
-                },
-                trigger: {
-                    global: ["phaseEnd"],
-                },
-                firstDo: true,
-                charlotte: true,
-                popup: false,
-                nopop: true,
-                silent: true,
-                forced:true,
-                async content(event, trigger, player) {
-                    if (player.isIn() && player.hasSkill("sunxiezheng")) {
-                        const num =  player.getHandcardLimit();
-                        const changeNum = Math.min(num, 5);
-                        await player.changeCardsTo(changeNum);
-                    }
-                    player.storage.sunxiezheng = 0;
-                    player.removeSkill('sunxiezheng_maxHandcard');
-                },
-                sub: true,
-                sourceSkill: "sunxiezheng",
-                "_priority": Infinity,
-            },
-        },
-        "_priority": -25,
+        "_priority": -125,
     },
     sunqiantun: {
         audio: "ext:银竹离火/audio/character/skill:4",
         async init(player, skill) {
-            if(!player.storage.sunqiantun) player.storage.sunqiantun = [];
-            if(!player.storage.sunqiantun_used) player.storage.sunqiantun_used = [];
+            if(!player.storage[`sunqiantun`]) player.storage[`sunqiantun`] = [];
         },
         async onremove(player, skill) {
             delete player.storage.sunqiantun;
-            delete player.storage.sunqiantun_used;
         },
         enable:["chooseToUse","chooseToRespond"],
         locked: false,
-        /**@param {Player} player */
-        getViewAs: function (player) {
-            const ViewAs = [];
-            if(!player.storage.sunqiantun || !player.storage.sunqiantun_used) return ViewAs;
-            const cards = player.getCards('h').filter(card => card.gaintag && card.gaintag.includes("sunzhaoxin_tag"));
-            if(!cards || cards.length === 0) return ViewAs;
-            /**@type {VCard[]} */
-            const viewAs = player.storage.sunqiantun;
-            /**@type {VCard[]} */
-            const useds = player.storage.sunqiantun_used;
-            return viewAs.filter(card => !useds.some(cardx => cardx.name === card.name && cardx.nature === card.nature));
+        getViewAs:(player) => {
+            const tagCards = player.getCards("h", card => card.hasGaintag("sunzhaoxin_tag"));
+            if(!tagCards.length) return [];
+            const ViewAs = extGet.yingbianUsedCards();
+            const used = player.storage[`sunqiantun`] || [];
+            return ViewAs.filter(card => !used.some(cardx => cardx.name === card.name && cardx.nature === card.nature));
         },
         filter: function(event, player) {
             const filter = event.filterCard;
@@ -2037,7 +1896,7 @@ export const TAF_sunSkills = {
                 if(!filter(Vcard, NowPlayer, event)) continue;
                 if(type === 'phase') {
                     const Vorder = get.order(Vcard, NowPlayer);
-                    if (Vorder && Vorder > 0 && NowPlayer.getUseValue(Vcard) > 0) {
+                    if (Vorder && Vorder > 0 && NowPlayer.hasValueTarget(Vcard)) {
                         if(Vorder > result.order) {
                             result.bool = true;
                             result.buttonCards = [Vcard];
@@ -2097,8 +1956,8 @@ export const TAF_sunSkills = {
                     audio: "sunqiantun",
                     popname: true,
                     filterCard: function (card) {
-                        const cards = player.getCards('h').filter(card => card.gaintag && card.gaintag.includes("sunzhaoxin_tag"));
-                        return cards.includes(card);
+                        const tagCards = player.getCards("h", card => card.hasGaintag("sunzhaoxin_tag"));
+                        return tagCards.includes(card);
                     },
                     selectCard: 1,
                     position: "h",
@@ -2115,36 +1974,25 @@ export const TAF_sunSkills = {
                         else return 0;
                     },
                     precontent: async function (event, trigger, player) {
-                        const result = event.result;
-                        if(result.bool) {
-                            const VCard = result.card, SCards = result.cards;
-                            if(!player.storage.sunqiantun) player.storage.sunqiantun = [];
-                            if(!player.storage.sunqiantun_used) player.storage.sunqiantun_used = [];
-                            const Vcard = {name: VCard.name, nature:  VCard.nature, isCard: true, sunqiantun: true};
-                            if(!player.storage.sunqiantun_used.some(card => card.name === Vcard.name && card.nature === Vcard.nature)) {
-                                player.storage.sunqiantun_used.push(Vcard);
-                            }
-                            player.when({ global:["roundStart"] }).filter((event2, player2, name2) => {
-                                return true;
-                            }).step(async (event2, trigger2, player2) => {
-                                player2.storage.sunqiantun_used = [];
-                                await player2.removeSkill(event2.name);
-                            });
-                        }
-                    },
-                    onrespond: async function (event,player) {
-
-                    },
-                    onuse: async function (result, player) {
-
+                        player.when({ global:["roundEnd"] }).filter((event2, player2, name2) => {
+                            return true;
+                        }).step(async (event2, trigger2, player2) => {
+                            player2.storage[`sunqiantun`] = [];
+                        });
                     },
                 };
             },
             prompt: function (links, player) {
                 /**@type {VCard} */
-                const viewAs = links[0];
-                return setColor("将一张「昭心」牌当作「"+ get.translation(viewAs) + "」使用或打出。");
+                const vCard = links[0];
+                const name = get.translation(vCard.name), nature = get.translation(vCard.nature) || "";
+                let cardName = name;
+                if(vCard.name == "sha") cardName = nature + name;
+                return setColor("是否要将一张「昭心」牌当作「"+ cardName + "」使用或打出？");
             },
+        },
+        promptfunc: function (event, player) {
+            return setColor(`你可将一张「昭心」牌，当作一张本局游戏${get.poptip('sunqiantun_xy')}使用或打出(每轮每种牌名限一次)。`);
         },
         hiddenCard: function (player, name) {
             /**@type {VCard []} */
@@ -2164,7 +2012,7 @@ export const TAF_sunSkills = {
                 let order = 0;
                 const result = get.info("sunqiantun").getValueButtons(NowPlayer,get.event());
                 if(result.bool) {
-                    order = result.order * 0.75;
+                    order = result.order * 0.985;
                 }
                 return order;
             },
@@ -2172,35 +2020,6 @@ export const TAF_sunSkills = {
                 player: function(player) {
                     return get.order("sunqiantun",player);
                 },
-            },
-        },
-        group: ["sunqiantun_yingbian"],
-        subSkill: {
-            yingbian: {
-                trigger: {
-                    global: ["useCardAfter"],
-                },
-                firstDo: true,
-                charlotte: true,
-                popup: false,
-                nopop: true,
-                silent: true,
-                forced:true,
-                filter: function(event, player) {
-                    return event.card.sunzhaoxin;
-                },
-                async content(event, trigger, player) {
-                    if(!player.storage.sunqiantun) player.storage.sunqiantun = [];
-                    const name = trigger.card.name;
-                    const nature = trigger.card.nature;
-                    const Vcard = {name: name, nature: nature, isCard: true, sunqiantun: true};
-                    if(!player.storage.sunqiantun.some(card => card.name === name && card.nature === nature)) {
-                        player.storage.sunqiantun.push(Vcard);
-                    }
-                },
-                sub: true,
-                sourceSkill: "sunqiantun",
-                "_priority": -25,
             },
         },
         "_priority": 0
