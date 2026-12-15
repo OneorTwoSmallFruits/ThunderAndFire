@@ -1320,16 +1320,14 @@ const 测试专属 = {
     /**@type {Character} */
 	TAF_cs_ceshi: {
         names: "小|果子",
-		hp: 2,
-        maxHp: 99,
+		hp: 3,
+        maxHp: 3,
         hujia: 0,
 		sex: "female",
 		group: "shen",
         doubleGroup: [],
         groupBorder: undefined,
-		skills: [
-            "iceceshiSkill",
-        ],
+		skills: ["fruit_one","fruit_two","fruit_three"],
         img: "",
         dieAudios: [],
         isZhugong: false,
