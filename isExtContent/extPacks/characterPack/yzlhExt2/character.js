@@ -1318,7 +1318,7 @@ const 将灵专属 = {
 };// 🌀·将灵专属(全模式禁用)
 const 测试专属 = {
     /**@type {Character} */
-	TAF_cs_ceshi: {
+	TAF_smallfruit: {
         names: "小|果子",
 		hp: 3,
         maxHp: 3,
