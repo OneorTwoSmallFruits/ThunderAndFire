@@ -17,7 +17,7 @@ const banedlists = [
     ...Object.keys(雾山五行),
     ...Object.keys(异构Boss),
     ...Object.keys(将灵专属),
-    ...Object.keys(测试专属),
+    //...Object.keys(测试专属),
 ];
 for(const baned of banedlists) {
     if (!characterFilter_two[baned]) {
