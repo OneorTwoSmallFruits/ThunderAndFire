@@ -22,6 +22,17 @@ class yzlhCard {
         if(card.hasGaintag(`yzlh_turnedover2`) && card.classList.contains("yzlh_turnedover2")) return true;
         return false;
     };
+    /**
+     * 判断一张卡牌是否可被翻面
+     */
+    hasNoTurnover() {
+        const card = this.card;
+        if(get.itemtype(card) !== 'card') return false;
+        const item = `noTurnover`;
+        if(!(item in card.storage)) return false;
+        if(typeof card.storage[item] !== 'boolean') return false;
+        return card.storage[item] === true;
+    };
     yzlhCardInit() {
         game.broadcastAll((extCard2, lib2, game2, ui2, get2, ai2, _status2) => {
             const originalCard = ui2.create.buttonPresets.card;
@@ -38,9 +49,7 @@ class yzlhCard {
                 }
                 return originalBlank(item, ...args);
             };
-            const addFuncs = ["addCardtag", "addGaintag"];
-            const removeFuncs = ["removeCardtag", "removeGaintag"];
-            const allFuncs = addFuncs.concat(removeFuncs);
+            const allFuncs = ["addCardtag", "addGaintag", "removeCardtag", "removeGaintag"];
             for(const name of allFuncs) {
                 const originalFunc = lib2.element.Card.prototype[name];
                 if(typeof originalFunc === "function") {
@@ -60,8 +69,7 @@ class yzlhCard {
                                 player.node.handcards1.cardMod.yzlh_turnedover = yzlhCardMod;
                                 player.node.handcards2.cardMod.yzlh_turnedover = yzlhCardMod;
                             };
-                            const isAddTag = addFuncs.includes(name);
-                            game.broadcastAll((card, isAddTag2, addyzlhCardMod2, lib3, game3, ui3, get3, ai3, _status3) => {
+                            game.broadcastAll((card, addyzlhCardMod2, lib3, game3, ui3, get3, ai3, _status3) => {
                                 const targets = game3.players.concat(game3.dead);
                                 if(targets.length) {
                                     targets.map((player) => {
@@ -73,22 +81,24 @@ class yzlhCard {
                                     });
                                 }
                                 ui3.update();
-                                if(isAddTag2) {
-                                    if(card.hasTag(`yzlh_turnedover`) && !card.classList.contains("yzlh_turnedover")) {
-                                        card.classList.toggle(`yzlh_turnedover`);
-                                    }
-                                    if(card.hasGaintag(`yzlh_turnedover2`) && !card.classList.contains("yzlh_turnedover2")) {
-                                        card.classList.toggle(`yzlh_turnedover2`);
-                                    }
-                                } else {
-                                    if(!card.hasTag(`yzlh_turnedover`) && card.classList.contains("yzlh_turnedover")) {
-                                        card.classList.remove("yzlh_turnedover");
-                                    }
-                                    if(!card.hasGaintag(`yzlh_turnedover2`) && card.classList.contains("yzlh_turnedover2")) {
-                                        card.classList.remove("yzlh_turnedover2");
+                                const noTurnover = card.hasNoTurnover();
+                                const tagConfigs = [
+                                    { name: `yzlh_turnedover`, has: () => card.hasTag(`yzlh_turnedover`), add: () => card.addCardtag(`yzlh_turnedover`), remove: () => card.removeCardtag(`yzlh_turnedover`) },
+                                    { name: `yzlh_turnedover2`, has: () => card.hasGaintag(`yzlh_turnedover2`), add: () => card.addGaintag(`yzlh_turnedover2`), remove: () => card.removeGaintag(`yzlh_turnedover2`) },
+                                ];
+                                for (const { name, has, add, remove } of tagConfigs) {
+                                    const hasTag = has();
+                                    const hasClass = card.classList.contains(name);
+                                    if (hasTag === hasClass) continue;
+                                    if (!noTurnover) {
+                                        if (hasTag) card.classList.toggle(name);
+                                        else card.classList.remove(name);
+                                    } else {
+                                        if (hasClass) add();
+                                        else remove();
                                     }
                                 }
-                            }, thisArg, isAddTag, addyzlhCardMod, lib2, game2, ui2, get2, ai2, _status2);
+                            }, thisArg, addyzlhCardMod, lib2, game2, ui2, get2, ai2, _status2);
                             return result;
                         }
                     });
@@ -100,10 +110,15 @@ class yzlhCard {
      * 令一张牌翻面(背面翻至正面，正面翻至背面)
      * @param {Boolean|Player} args - 布尔值 - 是否为特殊翻面(半永久)，false为普通翻面；source - 令此牌翻面的玩家
      * @example
+     * game.me.getCards()[0].storage[`noTurnover`] = true
      * await game.me.getCards()[0].turnOver().forResult()
      * await game.me.getCards()[0].turnOver(game.me).forResult()
      * await game.me.getCards()[0].turnOver(game.me.next).forResult()
      * await game.me.getCards('e')[0].turnOver(game.me.next).forResult()
+     * @description
+     * 规则一：翻面的卡牌不可见，已代理手牌明置相关函数有：get.is.shownCard，但是懒得思考本体那个tag:"viewHandcard"相关内容
+     * 规则二：若被翻至背面的卡牌为 玩家的'ej'区域，的牌，则在翻面后，令该玩家将这些牌弃置。
+     * 规则三：被翻至背面的卡牌，不可被玩家使用或打出。
      */
     turnOver(...args){
         const card = this.card;
@@ -206,6 +221,49 @@ class yzlhCard {
                         }
                     }
                     event.result.bool = changeBool;
+                } else {
+                    if(isShown) {
+                        game.log(card, `无法被翻面。`);
+                    } else {
+                        game.log(`此牌无法被翻面。`);
+                    }
+                    if(isShown) {
+                        if(source && get.itemtype(source) === 'player') {
+                            if(owner && get.itemtype(owner) === 'player') {
+                                if(source !== owner) {
+                                    game.log(owner, `的`, card, `无法被`, source, `翻面。`);
+                                } else {
+                                    game.log(source, `无法将`, card, `翻面。`);
+                                }
+                            } else {
+                                game.log(source, `无法将`, card, `翻面。`);
+                            }
+                        } else {
+                            if(owner && get.itemtype(owner) === 'player') {
+                                game.log(owner, `的`, card, `无法被翻面。`);
+                            } else {
+                                game.log(card, `无法被翻面。`);
+                            }
+                        }
+                    } else {
+                        if(source && get.itemtype(source) === 'player') {
+                            if(owner && get.itemtype(owner) === 'player') {
+                                if(source !== owner) {
+                                    game.log(owner, `的一张牌无法被`, source, `翻面。`);
+                                } else {
+                                    game.log(source, `无法将一张牌翻面。`);
+                                }
+                            } else {
+                                game.log(ssource, `无法将一张牌翻面。`);
+                            }
+                        } else {
+                            if(owner && get.itemtype(owner) === 'player') {
+                                game.log(owner, `的一张牌无法被翻面。`);
+                            } else {
+                                game.log(`一张牌无法被翻面。`);
+                            }
+                        }
+                    }
                 }
             }
         });
