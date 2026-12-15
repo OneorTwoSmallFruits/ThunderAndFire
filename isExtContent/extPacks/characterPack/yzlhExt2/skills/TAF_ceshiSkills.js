@@ -12,17 +12,20 @@ export const TAF_ceshiSkills = {
     fruit_one: {
         audio: "ext:银竹离火/audio/character/skill:2",
         trigger: {
+            global: ['phaseAfter'],
             source: ['damageAfter'],
             player: ['damageAfter'],
         },
         forced: true,
         getIndex:(event, player, name) => {
+            if(name === 'phaseAfter') return 1;
             const source = event.source;
             if(!source || !event.num || typeof event.num !== 'number') return 0;
             const targets = get.info(`fruit_one`).logTarget(event, player);
             return targets.length ? event.num : 0;
         },
-        logTarget:(event, player) => {
+        logTarget:(event, player, name) => {
+            if(name === 'phaseAfter') return [player];
             return [... new Set([event.player, event.source])].filter(target => {
                 if(!target.isAlive()) return false;
                 const cards = target.getCards('h', card => !card.isTurnedOver());
@@ -31,14 +34,24 @@ export const TAF_ceshiSkills = {
         },
         line:'fire',
         async content(event, trigger, player) {
-            const targets = get.info(`fruit_one`).logTarget(trigger, player);
-            await Promise.all(targets.map(async target => {
-                const cards = target.getCards('h', card => !card.isTurnedOver());
-                if(cards.length) {
-                    const card = extFunction.randomGet(cards);
-                    await card.turnOver(player);
+            const name = event.triggername;
+            if(name === 'phaseAfter') {
+                const result = await player.draw().forResult();
+                if(result.bool && result.cards && result.cards.length) {
+                    await Promise.all(result.cards.map(async card => {
+                        await card.turnOver(player);
+                    }));
                 }
-            }));
+            } else {
+                const targets = get.info(`fruit_one`).logTarget(trigger, player);
+                await Promise.all(targets.map(async target => {
+                    const cards = target.getCards('h', card => !card.isTurnedOver());
+                    if(cards.length) {
+                        const card = extFunction.randomGet(cards);
+                        await card.turnOver(player);
+                    }
+                }));
+            }
         },
         "_priority": 0,
     },
