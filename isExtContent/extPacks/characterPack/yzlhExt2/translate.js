@@ -602,9 +602,9 @@ const 测试专属_ol = {
     fruit_one: "α",
     fruit_one_info:"锁定技，当你造成/受到一点伤害后，令你与目标/伤害来源随机背置一张手牌。",
     fruit_two: "β",
-    fruit_two_info:"你可一张背置的手牌，当作任意一张基本牌或普通锦囊牌使用或打出(每轮每种牌名限一次)。",
+    fruit_two_info:"你可将一张背置的手牌，当作任意一张基本牌或普通锦囊牌使用或打出(每轮每种牌名限一次)。",
     fruit_three: "γ",
-    fruit_three_info:"限定技，出牌阶段，你可将随机永久背置当前牌堆至多13张不同点数的牌。",
+    fruit_three_info:"限定技，出牌阶段，你可随机永久背置当前牌堆至多13张不同点数的牌。",
 };
 const 群友专属 = extFunction.setCharacterPrefix(群友专属_ol, allNames, "SE");
 const 六合归元 = extFunction.setCharacterPrefix(六合归元_ol, allNames, "归元");
