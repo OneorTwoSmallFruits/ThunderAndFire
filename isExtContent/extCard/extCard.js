@@ -110,15 +110,16 @@ class yzlhCard {
      * 令一张牌翻面(背面翻至正面，正面翻至背面)
      * @param {Boolean|Player} args - 布尔值 - 是否为特殊翻面(半永久)，false为普通翻面；source - 令此牌翻面的玩家
      * @example
+     * get.cardsForm()[0].storage[`noTurnover`] = true
+     * await get.cardsForm()[0].turnOver().forResult();
      * game.me.getCards()[0].storage[`noTurnover`] = true
      * await game.me.getCards()[0].turnOver().forResult()
-     * await game.me.getCards()[0].turnOver(game.me).forResult()
-     * await game.me.getCards()[0].turnOver(game.me.next).forResult()
+     * game.me.getCards('e')[0].storage[`noTurnover`] = true
      * await game.me.getCards('e')[0].turnOver(game.me.next).forResult()
      * @description
      * 规则一：翻面的卡牌不可见，已代理手牌明置相关函数有：get.is.shownCard，但是懒得思考本体那个tag:"viewHandcard"相关内容
      * 规则二：若被翻至背面的卡牌为 玩家的'ej'区域，的牌，则在翻面后，令该玩家将这些牌弃置。
-     * 规则三：被翻至背面的卡牌，不可被玩家使用或打出。get.cardsForm('cardPile').forEach((card) => card.turnOver());
+     * 规则三：被翻至背面的卡牌，不可被玩家使用或打出。
      */
     turnOver(...args){
         const card = this.card;
@@ -135,6 +136,7 @@ class yzlhCard {
                 next.source = arg;
             }
         }
+        next.log = true;
         next.setContent(async (event, trigger2, player2 ) => {
             /**@type {{card: Card, forever: Boolean, owner: Player, source: Player}} */
             const { card, forever, owner, source } = event;
@@ -151,12 +153,26 @@ class yzlhCard {
                 return;
             } else {
                 event.result.cards = [card];
+                const posMap = {
+                    h:'手牌区',
+                    e:'装备区',
+                    j:'判定区',
+                    s:'特殊区',
+                    x:'扩展区',
+                    o:'处理区',
+                    c:'牌堆',
+                    d:'弃牌堆',
+                };
+                const pos = get.position(card);
                 const getShown = () => {
                     if(get.is.shownCard(card)) return true;
+                    if(posMap[pos]) {
+                        if(posMap[pos] === '装备区' || posMap[pos] === '判定区') return true;
+                    }
                     if(owner && get.itemtype(owner) === 'player') return owner.getCards('ej').includes(card);
                     return false;
                 };
-                const isShown =  getShown();
+                const isShown = getShown();
                 const tag = !forever ? "yzlh_turnedover2" : "yzlh_turnedover";
                 const addFunc = !forever ? "addGaintag" : "addCardtag";
                 const removeFunc = !forever ? "removeGaintag" : "removeCardtag";
@@ -182,84 +198,26 @@ class yzlhCard {
                     event.result.to = '正面';
                 }
                 const changeBool = afterBool !== beforeBool;
-                if(changeBool) {
-                    if(isShown) {
-                        if(source && get.itemtype(source) === 'player') {
-                            if(owner && get.itemtype(owner) === 'player') {
-                                if(source !== owner) {
-                                    game.log(owner, `的`, card, `被`, source, `翻至${event.result.to}。`);
-                                } else {
-                                    game.log(source, `将`, card, `翻至${event.result.to}。`);
-                                }
-                            } else {
-                                game.log(source, `将`, card, `翻至${event.result.to}。`);
-                            }
-                        } else {
-                            if(owner && get.itemtype(owner) === 'player') {
-                                game.log(owner, `的`, card, `被翻至${event.result.to}。`);
-                            } else {
-                                game.log(card, `被翻至${event.result.to}。`);
-                            }
-                        }
+                if(event.log) {
+                    const hasSource = source && get.itemtype(source) === 'player';
+                    const hasOwner = owner && get.itemtype(owner) === 'player';
+                    const cardName = isShown ? card : '一张牌';
+                    const posName = posMap[pos];
+                    const to = event.result.to;
+                    const args = [];
+
+                    if(hasSource && hasOwner && source !== owner) {
+                        args.push(owner, `${posName}的`, cardName, changeBool ? `被` : `无法被`, source, changeBool ? `翻至${to}。` : `翻面。`);
+                    } else if(hasSource) {
+                        args.push(source, changeBool ? `将${posName}的` : `无法将${posName}的`, cardName, changeBool ? `翻至${to}。` : `翻面。`);
+                    } else if(hasOwner) {
+                        args.push(owner, `${posName}的`, cardName, changeBool ? `被翻至${to}。` : `无法被翻面。`);
                     } else {
-                        if(source && get.itemtype(source) === 'player') {
-                            if(owner && get.itemtype(owner) === 'player') {
-                                if(source !== owner) {
-                                    game.log(owner, `的一张牌被`, source, `翻至${event.result.to}。`);
-                                } else {
-                                    game.log(source, `将一张牌翻至${event.result.to}。`);
-                                }
-                            } else {
-                                game.log(source, `将一张牌翻至${event.result.to}。`);
-                            }
-                        } else {
-                            if(owner && get.itemtype(owner) === 'player') {
-                                game.log(owner, `的一张牌被翻至${event.result.to}。`);
-                            } else {
-                                game.log(`一张牌被翻至${event.result.to}。`);
-                            }
-                        }
+                        args.push(`${posName}的`, cardName, changeBool ? `被翻至${to}。` : `无法被翻面。`);
                     }
-                    event.result.bool = changeBool;
-                } else {
-                    if(isShown) {
-                        if(source && get.itemtype(source) === 'player') {
-                            if(owner && get.itemtype(owner) === 'player') {
-                                if(source !== owner) {
-                                    game.log(owner, `的`, card, `无法被`, source, `翻面。`);
-                                } else {
-                                    game.log(source, `无法将`, card, `翻面。`);
-                                }
-                            } else {
-                                game.log(source, `无法将`, card, `翻面。`);
-                            }
-                        } else {
-                            if(owner && get.itemtype(owner) === 'player') {
-                                game.log(owner, `的`, card, `无法被翻面。`);
-                            } else {
-                                game.log(card, `无法被翻面。`);
-                            }
-                        }
-                    } else {
-                        if(source && get.itemtype(source) === 'player') {
-                            if(owner && get.itemtype(owner) === 'player') {
-                                if(source !== owner) {
-                                    game.log(owner, `的一张牌无法被`, source, `翻面。`);
-                                } else {
-                                    game.log(source, `无法将一张牌翻面。`);
-                                }
-                            } else {
-                                game.log(ssource, `无法将一张牌翻面。`);
-                            }
-                        } else {
-                            if(owner && get.itemtype(owner) === 'player') {
-                                game.log(owner, `的一张牌无法被翻面。`);
-                            } else {
-                                game.log(`一张牌无法被翻面。`);
-                            }
-                        }
-                    }
+                    game.log(...args);
                 }
+                if(changeBool) event.result.bool = changeBool;
             }
         });
         return next;
