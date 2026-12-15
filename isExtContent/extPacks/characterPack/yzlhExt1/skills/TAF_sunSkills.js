@@ -1944,11 +1944,19 @@ export const TAF_sunSkills = {
                         else return 0;
                     },
                     precontent: async function (event, trigger, player) {
-                        player.when({ global:["roundEnd"] }).filter((event2, player2, name2) => {
-                            return true;
-                        }).step(async (event2, trigger2, player2) => {
-                            player2.storage[`sunqiantun`] = [];
-                        });
+                        const card = event?.result?.card;
+                        if(card) {
+                            const used = player.storage[`sunqiantun`] || [];
+                            const name = card.name, nature = card.nature;
+                            if(!used.some(card => card.name === name && card.nature === nature)) {
+                                player.storage[`sunqiantun`].push(card);
+                                player.when({ global:["roundEnd"] }).filter((event2, player2, name2) => {
+                                    return true;
+                                }).step(async (event2, trigger2, player2) => {
+                                    player2.storage[`sunqiantun`] = [];
+                                });
+                            }
+                        }
                     },
                 };
             },
