@@ -600,7 +600,7 @@ const 将灵专属_ol = {
 const 测试专属_ol = {
     TAF_smallfruit: "果子",
     fruit_one: "α",
-    fruit_one_info:"当你受到一点伤害后，令伤害来源随机背置一张手牌。",
+    fruit_one_info:"锁定技，当你造成/受到一点伤害后，令目标/伤害来源随机背置一张手牌。",
     fruit_two: "β",
     fruit_two_info:"你可将场上任意一张背置牌，当作任意一张牌使用或打出(每回合每种牌名限一次)。",
     fruit_three: "γ",
