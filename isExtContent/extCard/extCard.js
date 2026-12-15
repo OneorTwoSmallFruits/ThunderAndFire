@@ -223,11 +223,6 @@ class yzlhCard {
                     event.result.bool = changeBool;
                 } else {
                     if(isShown) {
-                        game.log(card, `无法被翻面。`);
-                    } else {
-                        game.log(`此牌无法被翻面。`);
-                    }
-                    if(isShown) {
                         if(source && get.itemtype(source) === 'player') {
                             if(owner && get.itemtype(owner) === 'player') {
                                 if(source !== owner) {
