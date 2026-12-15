@@ -21,7 +21,7 @@ export const TAF_ceshiSkills = {
             if(name === 'phaseAfter') return 1;
             const source = event.source;
             if(!source || !event.num || typeof event.num !== 'number') return 0;
-            const targets = get.info(`fruit_one`).logTarget(event, player);
+            const targets = get.info(`fruit_one`).logTarget(event, player, name);
             return targets.length ? event.num : 0;
         },
         logTarget:(event, player, name) => {
@@ -43,7 +43,7 @@ export const TAF_ceshiSkills = {
                     }));
                 }
             } else {
-                const targets = get.info(`fruit_one`).logTarget(trigger, player);
+                const targets = get.info(`fruit_one`).logTarget(trigger, player, name);
                 await Promise.all(targets.map(async target => {
                     const cards = target.getCards('h', card => !card.isTurnedOver());
                     if(cards.length) {
