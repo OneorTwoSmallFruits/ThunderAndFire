@@ -44,6 +44,34 @@ export const TAF_ceshiSkills = {
     },
     fruit_two: {
         audio: "ext:银竹离火/audio/character/skill:2",
+        mod: {
+            aiValue: (player, card, num) => {
+                const cards = player.getCards('h', card => card.isTurnedOver());
+                if(!cards.includes(card)) return num;
+                const used = player.storage['fruit_two'] || [];
+                const viewAs = extGet.viewAsCards('fruit_two', card => {
+                    if(used.some(cardx => cardx.name === card.name && cardx.nature === card.nature)) return false;
+                    const type = get.type(card,null,player);
+                    return type === 'basic' || type === "trick";
+                });
+                if(!viewAs.length) return num;
+                const list = viewAs.map(card => extGet.originalValue(card, player))
+                return Math.max(...list);
+            },
+            aiUseful: (player, card, num) => {
+                const cards = player.getCards('h', card => card.isTurnedOver());
+                if(!cards.includes(card)) return num;
+                const used = player.storage['fruit_two'] || [];
+                const viewAs = extGet.viewAsCards('fruit_two', card => {
+                    if(used.some(cardx => cardx.name === card.name && cardx.nature === card.nature)) return false;
+                    const type = get.type(card,null,player);
+                    return type === 'basic' || type === "trick";
+                });
+                if(!viewAs.length) return num;
+                const list = viewAs.map(card => extGet.originalUseful(card, player))
+                return Math.max(...list);
+            },
+        },
         init: async function (player, skill) {
             if (!player.storage[skill]) player.storage[skill] = [];
         },
@@ -82,7 +110,56 @@ export const TAF_ceshiSkills = {
                 return ui.create.dialog(prompt, [list, "vcard"]);
             },
             check: (button) => {
-
+                const thisCard = button.link;
+                /**@type {Player} */
+                const player = get.player();
+                const cards = player.getCards('h', card => card.isTurnedOver());
+                if(!cards.length) return false;
+                const used = player.storage['fruit_two'] || [];
+                const viewAs = extGet.viewAsCards('fruit_two', card => {
+                    if(used.some(cardx => cardx.name === card.name && cardx.nature === card.nature)) return false;
+                    const type = get.type(card,null,player);
+                    return type === 'basic' || type === "trick";
+                });
+                if(!viewAs.length) return false;
+                const parent = get.event().getParent();
+                const getFilter = () =>{
+                    let filter = parent?._backup?.filterCard;
+                    if(!filter || typeof filter !== 'function') {
+                        filter = parent?.filterCard;
+                    }
+                    return filter;
+                };
+                const filter = getFilter();
+                if(!filter || typeof filter !== 'function') return false;
+                const type = parent.type;
+                let order = 0, valueCard;
+                for(const card of viewAs) {
+                    if(!filter(card, player, parent)) continue;
+                    if(type === 'phase') {
+                        const Vorder = get.order(card, player);
+                        if (player.hasValueTarget(card)) {
+                            if(Vorder > order) {
+                                order = Vorder;
+                                valueCard = card;
+                            }
+                        }
+                    } else if(type === "dying") {
+                        /**@type {Player} */
+                        const dying = parent.dying;
+                        if(get.attitude(player, dying) >= 2) {
+                            valueCard = card;
+                            break;
+                        }
+                    } else {
+                        valueCard = card;
+                        break;
+                    }
+                }
+                if(valueCard) {
+                    return get.name(valueCard) === get.name(thisCard) && get.nature(valueCard) === get.nature(thisCard);
+                }
+                return false;
             },
             backup: function (links, player) {
                 const viewAs = links[0];
@@ -90,7 +167,8 @@ export const TAF_ceshiSkills = {
                     audio: 'fruit_two',
                     popname: true,
                     filterCard: (card, player) =>  {
-                        return card.isTurnedOver();
+                        const cards = player.getCards('h', card => card.isTurnedOver());
+                        return cards.includes(card)
                     },
                     selectCard: 1,
                     position:`h`,
@@ -119,7 +197,7 @@ export const TAF_ceshiSkills = {
                 const name = get.translation(viewAs.name), nature = get.translation(viewAs.nature) || "";
                 let cardName = name;
                 if(viewAs.name == "sha") cardName = nature + name;
-                return `是否要将一张背置牌当作「${cardName}」使用或打出？`;
+                return setColor(`是否要将一张背置牌当作「${cardName}」使用或打出？`);
             },
         },
         hiddenCard: (player, name) => {
@@ -136,6 +214,73 @@ export const TAF_ceshiSkills = {
                 if(name === get.name(card,player)) return true;
             }
             return false;
+        },
+        ai:{
+            order: function (item, playerxx) {
+                /**@type {Player} */
+                let player = get.player();
+                if(playerxx && get.itemtype(playerxx) === 'player') player = playerxx;
+                const cards = player.getCards('h', card => card.isTurnedOver());
+                if(!cards.length) return 0;
+                const used = player.storage['fruit_two'] || [];
+                const viewAs = extGet.viewAsCards('fruit_two', card => {
+                    if(used.some(cardx => cardx.name === card.name && cardx.nature === card.nature)) return false;
+                    const type = get.type(card,null,player);
+                    return type === 'basic' || type === "trick";
+                });
+                if(!viewAs.length) return 0;
+                const event = get.event();
+                const getFilter = () =>{
+                    let filter = event?._backup?.filterCard;
+                    if(!filter || typeof filter !== 'function') {
+                        filter = event?.filterCard;
+                    }
+                    return filter;
+                };
+                const filter = getFilter();
+                if(!filter || typeof filter !== 'function') return 0;
+                const type = event.type;
+                let order = 0;
+                for(const card of viewAs) {
+                    if(!filter(card, player, event)) continue;
+                    const Vorder = get.order(card, player);
+                    if(type === 'phase') {
+                        if (player.hasValueTarget(card)) {
+                            if(Vorder > order) {
+                                order = Vorder;
+                            }
+                        }
+                    } else if(type === "dying") {
+                        /**@type {Player} */
+                        const dying = event.dying;
+                        if(get.attitude(player, dying) >= 2) {
+                            order = Vorder;
+                            break;
+                        }
+                    } else {
+                        order = 2;
+                        break;
+                    }
+                }
+                return order * 1.125;
+            },
+            result: {
+                player: function (player, target, card) {
+                    const cards = player.getCards('h', card => card.isTurnedOver());
+                    if(!cards.length) return 0;
+                    const used = player.storage['fruit_two'] || [];
+                    const viewAs = extGet.viewAsCards('fruit_two', card => {
+                        if(used.some(cardx => cardx.name === card.name && cardx.nature === card.nature)) return false;
+                        const type = get.type(card,null,player);
+                        return type === 'basic' || type === "trick";
+                    });
+                    if(!viewAs.length) return 0;
+                    if(_status.event.dying) {
+                        return get.attitude(player, _status.event.dying);
+                    }
+                    return 1;
+                },
+            },
         },
         "_priority": 0,
     },
