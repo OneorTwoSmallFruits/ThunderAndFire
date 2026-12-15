@@ -2133,11 +2133,13 @@ export const 将灵专属 = {
 	},
 };// 🌀·将灵专属(全模式禁用)
 export const 测试专属 = {
-	TAF_cs_ceshi: {
-		skills: ["iceceshiSkill"],
+	TAF_smallfruit: {
+		skills: ["fruit_one","fruit_two","fruit_three"],
 		voice: {
 			skill: {
-				iceceshiSkill: [],
+				fruit_one: [],
+                fruit_two: [],
+                fruit_three: [],
 			},
 			die:[],
 		},
