@@ -118,7 +118,7 @@ class yzlhCard {
      * @description
      * 规则一：翻面的卡牌不可见，已代理手牌明置相关函数有：get.is.shownCard，但是懒得思考本体那个tag:"viewHandcard"相关内容
      * 规则二：若被翻至背面的卡牌为 玩家的'ej'区域，的牌，则在翻面后，令该玩家将这些牌弃置。
-     * 规则三：被翻至背面的卡牌，不可被玩家使用或打出。
+     * 规则三：被翻至背面的卡牌，不可被玩家使用或打出。get.cardsForm('cardPile').forEach((card) => card.turnOver());
      */
     turnOver(...args){
         const card = this.card;
