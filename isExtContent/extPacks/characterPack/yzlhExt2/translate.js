@@ -599,8 +599,12 @@ const 将灵专属_ol = {
 };
 const 测试专属_ol = {
     TAF_cs_ceshi: "果子",
-    iceceshiSkill: "αβγ",
-    iceceshiSkill_info:"　　当游戏进行到有效的回合后，你使用或打出卡牌时：<br>　　若此牌为红/黑色，你可以获得上/下家其自身上一回合内失去牌中的一张黑/红色卡牌；若无你失去一点体力。",
+    fruit_one: "α",
+    fruit_one_info:"当你造成/受到伤害后，你与目标/伤害来源，摸一张背置牌。",
+    fruit_two: "β",
+    fruit_two_info:"当你造成/受到伤害后，你与目标/伤害来源，摸一张背置牌。",
+    fruit_three: "γ",
+    fruit_three_info:"当你造成/受到伤害后，你与目标/伤害来源，摸一张背置牌。",
 };
 const 群友专属 = extFunction.setCharacterPrefix(群友专属_ol, allNames, "SE");
 const 六合归元 = extFunction.setCharacterPrefix(六合归元_ol, allNames, "归元");
