@@ -306,54 +306,41 @@ export const 基本牌 = {
             next.setContent(async function () {
                 const Parent = event.getParent();
                 if (Parent && Parent.respondTo) {
+                    /**@type {Player} */
                     const target = Parent.respondTo[0];
                     if (target && target.isIn()) {
-                        const step1 = async () => {
-                            const cards = target.getCards('he');
-                            if (cards.length > 0) {
-                                const e_cards = target.getCards("e");
-                                const h_cards = target.getCards("h");
-                                function shuffle(array) {
-                                    for (let i = array.length - 1; i > 0; i--) {
-                                        const j = Math.floor(Math.random() * (i + 1));
-                                        [array[i], array[j]] = [array[j], array[i]];
-                                    }
-                                    return array;
-                                }
-                                const shuffled_e = shuffle([...e_cards]);
-                                const shuffled_h = shuffle([...h_cards]);
-                                const disCards = shuffled_e.concat(shuffled_h).slice(0, 1);
-                                if (disCards.length > 0) {
-                                    await target.discard(disCards);
-                                }
-                            };
-                            const equipCards = await player.specifyCards_new("equip");
-                            if (equipCards.length > 0) {
-                                if (player.canEquip(equipCards[0], true)) await player.equip(equipCards[0]);
-                            }
-                        };
-                        const step2 = async () => {
-                            /**@type {Array<Card>}*/
-                            const allPileCards = player.getCardsform_new();
-                            const delayCards = allPileCards.filter(card => {
-                                return get.type(card) === "delay" && !target.hasJudge(card) && lib.filter.judge(card, target, target);
-                            });
-                            if (delayCards.length > 0) {
-                                const prompt = setColor("〖冰闪〗：是否将牌堆或弃牌堆中随机一张延时锦囊牌置于" + get.translation(target) + "的判定区？");
-                                const result = await player.chooseBool(prompt).set('ai', () => {
-                                    let effect = 0;
-                                    for (const card of delayCards) {
-                                        effect += get.effect(target, card, player, player);
-                                    }
-                                    return effect > 0;
-                                }).forResult();
-                                if (result.bool) {
-                                    await player.useCard(delayCards[0], target, false);
+                        const es = target.getDiscardableCards(player, 'e');
+                        const hs = target.getDiscardableCards(player, 'h');
+                        const sort_es = extFunction.fyShuffle(es);
+                        const sort_hs = extFunction.fyShuffle(hs);
+                        const disCards = sort_es.concat(sort_hs).slice(0, 1);
+                        if(disCards.length) await target.discard(disCards, player);
+                        const equips = ['equip1', 'equip2', 'equip3', 'equip4', 'equip5'];
+                        const unHas = equips.filter(equip => {
+                            if(player.hasDisabledSlot(equip)) return false;
+                            const card = player.getEquip(equip);
+                            if(card && get.itemtype(card) === 'card') return false;
+                            return true;
+                        });
+                        if(unHas.length) {
+                            const sorted = extFunction.fyShuffle(unHas);
+                            for(const equip of sorted) {
+                                const cards = extGet.specifyCards(equip, 1, (card)=> player.canEquip(card, true));
+                                if(cards.length) {
+                                    await player.equip(cards[0]);
+                                    break;
                                 }
                             }
-                        };
-                        await step1();
-                        await step2();
+                        }
+                        const js = player.getCards('hej',card =>{
+                            const type = get.type(card, null, player);
+                            return type === "delay" && !target.hasJudge(card) && lib.filter.judge(card, player, target);
+
+                        });
+                        if(js.length) {
+                            const prompt = setColor("〖冰闪〗：是否要将区域内一张延时锦囊牌置于" + get.translation(target) + "的判定区？");
+                            const result = await player.chooseCardsToUse(js, target, prompt).forResult();
+                        }
                     }
                 }
             });
