@@ -392,7 +392,7 @@ const 异构Boss_ol = {
 
     TAF_boss_shenguigaoda: "神鬼高达",
     TAF_boss_juejing:"绝境",
-    TAF_boss_juejing_info:`绝恒技，无摸牌阶段，且手牌数量始终至多为四；体力值上限始终为二，且体力值大于零时回复体力无效；登场时，将一张♥${get.poptip('qinggang')}置入牌堆；回合结束后，若未装备武器牌，则随机将一张${get.poptip('qinggang')}置入装备区。`,
+    TAF_boss_juejing_info:`绝恒技，无摸牌阶段，且手牌数量始终至多为四；体力值上限始终为二，且体力值无法超过一点；登场时，将一张♥${get.poptip('qinggang')}置入牌堆；回合结束后，若未装备武器牌，则随机将一张${get.poptip('qinggang')}置入装备区。`,
     TAF_boss_wushuang:"无双",
     TAF_boss_wushuang_info:"绝恒技，你使用的〖杀〗需两张〖闪〗才能抵消，与你进行〖决斗〗的角色每次需要打出两张〖杀〗。",
     TAF_boss_longhun:"龙魂",
