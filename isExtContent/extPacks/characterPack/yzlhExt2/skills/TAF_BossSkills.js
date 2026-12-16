@@ -1125,102 +1125,48 @@ const TAF_boss_shenguigaoda = {//神鬼高达
     TAF_boss_juejing:{
         audio:"ext:银竹离火/audio/character/skill:2",
         trigger:{
-            player: [
-                "enterGame",
-                "phaseBegin", 
-                "recoverBegin",
-                "gainMaxHpBegin","loseMaxHpBegin"
-            ],
-            global: [
-                "phaseBefore", 
-                "loseAfter","equipAfter","addJudgeAfter","gainAfter","loseAsyncAfter","addToExpansionAfter"
-            ],
+            player: ["enterGame", "changeHpBegin", "phaseAfter"],
+            global: ["phaseBefore"],
         },
         forced:true,
         smallfruitSkill:true,
-        initGroup:'shen',
-        /**  @param {Player} player  */
-        async equipQingGang(player){
-            if(player.hasDisabledSlot(1) || !player.canEquip('qinggang',true)) return;
-            /**@type {Card[]} */
-            const findCards = player.getCardsform_new(['allPile','hesjx']).filter(card => card.name === 'qinggang');
-            if(findCards.length > 0) {
-                if(player.canEquip(findCards[0], true)) await player.equip(findCards[0]);
-                const targets = game.filterPlayer(() => true);
-                targets.forEach(target => {
-                    target.updateMark();
-                    target.update();
-                });
-            } else {
-                const newCard = game.createCard2('qinggang', 'heart', 6);
-                qinggang = newCard;
-                player.$gain2(newCard);
-                if(player.canEquip(newCard, true)) await player.equip(newCard);
-            }
-        },
-        async init(player, skill) {
-            const car = Array.from(ui.cardPile.childNodes);
-            if(car && car.length > 0) {
-                const findqinggang = car.filter(card => card.name === 'qinggang' && card.suit === 'heart' && card.number === 6);
-                if(!findqinggang.length) {
-                    player.logSkill(skill);
-                    const newCard = game.createCard2('qinggang', 'heart', 6);
-                    game.cardsGotoPile([newCard], function() {
-                        return ui.cardPile.childNodes[get.rand(0, ui.cardPile.childNodes.length - 1)];
-                    });
-                    game.updateRoundNumber();
-                    game.log(player, "将一张新的", newCard, "置入牌堆");
-                }
-            }
-        },
         filter:function(event, player, name){
-            if(name && typeof name === "string") {
-                switch (name) {
-                    case "enterGame":
-                    case "phaseBefore":
-                        return (event.name !== 'phase' || game.phaseNumber == 0) && player.maxHp !== 2;
-                    case "phaseBegin":
-                        return !player.hasDisabledSlot(1) && player.canEquip('qinggang',true);
-                    case "recoverBegin":
-                        return player.hp > 0;
-                    case "gainMaxHpBegin":
-                    case "loseMaxHpBegin":
-                        return true;
-                    default:
-                        const allPileCards = player.getCardsform_new();
-                        const cards = player.getCards('h');
-                        return cards.length !== 4 && allPileCards.length > 0;
-                }
-            };
-            return false;
+            if(name === "changeHpBegin") {
+                return player.hp + event.num > 1;
+            } else if(name === "phaseAfter") {
+                if(player.hasDisabledSlot(1) || !player.canEquip('qinggang',true)) return false;
+                const card = player.getEquip(1);
+                if(card || get.itemtype(card) === 'card') return false;
+                const cards = extGet.specifyCards('qinggang', ...['allPile', 'hesjx', 1], (card)=> player.canEquip(card,true));
+                return cards.length > 0;
+            } else {
+                return event.name !== 'phase' || game.phaseNumber == 0;
+            }
         },
         async content(event, trigger, player) {
-            if(player.group !== "shen") player.changeGroup("shen");
-            if(player.maxHp !== 2) { player.maxHp = 2; player.update();};
             const name = event.triggername;
-            if(name && typeof name === "string") {
-                switch (name) {
-                    case "enterGame":
-                    case "phaseBefore":
-                        break;
-                    case "phaseBegin":
-                        await get.info('TAF_boss_juejing').equipQingGang(player);
-                        break;
-                    case "recoverBegin":
-                        trigger.cancel();
-                        game.log(player, "取消回复体力的效果。");
-                        break;
-                    case "gainMaxHpBegin":
-                    case "loseMaxHpBegin":
-                        trigger.cancel();
-                        game.log(player, "取消获得/失去最大体力的效果。");
-                        break;
-                    default:
-                        await player.changeCardsTo(4).set('ai', (card, player,cards) => {
-                            //console.log([card, player,cards]);
-                        });
+            if(name === "changeHpBegin") {
+                trigger.num = 1 - player.hp;
+                game.log(player, "的体力值无法超过一点。");
+            } else if(name === "phaseAfter") {
+                const cards = extGet.specifyCards('qinggang', ...['allPile', 'hesjx', 1], (card)=> player.canEquip(card,true));
+                if(cards.length > 0) {
+                    await player.equip(cards[0]);
                 }
-            };
+            } else {
+                const car = Array.from(ui.cardPile.childNodes);
+                if(car && car.length > 0) {
+                    const findqinggang = car.filter(card => card.name === 'qinggang' && card.suit === 'heart' && card.number === 6);
+                    if(!findqinggang.length) {
+                        const newCard = game.createCard2('qinggang', 'heart', 6);
+                        game.cardsGotoPile([newCard], function() {
+                            return ui.cardPile.childNodes[get.rand(0, ui.cardPile.childNodes.length - 1)];
+                        });
+                        game.updateRoundNumber();
+                        game.log(player, "将一张新的", newCard, "置入牌堆");
+                    }
+                }
+            }
         },
         ai: {
             noh: true,
@@ -1240,9 +1186,18 @@ const TAF_boss_shenguigaoda = {//神鬼高达
                 }
             },
             threaten: 3,
+            disPhase: (skill, player) => "phaseDraw",
+            setMaxHp: (skill, player) => 2,
+            changeCards: {
+                filter: (event, player, name) => {
+                    return player.countCards('h') !== 4 && extGet.cardsForm().length > 0;
+                },
+                content: async (event, trigger, player) => {
+                    await player.changeCardsTo(4)
+                },
+            },
             effect: {
                 target: function(card, player, target) {
-                    if(get.name(card) === 'bingliang') return 0;
                     if (get.tag(card, "recover") && target.hp > 0) {
                         const canSaveCards = target.getCards('hes').filter(card => {
                             const key1 = get.suit(card) === 'heart';
@@ -1371,21 +1326,29 @@ const TAF_boss_shenguigaoda = {//神鬼高达
             aiValue: function(player, card, num) {
                 const allCards = player.getCards("hes");
                 if(!allCards.includes(card)) return num;
-                if (num <= 0) return num;
                 const suit = get.suit(card, player);
-                if (suit === "heart") return num + 3.6;
-                if (suit === "club") return num + 1;
-                if (suit === "spade") return num + 1.8;
+                /**@type {VCard[]} */
+                const ViewAs = get.info("TAF_boss_longhun").getViewAs();
+                for(const Vcard of ViewAs) {
+                    if(suit === Vcard.suitInMap) {
+                        const original = extGet.originalValue(Vcard, player);
+                        return Math.max(num, original);
+                    }
+                }
                 return num;
             },
             aiUseful: function(player, card, num) {
                 const allCards = player.getCards("hes");
                 if(!allCards.includes(card)) return num;
-                if (num <= 0) return num;
                 const suit = get.suit(card, player);
-                if (suit === "heart") return num + 3;
-                if (suit === "club") return num + 1;
-                if (suit === "spade") return num + 1;
+                /**@type {VCard[]} */
+                const ViewAs = get.info("TAF_boss_longhun").getViewAs();
+                for(const Vcard of ViewAs) {
+                    if(suit === Vcard.suitInMap) {
+                        const original = extGet.originalUseful(Vcard, player);
+                        return Math.max(num, original);
+                    }
+                }
                 return num;
             },
         },
@@ -1650,7 +1613,7 @@ const TAF_boss_shenguigaoda = {//神鬼高达
             const cards = player.getCards('he');
             if (cards.length === 0) return false;
             for(const suit of suitlist) {
-                if(cards.filter(card => get.suit(card) === suit).length > 0) return true;
+                if(cards.filter(card => get.suit(card, player) === suit).length > 0) return true;
             }
             return false;
         },
@@ -1668,7 +1631,7 @@ const TAF_boss_shenguigaoda = {//神鬼高达
             /**@type {String[]} */
             const suitlist = get.info('TAF_boss_jiwu').getjiwuSuits(NowPlayer);
             if(!suitlist || !Array.isArray(suitlist) || suitlist.length === 0) return 0;
-            const zhugeCards = NowPlayer.getCards('hes').filter(card => get.name(card) === 'zhuge');
+            const zhugeCards = NowPlayer.getCards('hes').filter(card => get.name(card, NowPlayer) === 'zhuge');
             for(const suit of suitlist) {
                 const hasSuits = NowPlayer.getCards('he').filter(card => get.suit(card, NowPlayer) === suit);
                 if(hasSuits && hasSuits.length > 0) {
