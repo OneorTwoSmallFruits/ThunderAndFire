@@ -323,7 +323,7 @@ export const TAF_ceshiSkills = {
             const cards = extGet.specifyCards('number', 'cardPile', true, 13, (card) => !card.isTurnedOver());
             await Promise.all(cards.map(async card => {
                 await card.turnOver(player,true);
-                card.storage[`noTurnover`] = true;
+                card.addNoTurnover();
             }));
         },
         ai:{
