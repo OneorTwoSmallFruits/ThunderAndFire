@@ -1545,26 +1545,13 @@ export const TAF_shuSkills = {
                 if (!marks || marks <= 0) return num;
                 const allCards = player.getCards("hes");
                 if(!allCards.includes(card)) return num;
+                const suit = get.suit(card, player);
                 /**@type {VCard[]} */
                 const ViewAs = get.info("firefengpo").getViewAs();
                 for(const Vcard of ViewAs) {
-                    const suit = Vcard.suitInMap, name = Vcard.name, nature = Vcard.nature;
-                    const hasSuits = allCards.filter(card => get.suit(card,player) === suit);
-                    if(!hasSuits.length) continue;
-                    const bool = (name === "sha" || name === "TAF_huoshan");
-                    const filterCards = hasSuits.filter(card => {
-                        const namex = get.name(card, player);
-                        const naturex = get.nature(card, player);
-                        if(bool) {
-                            return namex !== name && naturex !== nature;
-                        } else {
-                            return namex !== name;
-                        }
-                    });
-                    if(filterCards.includes(card)) {
-                        const getValue = compareValue(player,name);
-                        const result = Math.max(num, getValue);
-                        return result;
+                    if(suit === Vcard.suitInMap) {
+                        const original = extGet.originalValue(Vcard, player);
+                        return Math.max(num, original);
                     }
                 }
                 return num;
@@ -1574,26 +1561,13 @@ export const TAF_shuSkills = {
                 if (!marks || marks <= 0) return num;
                 const allCards = player.getCards("hes");
                 if(!allCards.includes(card)) return num;
+                const suit = get.suit(card, player);
                 /**@type {VCard[]} */
                 const ViewAs = get.info("firefengpo").getViewAs();
                 for(const Vcard of ViewAs) {
-                    const suit = Vcard.suitInMap, name = Vcard.name, nature = Vcard.nature;
-                    const hasSuits = allCards.filter(card => get.suit(card,player) === suit);
-                    if(!hasSuits.length) continue;
-                    const bool = (name === "sha" || name === "TAF_huoshan");
-                    const filterCards = hasSuits.filter(card => {
-                        const namex = get.name(card, player);
-                        const naturex = get.nature(card, player);
-                        if(bool) {
-                            return namex !== name && naturex !== nature;
-                        } else {
-                            return namex !== name;
-                        }
-                    });
-                    if(filterCards.includes(card)) {
-                        const getUseful = compareUseful(player,name);
-                        const result = Math.max(num, getUseful);
-                        return result;
+                    if(suit === Vcard.suitInMap) {
+                        const original = extGet.originalUseful(Vcard, player);
+                        return Math.max(num, original);
                     }
                 }
                 return num;
@@ -1752,34 +1726,48 @@ export const TAF_shuSkills = {
             else return 0;
         },
         precontent: async function (event, trigger, player) {
-            const result = event.result;
-            if(result.bool) {
-                const VCard = result.card, SCards = result.cards;
-                if (VCard && SCards.length > 0) {
-                    player.removeMark("firefengpo", 1);
-                    if(SCards.length === 1) {
-                        const color = get.color(SCards[0], player);
-                        let gainColor;
-                        if (color === 'black') {
-                            gainColor = 'red';
-                        } else if (color === 'red') {
-                            gainColor = 'black';
+            player.removeMark("firefengpo", 1);
+            player.when("useCard").assign({ lastDo: true }).filter((event2, player2, name2) => {
+                return event2.getParent() == event.getParent();
+            }).step(async (event2, trigger2, player2) => {
+                const cards = trigger2.cards || [];
+                const name = get.name(trigger2.card);
+                if(["sha", "tao"].includes(name) && cards.length == 2) {
+                    trigger2.baseDamage ++;
+                    game.log(player2, '使用技能', '#g【凤魄】', '转化的' ,trigger2.card, "基础数值+1。");
+                }
+            });
+            player.when(["useCardAfter","respondAfter"]).assign({ lastDo: true }).filter((event2, player2, name2) => {
+                return event2.getParent() == event.getParent();
+            }).step(async (event2, trigger2, player2) => {
+                const cards = trigger2.cards || [];
+                const name = get.name(trigger2.card);
+                if(["sha", "tao","TAF_huoshan", "wuxie"].includes(name) && cards.length == 1) {
+                    const color = get.color(trigger2.card, player2);
+                    let gainColor;
+                    if (color === 'black') {
+                        gainColor = 'red';
+                    } else if (color === 'red') {
+                        gainColor = 'black';
+                    }
+                    if (gainColor) {
+                        const gainCards = extGet.specifyCards(gainColor, 1);
+                        if (gainCards.length > 0) {
+                            await player2.gain(gainCards,'gain2');
                         }
-                        if (gainColor) {
-                            const gainCards = player.specifyCards_new(gainColor,true,true);
-                            if (gainCards.length > 0) {
-                                await player.gain(gainCards,'giveAuto','bySelf');
-                            }
+                    }
+                } else if(["TAF_huoshan", "wuxie"].includes(name) && cards.length == 2) {
+                    /**@type {Player} */
+                    const target = _status.currentPhase;
+                    if(target && get.itemtype(target) === "player" && target !== player2) {
+                        const gainNum = target.countGainableCards(player2, 'he');
+                        if(gainNum > 0) {
+                            player2.line(target, "fire");
+                            await player2.gainPlayerCard(target, 'he', true);
                         }
                     }
                 }
-            }
-        },
-        onrespond: async function (event,player) {
-
-        },
-        onuse: async function (result, player) {
-
+            });
         },
         hiddenCard: function (player, name) {
             const marks = player.countMark('firefengpo');
@@ -1828,6 +1816,8 @@ export const TAF_shuSkills = {
             },
             effect: {
                 player: function(card, player, target) {
+                    if(!card || typeof card !== "object" || card == null) return;
+                    if(!('firefengpo' in card)) return;
                     const firefengpo = card.firefengpo;
                     if (firefengpo) {
                         if (get.tag(card, "recover") && get.attitude(player, target) < 2) return;
@@ -1859,56 +1849,13 @@ export const TAF_shuSkills = {
                     }
                 },
             },
-            tag: {
-                recover: 1,
-                save: 1,
-                respond: 1,
-                respondShan: 1,
-                damage: function(item, player) {
-                    let result = 0;
-                    /**@type {Player} */
-                    let NowPlayer;
-                    if(player && get.itemtype(player) === 'player') {
-                        NowPlayer = player;
-                    } else {
-                        NowPlayer = get.player();
-                    }
-                    const hasSkill = NowPlayer.hasSkill('firefengpo');
-                    if(hasSkill) {
-                        const marks = NowPlayer.countMark('firefengpo');
-                        if(!marks || marks <= 0) return 0;
-                        const allCards = NowPlayer.getCards("hes");
-                        const diamond = allCards.filter(card => get.suit(card,NowPlayer) === "diamond");
-                        if(diamond.length > 0) {
-                            return diamond.length > 1 ? 2 : 1;
-                        }
-                    }
-                    return result;
-                },
-                natureDamage: function(item, player) {
-                    let result = 0;
-                    const info = get.info('firefengpo');
-                    if(info && info.ai && info.ai.tag && info.ai.tag.damage) {
-                        result = info.ai.tag.damage(item, player);
-                    }
-                    return result;
-                },
-                fireDamage: function(item, player) {
-                    let result = 0;
-                    const info = get.info('firefengpo');
-                    if(info && info.ai && info.ai.tag && info.ai.tag.damage) {
-                        result = info.ai.tag.damage(item, player);
-                    }
-                    return result;
-                },
-            },
         },
-        group: ["firefengpo_useCard"],
+        group: ["firefengpo_addMark"],
         subSkill: {
-            useCard: {
+            addMark: {
                 trigger:{
-                    player:["useCard", "useCardToPlayered", "useCardAfter", "respondAfter"],
-                    target: ["useCardToTargeted"],
+                    player:["useCardToPlayered"],
+                    target:["useCardToTargeted"],
                 },
                 firstDo: true,
                 charlotte: true,
@@ -1917,31 +1864,10 @@ export const TAF_shuSkills = {
                 silent: true,
                 forced:true,
                 filter:function (event, player, name) {
-                    if(name === "useCardToPlayered" || name === "useCardToTargeted") {
-                        return get.type(event.card) === 'basic';
-                    } else if(name === "useCard") {
-                        return ["sha", "tao"].includes(event.card.name) && event.skill == "firefengpo" && event.cards && event.cards.length == 2;
-                    } else if(name === "useCardAfter" || name === "respondAfter") {
-                        /**@type {Player} */
-                        const target = _status.currentPhase;
-                        if(!target || target === player) return false;
-                        const gainCards = target.getGainableCards(player, 'he');
-                        if(!gainCards || gainCards.length === 0) return false;
-                        return ["TAF_huoshan", "wuxie"].includes(event.card.name) && event.skill == "firefengpo" && event.cards && event.cards.length == 2;
-                    }
-                    return false;
+                    return get.type(event.card) === 'basic';
                 },
                 async content(event, trigger, player) {
-                    const name = event.triggername;
-                    if(name === "useCardToPlayered" || name === "useCardToTargeted") {
-                        player.addMark('firefengpo', 1);
-                    } else if(name === "useCard") {
-                        trigger.baseDamage ++;
-                        game.log(player, '使用技能', '#g【凤魄】', '转化的' ,trigger.card, "基础数值+1！");
-                    } else if(name === "useCardAfter" || name === "respondAfter") {
-                        player.line(_status.currentPhase, "fire");
-                        await player.gainPlayerCard(_status.currentPhase, 'he', true);
-                    }
+                    player.addMark('firefengpo', 1);
                 },
                 sub: true,
                 sourceSkill: "firefengpo",
@@ -1952,10 +1878,17 @@ export const TAF_shuSkills = {
     },
     firehunyou:{
         audio:"ext:银竹离火/audio/character/skill:2",
+        mod:{
+            maxHandcard:function(player, num) {
+                return num + 2;
+            },
+            globalFrom:function(from, to, distance) {
+                return distance - 1;
+            },
+        },
         trigger:{
             player:["phaseUseBegin"]
         },
-        locked:true,
         forced:true,
         filter:function(event, player, name){
             return player.countMark('firefengpo') >= 5;
@@ -1971,14 +1904,6 @@ export const TAF_shuSkills = {
         group: ["firehunyou_draw"],
         subSkill: {
             draw: {
-                mod:{
-                    maxHandcard:function(player, num) {
-                        return num + 2;
-                    },
-                    globalFrom:function(from, to, distance) {
-                        return distance - 1;
-                    },
-                },
                 trigger:{
                     player:["phaseDrawBegin"],
                 },
@@ -2228,9 +2153,9 @@ export const TAF_shuSkills = {
                     if (player.hasSkillTag("nofire", false, target)) return true;
                     if (player.hasSkillTag("nodamage", false, target)) return true;
                     if (target.hasSkillTag("filterDamage", false, player)) return false;
+                    if (target.hasSkillTag("nofire", false, player)) return false;
                     if (target.hasSkillTag("nodamage", false, player)) return false;
-                    if (player.getAliveBool()) return true;
-                    return false;
+                    return player.getAliveBool(1,true);
                 }).forResult();
             } else {
                 event.result.bool = true;
@@ -2244,9 +2169,12 @@ export const TAF_shuSkills = {
                 trigger.num += 1;
                 if (trigger.addCount !== false) {
                     trigger.addCount = false;
-                    player.getStat().card.sha = 0;
-                    const logP = setColor("重置了〖杀〗的使用次数。");
-                    game.log(player, logP);
+                    const stat = player.getStat("card"), name = trigger.card.name;
+                    if (typeof stat[name] == "number") {
+                        stat[name] = 0;
+                        const logP = setColor(`重置了〖${get.translation(name)}〗的使用次数。`);
+                        game.log(player, logP);
+                    }
                 }
             } else {
                 player.clearMark('firefengpo');
