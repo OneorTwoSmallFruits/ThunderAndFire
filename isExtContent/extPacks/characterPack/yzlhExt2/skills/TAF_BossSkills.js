@@ -1400,6 +1400,7 @@ const TAF_boss_shenguigaoda = {//神鬼高达
             }
             return false
         },
+        yzlhViewAs: ["TAF_huoshan"],
         viewAs: function (cards, player) {
             if (cards.length) {
                 /**@type {VCard[]} */
@@ -1524,11 +1525,11 @@ const TAF_boss_shenguigaoda = {//神鬼高达
                 charlotte: true,
                 unique:true,
                 filterCard: function(card, player) {
-                    const heart = player.getCards('hes').filter(card => get.suit(card, player) === "heart");
+                    const heart = player.getCards('he').filter(card => get.suit(card, player) === "heart");
                     return heart.includes(card);
                 },
                 selectCard: 1,
-                position: "hes",
+                position: "he",
                 viewAs: function (cards, player) {
                     if (cards.length) {
                         /**@type {VCard[]} */
@@ -1548,12 +1549,8 @@ const TAF_boss_shenguigaoda = {//神鬼高达
                     const player = get.owner(card) || get.player();
                     const heart = player.getCards('hes').filter(card => get.suit(card, player) === "heart").sort((a, b) => get.value(a, player) - get.value(b, player));
                     const valueCards = heart.slice(0, 1);
-                    if(player.hasSkill("TAF_boss_juejing")) {
-                        const canSaveCards = player.getCards('hes').filter(card => {
-                            const key1 = get.suit(card) === 'heart';
-                            const key2 = player.canSaveCard(card, player);
-                            return player.hasSkill("TAF_boss_longhun") ? (key1 || key2) : key2;
-                        });
+                    if(player.hasSkillTag('noh')) {
+                        const canSaveCards = player.getCanSaveCards(true);
                         if(canSaveCards.length > 1) {
                             if(valueCards.includes(card)) return 1;
                             else return 0;
@@ -1567,12 +1564,6 @@ const TAF_boss_shenguigaoda = {//神鬼高达
                 },
                 precontent: async function (event, trigger, player) {
                     player.logSkill('TAF_boss_longhun');
-                },
-                onrespond: async function (event,player) {
-
-                },
-                onuse: async function (result, player) {
-
                 },
                 log: false,
                 sub: true,
@@ -1636,10 +1627,10 @@ const TAF_boss_shenguigaoda = {//神鬼高达
                 const hasSuits = NowPlayer.getCards('he').filter(card => get.suit(card, NowPlayer) === suit);
                 if(hasSuits && hasSuits.length > 0) {
                     const getValueCards = hasSuits.filter(card => {
-                        if(NowPlayer.hasSkill("TAF_boss_juejing")) {
+                        if(NowPlayer.hasSkillTag('noh')) {
                             return zhugeCards.length === 1 ? get.name(card, NowPlayer) !== 'zhuge' : true;
                         } else {
-                            return get.value(card, NowPlayer) < compareValue(NowPlayer, "tao");
+                            return get.value(card, NowPlayer) < extGet.originalValue('tao', NowPlayer);
                         }
                     }).sort((a, b) => get.value(a, NowPlayer) - get.value(b, NowPlayer));
                     if(getValueCards && getValueCards.length > 0) {
@@ -1691,7 +1682,7 @@ const TAF_boss_shenguigaoda = {//神鬼高达
                     const hasSuits = NowPlayer.getCards('he').filter(card => get.suit(card, NowPlayer) === suit);
                     if(hasSuits && hasSuits.length > 0) {
                         const getValueCards = hasSuits.filter(card => {
-                            if(NowPlayer.hasSkill("TAF_boss_juejing")) {
+                            if(NowPlayer.hasSkillTag('noh')) {
                                 return zhugeCards.length === 1 ? get.name(card, NowPlayer) !== 'zhuge' : true;
                             } else {
                                 return get.value(card, NowPlayer) < compareValue(NowPlayer, "tao");
@@ -1718,18 +1709,16 @@ const TAF_boss_shenguigaoda = {//神鬼高达
         smallfruitSkill:true,
         filter:function(event, player , name){
             if(name === "phaseBegin"){
-                return event.player !== player && player.countDiscardableCards(player, 'he') > 0;
+                return event.player !== player && player.countDiscardableCards(player, 'he') >= 2;
             } else if(name === "dyingBefore"){
-                return player.countDiscardableCards(player, 'he') > 0;
+                return player.countDiscardableCards(player, 'he') >= 2;
             } else if(name === "dyingAfter"){
                 /**@type {VCard[]} */
                 const ViewAs = get.info("TAF_boss_longhun").getViewAs();
                 const Vcard = ViewAs.find(card => card.suitInMap === "heart");
                 if(Vcard) {
                     if (!lib.filter.cardEnabled(Vcard, player, event)) return false
-                    const heart = player.getCards('hes').filter(card => {
-                        return get.suit(card, player) === "heart" && lib.filter.cardEnabled(card, player, "forceEnable");
-                    });
+                    const heart = player.getCards('he').filter(card => get.suit(card, player) === "heart");
                     return player.isAlive() && heart.length > 0;
                 }
                 return false;
@@ -1740,19 +1729,15 @@ const TAF_boss_shenguigaoda = {//神鬼高达
             const name = event.triggername;
             const prompt = name === "dyingAfter" ? setColor("〖神躯〗：是否使用一张龙魂〖桃〗牌？") : setColor("〖神躯〗：是否弃置两张牌？");
             event.result = await player.chooseBool(prompt).set('ai', () => {
-                const canSaveCards = player.getCards('hes').filter(card => {
-                    const key1 = get.suit(card) === 'heart';
-                    const key2 = player.canSaveCard(card, player);
-                    return player.hasSkill("TAF_boss_longhun") ? (key1 || key2) : key2;
-                });
+                const canSaveCards = player.getCanSaveCards(true);
                 if(name === "dyingAfter") {
-                    if(player.hasSkill("TAF_boss_juejing")) {
+                    if(player.hasSkillTag('noh')) {
                         return canSaveCards.length > 1;
                     } else {
                         return true;
                     }
                 } else {
-                    if(player.hasSkill("TAF_boss_juejing")) {
+                    if(player.hasSkillTag('noh')) {
                         return canSaveCards.length < 2;
                     } else {
                         return false;
@@ -1771,7 +1756,7 @@ const TAF_boss_shenguigaoda = {//神鬼高达
                         else return 0;
                     } else {
                         const allCards = player.getCards('he').sort((a, b) => get.value(a,player) - get.value(b,player));
-                        const topTwo2 = cards.slice(0, 2);
+                        const topTwo2 = allCards.slice(0, 2);
                         if (topTwo2.includes(card)) return 1;
                         else return 0;
                     }
@@ -1801,47 +1786,37 @@ const TAF_boss_shenguigaoda = {//神鬼高达
             global: ["loseAfter","equipAfter","addJudgeAfter","gainAfter","loseAsyncAfter","addToExpansionAfter"],
         },
         locked: false,
-        direct:true,
-        async init(player, skill) {
-            if(!player.checkTargets_xuanfeng) player.checkTargets_xuanfeng = function(){
-                const targets = game.filterPlayer(o => {
-                    return o.isIn() && o.countCards('he') > 0 && o.countDiscardableCards(player, "he") > 0;
-                });
-                return targets;
-            };
-        },
-        filter:function(event, player, name){
-            if (_status.dying.length > 0) return false;
+        getIndex:function(event, player, name){
+            if (_status.dying.length > 0) return 0;
+            const targets = game.filterPlayer(o => o.isIn() && o.countDiscardableCards(player, "he") > 0);
+            if(!targets.length) return 0;
             const evt = event.getl(player);
-            const targets = player.checkTargets_xuanfeng();
-            return evt && evt.es && evt.es.length > 0 && targets.length > 0;
+            if(!evt || !evt.es || evt.es.length === 0) return 0;
+            return evt.es.length;
         },
-        async content(event, trigger, player) {
-            const evt = trigger.getl(player);
-            let count = evt?.es?.length || 1;
-            while (count > 0) {
-                count--;
-                if (_status.dying.length > 0) return;
-                const targets = player.checkTargets_xuanfeng();
-                if (targets.length === 0) return;
-                const numchoose = Math.min(2, targets.length);
-                const prompt = setColor("〖旋风〗：是否要弃置至多"+ get.cnNumber(numchoose) +"名其他角色共计"+ get.cnNumber(numchoose) +"张牌？");
-                const result = await player.chooseTarget(prompt, [0, numchoose], function (card, player, target) {
-                    return targets.includes(target);
-                }).set('ai', function (target) {
-                    const enemies = targets.filter(o => get.attitude(player, o) < 2).sort((a, b) => {
-                        const a_hs = a.getCards('hs').length, b_hs = b.getCards('hs').length;
-                        const a_es = a.getCards('e').length, b_es = b.getCards('e').length;
-                        if (a_es !== b_es) return b_es - a_es;
-                        if (a_hs !== b_hs) return b_hs - a_hs;
-                        return a.hp - b.hp;
-                    });
-                    if (enemies.length > 1) {
-                        const selectedTargets = enemies.slice(0, 2);
-                        if (selectedTargets.includes(target)) return 1;
-                        else return 0;
-                    } else if (enemies.length === 1) {
-                        if (targets.includes(player)) {
+        async cost(event, trigger, player) {
+            if (_status.dying.length > 0) return;
+            const targets = game.filterPlayer(o => o.isIn() && o.countDiscardableCards(player, "he") > 0);
+            if(!targets.length) return;
+            const numchoose = Math.min(2, targets.length);
+            const prompt = setColor("〖旋风〗：是否要弃置至多"+ get.cnNumber(numchoose) +"名角色共计"+ get.cnNumber(numchoose) +"张牌？");
+            event.result = await player.chooseTarget(prompt, [1, numchoose], function (card, player, target) {
+                return targets.includes(target);
+            }).set('ai', function (target) {
+                const enemies = targets.filter(o => get.attitude(player, o) < 2).sort((a, b) => {
+                    const a_hs = a.getCards('hs').length, b_hs = b.getCards('hs').length;
+                    const a_es = a.getCards('e').length, b_es = b.getCards('e').length;
+                    if (a_es !== b_es) return b_es - a_es;
+                    if (a_hs !== b_hs) return b_hs - a_hs;
+                    return a.hp - b.hp;
+                });
+                if (enemies.length > 1) {
+                    const selectedTargets = enemies.slice(0, 2);
+                    if (selectedTargets.includes(target)) return 1;
+                    else return 0;
+                } else if (enemies.length === 1) {
+                    if (targets.includes(player)) {
+                        if(player.hasSkillTag('noh')) {
                             const selectedTargets = [player, enemies[0]];
                             if (selectedTargets.includes(target)) return 1;
                             else return 0;
@@ -1851,30 +1826,31 @@ const TAF_boss_shenguigaoda = {//神鬼高达
                     } else {
                         return 0;
                     }
+                } else {
+                    return 0;
+                }
+            }).forResult();
+        },
+        async content(event, trigger, player) {
+            const targets = event.targets;
+            let numdiscard = 0;
+            for (const target of targets) {
+                const result = await player.discardPlayerCard(target, "he", true).forResult();
+                if (result.bool && result.cards && result.cards.length > 0) {
+                    numdiscard ++;
+                }
+            }
+            if (numdiscard >= 2) {
+                const prompt = setColor("〖旋风〗：是否要对其中一名角色造成一点伤害？");
+                const Targetresult = await player.chooseTarget(prompt, function (card, player, target) {
+                    return targets.includes(target);
+                }).set('ai', function (target) {
+                    return get.damageEffect(target, player, player);
                 }).forResult();
-                if (result.bool) {
-                    player.logSkill(event.name, result.targets);
-                    let numdiscard = 0;
-                    for (const target of result.targets) {
-                        numdiscard ++;
-                        player.line(target,'fire');
-                        await player.discardPlayerCard(target, "he", true);
-                    }
-                    if (numdiscard >= 2) {
-                        const fanyi = result.targets.map(o => get.translation(o)).join('、');
-                        const prompt = setColor("〖旋风〗：是否要从" + fanyi + " 中选择一名对其造成一点伤害？");
-                        const Targetresult = await player.chooseTarget(prompt, function (card, player, target) {
-                            return result.targets.includes(target);
-                        }).set('ai', function (target) {
-                            return get.damageEffect(target, player, player);
-                        }).forResult();
-                        if (Targetresult.bool) {
-                            const target = Targetresult.targets[0];
-                            player.logSkill(event.name, target);
-                            player.line(target,'fire');
-                            await target.damage(1, 'nocard', player);
-                        }
-                    }
+                if (Targetresult.bool) {
+                    const target = Targetresult.targets[0];
+                    player.line(target,'fire');
+                    await target.damage(1, 'nocard', player);
                 }
             }
         },
@@ -1888,30 +1864,37 @@ const TAF_boss_shenguigaoda = {//神鬼高达
         forced: true,
         global: ["TAF_boss_wansha_buff"],
         async init(player, skill) {},
-        filter:function(event, player, name){ return _status.currentPhase == player && event.player != player; },
-        async content(event, trigger, player) {},
-        "_priority": 0,
-    },
-    TAF_boss_wansha_buff:{
-        audio:"TAF_boss_wansha",
-        mod: {
-            cardSavable: function(card, player) {
-                if (card.name == "tao" && _status.currentPhase?.isIn() && _status.currentPhase.hasSkill("TAF_boss_wansha") && _status.currentPhase != player) {
-                    if (!player.isDying()) {
-                        return false;
-                    }
-                }
-            },
-            cardEnabled: function (card, player) {
-                if (card.name == "tao" && _status.currentPhase?.isIn() && _status.currentPhase.hasSkill("TAF_boss_wansha") && _status.currentPhase != player) {
-                    if (!player.isDying()) {
-                        return false;
-                    }
-                }
+        filter:function(event, player, name){ 
+            return _status.currentPhase == player && event.player != player; 
+        },
+        async content(event, trigger, player) {
+            //仅仅是语音播报
+        },
+        subSkill: {
+            buff:{
+                mod: {
+                    cardSavable: function(card, player) {
+                        if (card.name == "tao" && _status.currentPhase?.isIn() && _status.currentPhase.hasSkill("TAF_boss_wansha") && _status.currentPhase != player) {
+                            if (!player.isDying()) {
+                                return false;
+                            }
+                        }
+                    },
+                    cardEnabled: function (card, player) {
+                        if (card.name == "tao" && _status.currentPhase?.isIn() && _status.currentPhase.hasSkill("TAF_boss_wansha") && _status.currentPhase != player) {
+                            if (!player.isDying()) {
+                                return false;
+                            }
+                        }
+                    },
+                },
+                charlotte: true,
+                forced: true,
+                sub: true,
+                sourceSkill: "TAF_boss_wansha",
+                "_priority": 0,
             },
         },
-        charlotte: true,
-        forced: true,
         "_priority": 0,
     },
     TAF_boss_qiangxi:{
@@ -1919,24 +1902,25 @@ const TAF_boss_shenguigaoda = {//神鬼高达
         enable: "phaseUse",
         usable: 2,
         locked: false,
-        async init(player, skill) {
-            if (!player._qiangxiCards) player._qiangxiCards = function() {
-                const cards = player.getCards('he').filter(card => {
-                    return get.subtype(card, player) == "equip1";
-                });
-                return cards;
-            };
-        },
         filter:function (event, player) {
-            return player._qiangxiCards().length > 0 || player.hp > 0;
+            const equip = player.getCards('he', card => get.subtype(card, player) == "equip1");
+            return equip.length > 0 || player.hp > 0;
         },
         filterCard: function (card, player, event) {
-            return get.subtype(card) == "equip1";
+            return get.subtype(card, player) == "equip1";
         },
-        selectCard: function () {
-            const equip1 = _status.event.player._qiangxiCards();
-            if (equip1 && equip1.length > 0) {
-                return [0, 1];
+        selectCard: [0, 1],
+        ai1:(card) => {
+            /**@type {Player} */
+            const player = get.owner(card);
+            const equip = player.getCards('he', card => get.subtype(card, player) == "equip1");
+            if (equip.length > 0) {
+                const sortEd = equip.sort((a, b) => get.value(a, player) - get.value(b, player));
+                const inEs = sortEd.filter(card => player.getCards('e').includes(card));
+                const others = sortEd.filter(card => !inEs.includes(card));
+                const values = inEs.concat(others).slice(0, 1);
+                if(values.includes(card)) return 1;
+                else return 0;
             } else {
                 return 0;
             }
@@ -1947,8 +1931,28 @@ const TAF_boss_shenguigaoda = {//神鬼高达
             const stat = player.getStat()._boss_qiangxi;
             return !stat || !stat.includes(target);
         },
-        selectTarget: function () {
-            return 1;
+        selectTarget: 1,
+        ai2:(target) => {
+            /**@type {Player} */
+            const player = get.player();
+            if(ui.selected.cards.length) {
+                return get.damageEffect(target, player, player);
+            } else {
+                if(player.hp > player.getSmaxHpFraction(2)) {
+                    return get.damageEffect(target, player, player);
+                } else {
+                    const canSaveCards = player.getCanSaveCards(true);
+                    if (canSaveCards.length > 1) {
+                        return get.damageEffect(target, player, player);
+                    } else {
+                        if(player.hasSkill('TAF_boss_longhun') && canSaveCards.length > 0){
+                            //毕竟高达专属必须狠起来！
+                            return get.damageEffect(target, player, player);
+                        }
+                    }
+                }
+            }
+            return 0;
         },
         logTarget: "target",
         line: "fire",
@@ -1956,35 +1960,34 @@ const TAF_boss_shenguigaoda = {//神鬼高达
             const stat = player.getStat();
             if (!stat._boss_qiangxi) stat._boss_qiangxi = [];
             const cards = event.cards;
-            const targets = event.targets;
-            if (cards.length === 0) await player.loseHp();
-            if (targets.length === 0) return;
-            stat._boss_qiangxi.push(targets[0]);
-            await targets[0].damage(1, 'nocard', player);
+            if(!cards || cards.length === 0) {
+                await player.loseHp();
+            }
+            const target = event.target;
+            if(target && get.itemtype(target) === 'player') {
+                stat._boss_qiangxi.push(target);
+                await target.damage(1, 'nocard', player);
+            }
         },
         ai: {
             threaten: 3,
-            order: function (item, player) {
+            order: function (item, playerxx) {
                 /**@type {Player} */
-                const NowPlayer = get.player();
-                return compareOrder(NowPlayer, 'sha') * 0.95;
+                let player = get.player();
+                if(playerxx && get.itemtype(playerxx) === 'player') player = playerxx;
+                const equip = player.getCards('he', card => get.subtype(card, player) == "equip1");
+                if(equip.length) {
+                    const orderList = equip.map(card => extGet.originalOrder(card, player));
+                    const min = Math.min(...orderList, extGet.originalOrder('sha', player));
+                    return Math.max(1, min * 0.95);
+                } else {
+                    return extGet.originalOrder('sha', player) * 0.95;
+                }
             },
             result:{
-                target:function (player, target, card){
-                    if (ui.selected.cards && ui.selected.cards.length > 0) {
-                        return get.damageEffect(target, player, target);
-                    } else {
-                        const canSaveCards = player.getCards('hes').filter(card => {
-                            const key1 = get.suit(card) === 'heart';
-                            const key2 = player.canSaveCard(card, player);
-                            return player.hasSkill("TAF_boss_longhun") ? (key1 || key2) : key2;
-                        });
-                        if (canSaveCards.length > 1) {
-                            return get.damageEffect(target, player, target);
-                        } else {
-                            return 0;
-                        }
-                    }
+                player: function (player, target, card){
+                    if(get.attitude(player, target) < 2) return 1;
+                    else return 0;
                 },
             },
         },
@@ -1995,101 +1998,72 @@ const TAF_boss_shenguigaoda = {//神鬼高达
         trigger: {
             player: ["useCardToPlayered"],
         },
-        logTarget: "target",
-        frequent: true,
-        preHidden: true,
-        shaRelated: true,
+        locked: false,
         filter(event, player, name) {
             const targets = event.targets;
             if (!targets || targets.length !== 1) return false;
             const card = event.card;
             return card.name === 'sha' || card.name === 'juedou';
         },
-        check(event, player) {
-            return get.attitude(player, event.target) < 2;
-        },
-        async content(event, trigger, player) {
+        async cost(event, trigger, player) {
             const name = trigger.card.name;
             const target = trigger.targets[0];
-            const skillKey = player.hasSkill('TAF_boss_wushuang');
-            /**
-             * 史上最人性化的铁骑AI。
-             */
-            const judgeresult = await player.judge(function (card) {
-                const suit = get.suit(card);
-                const cards_he = target.getCards('he').sort((a, b) => get.value(a,target) - get.value(b,target));
-                if(!cards_he || cards_he.length === 0) return 0;
-                let setValueSuits = []; 
-                for(const card of cards_he) {
-                    const suit = get.suit(card, target);
-                    if(setValueSuits.includes(suit)) continue;
-                    setValueSuits.push(suit);
-                }
-                let getValueSuits = [];//模拟对于玩家不重要的花色
-                if(setValueSuits.length <= 1) {
-                    getValueSuits = setValueSuits.slice(0,1);
-                } else {
-                    getValueSuits = setValueSuits.slice(0,2);
-                }
-                if(!getValueSuits.includes(suit)) {//提前返回判定结果
-                    return -4;
-                } else {
-                    const getValuecards = [];//模拟对于玩家不重要的对应花色牌，排序后的第一张价值最低的牌
-                    const selectSuits = [];
-                    for(const card of cards_he) {
-                        const suit = get.suit(card, target);
-                        if(getValueSuits.includes(suit) && !selectSuits.includes(suit)) {
-                            getValuecards.push(card);
-                            selectSuits.push(suit);
-                        }
-                    }
-                    const filtercards = cards_he.filter(card => !getValuecards.includes(card));//过滤出模拟对于玩家不重要的对应花色牌首张牌。
-                    if(name ==='sha') {
-                        const selected = filtercards.filter(c => get.name(c) === 'shan');
-                        if(skillKey) {//玩家有无双技能
-                            if(selected.length > 1 && getValueSuits.includes(suit)) return 2;
-                            return - 2;
-                        } else {//玩家没有无双技能
-                            if(selected.length > 0 && getValueSuits.includes(suit)) return 2;
-                            return - 2;
-                        }
-                    } else if(name ==='juedou') {
-                        const selected = filtercards.filter(c => get.name(c) === 'sha');
-                        if(skillKey) {
-                            if(selected.length > 1 && getValueSuits.includes(suit)) return 2;
-                            return - 2;
-                        } else {
-                            if(selected.length > 0 && getValueSuits.includes(suit)) return 2;
-                            return - 2;
-                        }
-                    } else {
-                        return - 1;
-                    }
-                }
+            const str = name === 'sha' ? '非锁定技' : '锁定技';
+            const prompt = setColor(`〖铁骑〗：是否进行一次判定并令${get.translation(target)}的${str}失效直到回合结束，除非其弃置一张与判定结果花色相同的牌，否则其不能响应此牌？`);
+            event.result = await player.chooseBool(prompt).set('ai', () => get.attitude(player, target) < 2).forResult();
+            event.result.targets = [target];
+        },
+        async content(event, trigger, player) {
+            /**@type {Player} */
+            const targets = event.targets;
+            const judgeResult = await player.judge((card) => {
+                const suit = get.suit(card, player);
+                if(['heart','diamond'].includes(suit)) return 1;
+                else return -1;
             }).forResult();
-            const suit = judgeresult.suit;
-            if(name ==='sha') {
-                if(!target.hasSkill('fire_fengyin')) target.addTempSkill('fire_fengyin');
-            } else if(name === 'juedou') {
-                if(!target.hasSkill('fire_yijue')) target.addTempSkill('fire_yijue');
-            }
-            const prompt = setColor("请弃置一张" + get.translation(suit) + "牌，否则不能响应" + get.translation(trigger.card) + "！");
-            const disresult = await target.chooseToDiscard(prompt, 1, 'he', function(card) {
-                return get.suit(card) === suit;
-            }).set('ai', function(card) {
-                /**
-                 * 就问你思路清晰不清晰！
-                 */
-                if (judgeresult.bool === true) {
-                    const filtercards = target.getCards('he').filter(card => get.suit(card) === suit).sort((a, b) => get.value(a, target) - get.value(b, target));
-                    if(filtercards.length > 0) return get.value(card, target) === get.value(filtercards[0], target);
-                    return false;
+            const suit = judgeResult.suit;
+            const name = trigger.card.name;
+            const goon = async (target) => {
+                if(name ==='sha') {
+                    if(!target.hasSkill('fire_fengyin', null,null, false)) target.addTempSkill('fire_fengyin');
+                } else if(name === 'juedou') {
+                    if(!target.hasSkill('fire_yijue', null,null, false)) target.addTempSkill('fire_yijue');
                 }
-                return false;
-            }).forResult();
-            if(!disresult.bool) {
-                trigger.getParent().directHit.add(target);
-                game.log(target, "未弃置" , suit , "牌，其不能响应", player ,"使用" , trigger.card, "！");
+                const canDisCards = target.getDiscardableCards(target, 'he');
+                if(canDisCards.length) {
+                    const prompt = setColor(`〖铁骑〗：请弃置一张${get.translation(suit)}牌，否则不能响应${get.translation(trigger.card)}。`);
+                    const chooseAI = () =>{
+                        const sameSuits = canDisCards.filter(c => get.suit(c, target) === suit).sort((a, b) => get.value(a, target) - get.value(b, target));
+                        const valueCards = [];
+                        for(const card of sameSuits) {
+                            if(target.canSaveCard(card, target)) continue;
+                            const canRespond = target.getHasAllCards(true).some(cardx => {
+                                if(cardx === card) return false;
+                                return target.canRespond(trigger.getParent("useCard"), cardx);
+                            });
+                            if(!canRespond) continue;
+                            valueCards.push(card);
+                            break;
+                        }
+                        return valueCards;
+                    };
+                    const valueCards = chooseAI();
+                    const disResult = await target.chooseToDiscard(prompt, 1, 'he', (card) => {
+                        return canDisCards.includes(card) && get.suit(card, target) === suit;
+                    }).set('ai', (card) => {
+                        return valueCards.includes(card) ? 1 : 0;
+                    }).forResult();
+                    if(!disResult.bool) {
+                        trigger.getParent().directHit.add(target);
+                        game.log(target, "未弃置" , suit , "牌，其不能响应", player ,"使用的" , trigger.card, "。");
+                    }
+                } else {
+                    trigger.getParent().directHit.add(target);
+                    game.log(target, "未弃置" , suit , "牌，其不能响应", player ,"使用的" , trigger.card, "。");
+                }
+            };
+            for(const target of targets) {
+                await goon(target);
             }
         },
         ai:{
@@ -2097,28 +2071,31 @@ const TAF_boss_shenguigaoda = {//神鬼高达
             "directHit_ai": true,
             ignoreSkill: true,
             threaten: 3,
-            skillTagFilter: function (player, tag, arg){
-                if (tag == "directHit_ai") {
-                    return arg?.target && get.attitude(player, arg.target) < 2;
-                }
-                if (tag == "ignoreSkill") {
-                    if (!arg || arg.isLink || !arg.card) return false;
-                    if (arg.card.name !== "sha" || arg.card.name !== "juedou") return false;
-                    if (!arg.target || get.attitude(player, arg.target) >= 2) return false;
-                    const skill = arg.skill;
-                    const target = arg.target;
-                    if (!target || !skill) return false;
-                    if (!target.getSkills(true, false).includes(skill)) return false;
-                    const key1 = lib.skill[skill].persevereSkill;
-                    const key2 = lib.skill[skill].charlotte;
-                    const key3 = get.is.locked(skill, target);
-                    if (arg.card.name === "juedou") {//锁定技失效，忽略锁定技的effec收益
-                        if (!key1 && !key2 && key3) return true;
-                    }
-                    if (arg.card.name === "sha") {//非锁定技失效，忽略非锁定技的effec收益
-                        if (!key1 && !key2 && !key3) return true;
-                    }
-                    return false;
+            skillTagFilter: function (player, tag, arg) {
+                switch(tag){
+                    case "directHit_ai":
+                        if(!arg.target) return false;
+                        if(get.attitude(player, arg.target) >= 2) return false;
+                        if(!arg.card) return false;
+                        return arg.card.name ==="sha" || arg.card.name ==="juedou";
+                    case "ignoreSkill":
+                        if(!arg.target) return false;
+                        if(!arg.card) return false;
+                        const skill = arg.skill;
+                        if(!skill || typeof skill !== "string" || !lib.skill[skill]) return false;
+                        const key1 = lib.skill[skill].persevereSkill;
+                        const key2 = lib.skill[skill].charlotte;
+                        if(typeof key1 === 'boolean' && key1) return false;
+                        if(typeof key2 === 'boolean' && key2) return false;
+                        const key3 = get.is.locked(skill, arg.target);
+                        if(arg.card.name ==="sha") {
+                            if(typeof key3 === 'boolean' && key3 === false) return true;
+                        } else if(arg.card.name ==="juedou") {
+                            if(typeof key3 === 'boolean' && key3 === true) return true;
+                        }
+                        return false;
+                    default:
+                        return false;
                 }
             },
         },
