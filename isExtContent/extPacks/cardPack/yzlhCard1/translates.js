@@ -161,12 +161,6 @@ const 功法牌 = {
 
     TAF_lunhuizhiyao:"轮回之钥",
     TAF_lunhuizhiyao_info:"　　出牌阶段，对一名其他角色使用，可调整其下一个回合六大阶段的次序；此牌效果对〖白月魁〗无效。",
-    TAF_lunhuizhiyao_phaseZhunbei:"准备阶段",
-    TAF_lunhuizhiyao_phaseJudge:"判定阶段",
-    TAF_lunhuizhiyao_phaseDraw:"摸牌阶段",
-    TAF_lunhuizhiyao_phaseUse:"出牌阶段",
-    TAF_lunhuizhiyao_phaseDiscard:"弃牌阶段",
-    TAF_lunhuizhiyao_phaseJieshu:"结束阶段",
 };
 const 召唤牌 = {
     TAF_Character:"召唤",
@@ -186,6 +180,13 @@ const 虚拟牌 = {
     TAF_effect:"效果",
     TAF_effect_zhenfa_buff:"增益阵法",
     TAF_effect_zhenfa_debuff:"减益阵法",
+    TAF_lunhuizhiyao_phaseZhunbei:"准备阶段",
+    TAF_lunhuizhiyao_phaseJudge:"判定阶段",
+    TAF_lunhuizhiyao_phaseDraw:"摸牌阶段",
+    TAF_lunhuizhiyao_phaseUse:"出牌阶段",
+    TAF_lunhuizhiyao_phaseDiscard:"弃牌阶段",
+    TAF_lunhuizhiyao_phaseJieshu:"结束阶段",
+    yzlh_turnedover:"背置牌",
 };
 const translate_original = {
     ...基本牌, ...锦囊牌, ...装备牌, 
