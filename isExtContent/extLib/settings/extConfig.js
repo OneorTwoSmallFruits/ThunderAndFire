@@ -304,7 +304,7 @@ import {
  * @property {boolean} [noTurnover] - 不能被翻面 - 银竹离火扩展已添加对应功能。
  * @property {boolean} [noLink] - 不能被横置，有全局AI策略不用在技能上重复写 - 银竹离火扩展已添加对应功能。
  * @property {boolean|string[]|string|(skill: string, player: Player)=> boolean|string[]|string} [skipList] - 令玩家某些阶段无法被跳过，有全局AI策略不用在技能上重复写。phaseList = ['phaseZhunbei', 'phaseJudge', 'phaseDraw', 'phaseUse', 'phaseDiscard', 'phaseJieshu'];
- * 
+ * @property {(player: Player, target: Player, card: Card|VCard|CardBaseUIData, map: {event: GameEvent, baseDamage: number, effect: number, getCanRespondBool: boolean,natureShanCards: Card[]|VCard[], canRespondCards: Card[]|VCard[]})=>number|void} [natureShan] - 属性闪AI使用决策，有返回值是按照此返回值使用，大于0使用
  * 
  * @property {boolean} [unequip] - 【无视防具1】放在自己身上，表示自己无视别人的防具
  * @property {boolean} [unequip2] - 【无视防具2】放在自己身上，表示自己的防具失效2
