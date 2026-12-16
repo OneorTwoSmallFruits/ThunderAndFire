@@ -5258,7 +5258,7 @@ export const 虚拟牌 = {
         enable: false,
         filterTarget: false,
     },
-    TAF_cloneCard: {//暂时的克隆牌
+    yzlh_turnedover: {//背置牌
         audio: false,
         fullskin: true,
         enable: false,
