@@ -209,17 +209,49 @@ const yzlhContent =  {
                         });
                         const hasAi = Boolean(ai && typeof ai === 'function');
                         const aiChoose = () =>{
+                            let valueCards = [];
                             for(const card of sortCards) {
                                 if(!hasAi) break;
                                 const bool = ai(card, player, chooseCardsToUseList[card.chooseCardsToUseIndex][1], copyList);
                                 if(typeof bool == 'boolean' && bool === true) {
-                                    return [card];
+                                    valueCards.push(card);
+                                    break;
                                 }
                             }
-                            const effCard = sortCards[0];
-                            if(player.getUseValue(effCard, ...filterArgs) > 0) {
-                                return [effCard];
+                            if(valueCards.length) return valueCards;
+                            for(const card of sortCards) {
+                                const chooseNum = getCardSelect(card);
+                                const minNum = Math.min(...chooseNum);
+                                const maxNum = Math.max(...chooseNum);
+                                const targets = chooseCardsToUseList[card.chooseCardsToUseIndex][1];
+                                if(maxNum === minNum && maxNum === targets.length) {
+                                    let effSum = 0;
+                                    for(const target of targets) {
+                                        const eff = get.effect(target, card, player, player);
+                                        effSum += eff;
+                                    }
+                                    if(effSum > 0) {
+                                        valueCards.push(card);
+                                        break;
+                                    }
+                                } else {
+                                    const sorted = targets.sort((a, b) => get.effect(b, card, player, player) - get.effect(a, card, player, player));
+                                    const effectTargets = sorted.filter(o => get.effect(o, card, player, player) > 0);
+                                    const valueTargets = effectTargets.slice(0, maxNum);
+                                    if(valueTargets.length >= minNum) {
+                                        valueCards.push(card);
+                                        break;
+                                    } else {
+                                        const all = sorted.slice(0, maxNum);
+                                        const compare = Math.ceil(all.length / 2);
+                                        if(valueTargets.length >= compare) {
+                                            valueCards.push(card);
+                                            break;
+                                        }
+                                    }
+                                }
                             }
+                            if(valueCards.length) return valueCards;
                             return [];
                         };
                         if(forced) {
