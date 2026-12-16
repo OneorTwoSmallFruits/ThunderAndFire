@@ -33,6 +33,35 @@ class yzlhCard {
         if(typeof card.storage[item] !== 'boolean') return false;
         return card.storage[item] === true;
     };
+    /**
+     * 给一张卡牌添加不可被翻面的属性
+     */
+    addNoTurnover() {
+        const card = this.card;
+        if(get.itemtype(card) !== 'card') return false;
+        const item = `noTurnover`;
+        game.broadcastAll((card2, item2, extCard2, lib2, game2, ui2, get2, ai2, _status2) => {
+            if(!('storage' in card2)) card2.storage = {};
+            card2.storage[item2] = true;
+        }, card, item, extCard, lib, game, ui, get, ai, _status);
+        if(!('storage' in card)) return false;
+        if(!(item in card.storage)) return false;
+        return card.storage[item] === true;
+    };
+    /**
+     * 删除一张卡牌的不可被翻面的属性
+     */
+    deleteNoTurnover() {
+        const card = this.card;
+        if(get.itemtype(card) !== 'card') return false;
+        if(!('storage' in card)) return false;
+        const item = `noTurnover`;
+        if(!(item in card.storage)) return false;
+        game.broadcastAll((card2, item2, extCard2, lib2, game2, ui2, get2, ai2, _status2) => {
+            delete card2.storage[item2];
+        }, card, item, extCard, lib, game, ui, get, ai, _status);
+        return !(item in card.storage) || card.storage[item] !== true;
+    };
     yzlhCardInit() {
         game.broadcastAll((extCard2, lib2, game2, ui2, get2, ai2, _status2) => {
             const originalCard = ui2.create.buttonPresets.card;
@@ -48,6 +77,21 @@ class yzlhCard {
                     return originalCard(item, ...args);
                 }
                 return originalBlank(item, ...args);
+            };
+            const originalCopy = lib2.element.Card.prototype.copy;
+            lib2.element.Card.prototype.copy = function(...args) {
+                const node = originalCopy.apply(this, args);
+                try {
+                    if (typeof this.isTurnedOver === "function" && this.isTurnedOver()) {
+                        if(this.hasTag(`yzlh_turnedover`)) {
+                            node.classList.add("yzlh_turnedover");
+                            if(this.clone) {//动画抛出
+                                this.clone = originalBlank(this.clone);
+                            }
+                        }
+                    }
+                } catch (e) {}
+                return node;
             };
             const allFuncs = ["addCardtag", "addGaintag", "removeCardtag", "removeGaintag"];
             for(const name of allFuncs) {
@@ -91,8 +135,28 @@ class yzlhCard {
                                     const hasClass = card.classList.contains(name);
                                     if (hasTag === hasClass) continue;
                                     if (!noTurnover) {
-                                        if (hasTag) card.classList.toggle(name);
-                                        else card.classList.remove(name);
+                                        if (hasTag) {
+                                            card.classList.toggle(name);
+                                            const infos = ['name', 'suit', 'number', 'nature'];
+                                            card.storage[`yzlh_turnedover`] ??= {};
+                                            for (const info of infos) {
+                                                if(card[info]) {
+                                                    card.storage[`yzlh_turnedover`][info] = card[info];
+                                                }
+                                            }
+                                            card.name = "yzlh_turnedover";
+                                            delete card.suit;
+                                            delete card.number;
+                                            delete card.nature;
+                                        } else {
+                                            if(card?.storage?.[`yzlh_turnedover`]) {
+                                                for(const item in card.storage[`yzlh_turnedover`]) {
+                                                    card[item] = card.storage[`yzlh_turnedover`][item];
+                                                }
+                                                delete card.storage[`yzlh_turnedover`];
+                                            }
+                                            card.classList.remove(name);
+                                        }
                                     } else {
                                         if (hasClass) add();
                                         else remove();
@@ -113,7 +177,7 @@ class yzlhCard {
      * get.cardsForm()[0].storage[`noTurnover`] = true
      * await get.cardsForm()[0].turnOver().forResult();
      * game.me.getCards()[0].storage[`noTurnover`] = true
-     * await game.me.getCards()[0].turnOver().forResult()
+     * await game.me.getCards()[0].turnOver(true).forResult()
      * game.me.getCards('e')[0].storage[`noTurnover`] = true
      * await game.me.getCards('e')[0].turnOver(game.me.next).forResult()
      * @description
