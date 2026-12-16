@@ -4116,55 +4116,15 @@ const TAF_shenhua_skill = {
             },
         },
         trigger:{
-            player:["changeHpBefore","changeHpAfter"],
+            player:["changeHpAfter"],
         },
-        locked:true,
         forced: true,
-        async init(player, skill) {
-            const setlist = ['changeHp'];
-            for(let time of setlist) {
-                if (!player[time + "Beforehp"]) player[time + "Beforehp"] = 0;
-                if (!player[time + "Afterhp"]) player[time + "Afterhp"] = 0;
-            }
-        },
-        async onremove(player, skill) {
-            const setlist = ['changeHp'];
-            for(let time of setlist) {
-                if (player[time + "Beforehp"]) delete player[time + "Beforehp"];
-                if (player[time + "Afterhp"]) delete player[time + "Afterhp"];
-            }
-        },
         filter(event, player, name) {
-            const setlist = ['changeHp'];
-            for(let time of setlist) {
-                if (name == time + "Before") {
-                    if(!player[name + "hp"]) player[name + "hp"] = 0;
-                    player[name + "hp"] = player.hp;
-                    return false;
-                } else if (name == time + "After") {
-                    if(!player[name + "hp"]) player[name + "hp"] = 0;
-                    player[name + "hp"] = player.hp;
-                    const timetime = time + "Before";
-                    const Before_num = player[timetime + "hp"];
-                    const After_num = player[name + "hp"];
-                    if(Math.abs(Before_num - After_num) > 0){
-                        return player.isAlive();
-                    }
-                }
-            }
+            return player.isAlive() && Math.abs(event.num || 0) > 0;
         },
         async content(event, trigger, player) {
-            const Time = event.triggername;
-            const setlist = ['changeHp'];
-            for(let time of setlist) {
-                if (Time == time + "After") {
-                    const Before_num = player[time + "Beforehp"];
-                    const After_num = player[time + "Afterhp"];
-                    if(Math.abs(Before_num - After_num) > 0){
-                        await player.gainCardsRandom(Math.abs(Before_num - After_num));
-                    }
-                }
-            }
+            const num = Math.abs(trigger.num || 0);
+            await player.draw(num);
         },
         ai:{
             maixie:true,
@@ -4178,26 +4138,12 @@ const TAF_shenhua_skill = {
             },
             effect: {
                 target(card, player, target) {
-                    const damage = get.tag(card, "damage");
-                    const recover = get.tag(card, "recover");
-                    if (recover && get.attitude(player, target) >= 2 && target.isDamaged()) {
-                        return [1, 1];
-                    } else if (damage && get.attitude(player, target) >= 2) {
-                        const canSaveCards = player.getCards('hes').filter(card => {
-                            const key1 = get.suit(card,player) === 'heart';
-                            const key2 = player.canSaveCard(card, target);
-                            return player.hasSkill("TAFlonghun") ? (key1 || key2) : key2;
-                        });
-                        if (canSaveCards.length > 0) return [1, 0.5];
-                    } else if (damage && get.attitude(player, target) < 2) {
-                        if (!target.hasFriend()) return;
+                    if (get.tag(card, "recover") && target.isDamaged()) return [1, 1];
+                    if (get.tag(card, "damage") && get.attitude(player, target) < 2) {
                         const canSaveCards = target.getCards('e').filter(card => {
                             return target.hasSkill("TAFlonghun") && get.suit(card,target) === 'heart';
                         });
-                        const cards = target.getCards("hs");
-                        if (cards.length <= 1 && canSaveCards.length === 0) return [1, -2];
-                        if (canSaveCards.length > 0) return [1, 1];
-                        return [1, 0.5];
+                        if (canSaveCards.length) return [1, 1];
                     }
                 },
             }
@@ -4210,21 +4156,29 @@ const TAF_shenhua_skill = {
             aiValue: function(player, card, num) {
                 const allCards = player.getCards("hes");
                 if(!allCards.includes(card)) return num;
-                if (num <= 0) return num;
                 const suit = get.suit(card, player);
-                if (suit === "heart") return num + 3.6;
-                if (suit === "club") return num + 1;
-                if (suit === "spade") return num + 1.8;
+                /**@type {VCard[]} */
+                const ViewAs = get.info("TAFlonghun").getViewAs();
+                for(const Vcard of ViewAs) {
+                    if(suit === Vcard.suitInMap) {
+                        const original = extGet.originalValue(Vcard, player);
+                        return Math.max(num, original);
+                    }
+                }
                 return num;
             },
             aiUseful: function(player, card, num) {
                 const allCards = player.getCards("hes");
                 if(!allCards.includes(card)) return num;
-                if (num <= 0) return num;
                 const suit = get.suit(card, player);
-                if (suit === "heart") return num + 3;
-                if (suit === "club") return num + 1;
-                if (suit === "spade") return num + 1;
+                /**@type {VCard[]} */
+                const ViewAs = get.info("TAFlonghun").getViewAs();
+                for(const Vcard of ViewAs) {
+                    if(suit === Vcard.suitInMap) {
+                        const original = extGet.originalUseful(Vcard, player);
+                        return Math.max(num, original);
+                    }
+                }
                 return num;
             },
         },
@@ -4375,33 +4329,47 @@ const TAF_shenhua_skill = {
             else return 0;
         },
         precontent: async function (event, trigger, player) {
-            const result = event.result;
-            if(result.bool) {
-                const VCard = result.card, SCards = result.cards;
-                if (VCard && SCards.length > 0) {
-                    if(SCards.length === 1) {
-                        const color = get.color(SCards[0], player);
-                        let gainColor;
-                        if (color === 'black') {
-                            gainColor = 'red';
-                        } else if (color === 'red') {
-                            gainColor = 'black';
+            player.when("useCard").assign({ lastDo: true }).filter((event2, player2, name2) => {
+                return event2.getParent() == event.getParent();
+            }).step(async (event2, trigger2, player2) => {
+                const cards = trigger2.cards || [];
+                const name = get.name(trigger2.card);
+                if(["sha", "tao"].includes(name) && cards.length == 2) {
+                    trigger2.baseDamage ++;
+                    game.log(player2, '使用技能', '#g【龙魂】', '转化的' ,trigger2.card, "基础数值+1。");
+                }
+            });
+            player.when(["useCardAfter","respondAfter"]).assign({ lastDo: true }).filter((event2, player2, name2) => {
+                return event2.getParent() == event.getParent();
+            }).step(async (event2, trigger2, player2) => {
+                const cards = trigger2.cards || [];
+                const name = get.name(trigger2.card);
+                if(["sha", "tao","TAF_huoshan", "wuxie"].includes(name) && cards.length == 1) {
+                    const color = get.color(trigger2.card, player2);
+                    let gainColor;
+                    if (color === 'black') {
+                        gainColor = 'red';
+                    } else if (color === 'red') {
+                        gainColor = 'black';
+                    }
+                    if (gainColor) {
+                        const gainCards = extGet.specifyCards(gainColor, 1);
+                        if (gainCards.length > 0) {
+                            await player2.gain(gainCards,'gain2');
                         }
-                        if (gainColor) {
-                            const gainCards = player.specifyCards_new(gainColor,true,true);
-                            if (gainCards.length > 0) {
-                                await player.gain(gainCards,'giveAuto','bySelf');
-                            }
+                    }
+                } else if(["TAF_huoshan", "wuxie"].includes(name) && cards.length == 2) {
+                    /**@type {Player} */
+                    const target = _status.currentPhase;
+                    if(target && get.itemtype(target) === "player" && target !== player2) {
+                        const gainNum = target.countGainableCards(player2, 'he');
+                        if(gainNum > 0) {
+                            player2.line(target, "fire");
+                            await player2.gainPlayerCard(target, 'he', true);
                         }
                     }
                 }
-            }
-        },
-        onrespond: async function (event,player) {
-
-        },
-        onuse: async function (result, player) {
-
+            });
         },
         hiddenCard: function (player, name) {
             /**@type {VCard[]} */
@@ -4443,6 +4411,8 @@ const TAF_shenhua_skill = {
             },
             effect: {
                 player: function(card, player, target) {
+                    if(!card || typeof card !== "object" || card == null) return;
+                    if(!('TAFlonghun' in card)) return;
                     const TAFlonghun = card.TAFlonghun;
                     if (TAFlonghun) {
                         if (get.tag(card, "recover") && get.attitude(player, target) < 2) return;
@@ -4473,86 +4443,6 @@ const TAF_shenhua_skill = {
                         }
                     }
                 },
-            },
-            tag: {
-                recover: 1,
-                save: 1,
-                respond: 1,
-                respondShan: 1,
-                damage: function(item, player) {
-                    let result = 0;
-                    /**@type {Player} */
-                    let NowPlayer;
-                    if(player && get.itemtype(player) === 'player') {
-                        NowPlayer = player;
-                    } else {
-                        NowPlayer = get.player();
-                    }
-                    const hasSkill = NowPlayer.hasSkill('TAFlonghun');
-                    if(hasSkill) {
-                        const allCards = NowPlayer.getCards("hes");
-                        const diamond = allCards.filter(card => get.suit(card,NowPlayer) === "diamond");
-                        if(diamond.length > 0) {
-                            return diamond.length > 1 ? 2 : 1;
-                        }
-                    }
-                    return result;
-                },
-                natureDamage: function(item, player) {
-                    let result = 0;
-                    const info = get.info('TAFlonghun');
-                    if(info && info.ai && info.ai.tag && info.ai.tag.damage) {
-                        result = info.ai.tag.damage(item, player);
-                    }
-                    return result;
-                },
-                fireDamage: function(item, player) {
-                    let result = 0;
-                    const info = get.info('TAFlonghun');
-                    if(info && info.ai && info.ai.tag && info.ai.tag.damage) {
-                        result = info.ai.tag.damage(item, player);
-                    }
-                    return result;
-                },
-            },
-        },
-        group: ["TAFlonghun_useCard"],
-        subSkill: {
-            useCard: {
-                trigger:{
-                    player:["useCard","useCardAfter","respondAfter"],
-                },
-                firstDo: true,
-                charlotte: true,
-                popup: false,
-                nopop: true,
-                silent: true,
-                forced:true,
-                filter:function (event, player, name) {
-                    if(name === "useCard") {
-                        return ["sha", "tao"].includes(event.card.name) && event.skill == "TAFlonghun" && event.cards && event.cards.length == 2;
-                    } else {
-                        /**@type {Player} */
-                        const target = _status.currentPhase;
-                        if(!target || target === player) return false;
-                        const gainCards = target.getGainableCards(player, 'he');
-                        if(!gainCards || gainCards.length === 0) return false;
-                        return ["TAF_huoshan", "wuxie"].includes(event.card.name) && event.skill == "TAFlonghun" && event.cards && event.cards.length == 2;
-                    }
-                },
-                async content(event, trigger, player) {
-                    const name = event.triggername;
-                    if(name === "useCard") {
-                        trigger.baseDamage ++;
-                        game.log(player, '使用技能', '#g【龙魂】', '转化的' ,trigger.card, "基础数值+1！");
-                    } else {
-                        player.line(_status.currentPhase, "fire");
-                        await player.gainPlayerCard(_status.currentPhase, 'he', true);
-                    }
-                },
-                sub: true,
-                sourceSkill: "TAFlonghun",
-                "_priority": Infinity,
             },
         },
         "_priority": 0,
