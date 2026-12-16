@@ -86,12 +86,24 @@ class yzlhCard {
                         if(this.hasTag(`yzlh_turnedover`)) {
                             node.classList.add("yzlh_turnedover");
                             if(this.clone) {//动画抛出
-                                this.clone = originalBlank(this.clone);
+                                this.clone.classList.add("yzlh_turnedover");
+                                this.clone.name = "yzlh_turnedover";
+                                this.clone.suit = "none";
+                                this.clone.number = "unsure";
+                                this.clone.nature = undefined;
                             }
                         }
                     }
                 } catch (e) {}
                 return node;
+            };
+            const originalTranslation = get2.translation;
+            get2.translation = function(str, arg) {
+                const result = originalTranslation(str, arg);
+                if (get2.itemtype(str) == "card" && str.isTurnedOver()) {
+                    return "背置牌【◈】";
+                }
+                return result;
             };
             const allFuncs = ["addCardtag", "addGaintag", "removeCardtag", "removeGaintag"];
             for(const name of allFuncs) {
@@ -113,7 +125,7 @@ class yzlhCard {
                                 player.node.handcards1.cardMod.yzlh_turnedover = yzlhCardMod;
                                 player.node.handcards2.cardMod.yzlh_turnedover = yzlhCardMod;
                             };
-                            game.broadcastAll((card, addyzlhCardMod2, lib3, game3, ui3, get3, ai3, _status3) => {
+                            game2.broadcastAll((card, addyzlhCardMod2, lib3, game3, ui3, get3, ai3, _status3) => {
                                 const targets = game3.players.concat(game3.dead);
                                 if(targets.length) {
                                     targets.map((player) => {
@@ -145,9 +157,9 @@ class yzlhCard {
                                                 }
                                             }
                                             card.name = "yzlh_turnedover";
-                                            delete card.suit;
-                                            delete card.number;
-                                            delete card.nature;
+                                            card.suit = "none";
+                                            card.number = "unsure";
+                                            card.nature = undefined;
                                         } else {
                                             if(card?.storage?.[`yzlh_turnedover`]) {
                                                 for(const item in card.storage[`yzlh_turnedover`]) {
