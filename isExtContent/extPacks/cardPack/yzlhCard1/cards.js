@@ -159,16 +159,15 @@ export const 基本牌 = {
             next.player = player;
             next.setContent(async function () {
                 await player.link(false);
-                await player.draw();
-                const Parent = event.getParent();
-                if (Parent && Parent.respondTo) {
-                    const target = Parent.respondTo[0];
-                    if (target && target.isIn()) {
-                        const ViewAs = extGet.viewAsCards('TAF_huoshan', (card)=> get.tag(card, "fireDamage"));
-                        if(ViewAs.length > 0){
-                            const prompt = setColor("〖火闪〗：是否对" + get.translation(target) + "使用一张火属性伤害牌？");
+                const cards = await player.specifyCards('fireDamage', ...['cardPile', 1]);
+                if(cards.length) {
+                    const Parent = event.getParent();
+                    if (Parent && Parent.respondTo) {
+                        const target = Parent.respondTo[0];
+                        if (target && target.isIn()) {
+                            const prompt = setColor("〖火闪〗：是否对" + get.translation(target) + "使用" + get.translation(cards[0]) + "？");
                             const result = await player.chooseCardsToUse(
-                                ViewAs, target, prompt, "nocount","nodistance"
+                                cards[0], target, prompt, "nocount","nodistance"
                             ).set("useCardAfter", async (event2, trigger2, player2, name2) => {
                                 const evts = player.getHistory("sourceDamage", evt => {
                                     const parent = evt.getParent("useCard");
@@ -190,10 +189,8 @@ export const 基本牌 = {
             natureShan: function (player, target, card, map) {
                 const { event, baseDamage, effect, getCanRespondBool, natureShanCards, canRespondCards } = map;
                 let eff = 0;
-                const ViewAs = extGet.viewAsCards('TAF_huoshan', (card)=> {
-                    return get.tag(card, "fireDamage") && player.canUse(card, target, false, false);
-                });
-                if(ViewAs.length && ViewAs.some(card => get.effect(target, card, player, player) > 0)) {
+                const cards = extGet.specifyCards('fireDamage', ...['cardPile', 1], (card)=> player.canUse(card, target, false, false));
+                if(cards.length && cards.some(card => get.effect(target, card, player, player) > 0)) {
                     eff = 1.5;
                 } else {
                     eff = 1;
