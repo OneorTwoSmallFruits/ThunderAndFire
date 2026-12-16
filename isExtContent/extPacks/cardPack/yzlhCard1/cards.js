@@ -5206,7 +5206,6 @@ export const 虚拟牌 = {
         type: "TAF_effects",
         image: "ext:银竹离火/image/card/TAF_lunhuizhiyao.png",
         enable: false,
-        allowMultiple: false,
         filterTarget: false,
     },
     TAF_lunhuizhiyao_phaseJudge: {//判定阶段
@@ -5217,7 +5216,6 @@ export const 虚拟牌 = {
         type: "TAF_effects",
         image: "ext:银竹离火/image/card/TAF_lunhuizhiyao.png",
         enable: false,
-        allowMultiple: false,
         filterTarget: false,
     },
     TAF_lunhuizhiyao_phaseDraw: {//摸牌阶段
@@ -5228,7 +5226,6 @@ export const 虚拟牌 = {
         type: "TAF_effects",
         image: "ext:银竹离火/image/card/TAF_lunhuizhiyao.png",
         enable: false,
-        allowMultiple: false,
         filterTarget: false,
     },
     TAF_lunhuizhiyao_phaseUse: {//出牌阶段
@@ -5239,7 +5236,6 @@ export const 虚拟牌 = {
         type: "TAF_effects",
         image: "ext:银竹离火/image/card/TAF_lunhuizhiyao.png",
         enable: false,
-        allowMultiple: false,
         filterTarget: false,
     },
     TAF_lunhuizhiyao_phaseDiscard: {//弃牌阶段
@@ -5250,7 +5246,6 @@ export const 虚拟牌 = {
         type: "TAF_effects",
         image: "ext:银竹离火/image/card/TAF_lunhuizhiyao.png",
         enable: false,
-        allowMultiple: false,
         filterTarget: false,
     },
     TAF_lunhuizhiyao_phaseJieshu: {//结束阶段
@@ -5261,8 +5256,29 @@ export const 虚拟牌 = {
         type: "TAF_effects",
         image: "ext:银竹离火/image/card/TAF_lunhuizhiyao.png",
         enable: false,
-        allowMultiple: false,
         filterTarget: false,
+    },
+    TAF_cloneCard: {//暂时的克隆牌
+        audio: false,
+        fullskin: true,
+        enable: false,
+        notarget: true,
+        type: "basic",
+        ai: {
+            basic: {
+                order: 0,
+                value: 0,
+                useful: 0,
+            },
+            result: {
+                target: function(player, target, card, linking){
+                    return 0;
+                },
+                player: function(player, target, card, linking){
+                    return 0;
+                },
+            },
+        },
     },
 };
 const sCards = { 
