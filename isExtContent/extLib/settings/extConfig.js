@@ -304,7 +304,15 @@ import {
  * @property {boolean} [noTurnover] - 不能被翻面 - 银竹离火扩展已添加对应功能。
  * @property {boolean} [noLink] - 不能被横置，有全局AI策略不用在技能上重复写 - 银竹离火扩展已添加对应功能。
  * @property {boolean|string[]|string|(skill: string, player: Player)=> boolean|string[]|string} [skipList] - 令玩家某些阶段无法被跳过，有全局AI策略不用在技能上重复写。phaseList = ['phaseZhunbei', 'phaseJudge', 'phaseDraw', 'phaseUse', 'phaseDiscard', 'phaseJieshu'];
- * @property {(player: Player, target: Player, card: Card|VCard|CardBaseUIData, map: {event: GameEvent, baseDamage: number, effect: number, getCanRespondBool: boolean,natureShanCards: Card[]|VCard[], canRespondCards: Card[]|VCard[]})=>number|void} [natureShan] - 属性闪AI使用决策，有返回值是按照此返回值使用，大于0使用
+ * @property {(player: Player, target: Player, card: Card|VCard|CardBaseUIData, map: {
+ *   event: GameEvent,          // 触发伤害的事件对象
+ *   baseDamage: number,        // 基础伤害值
+ *   effect: number,            // 此牌站在你的角度对你的收益
+ *   getCanRespondBool: boolean | undefined,// 获取除此属性闪外的其他可响应的卡牌。|若放到技能上面没有此属性
+ *   natureShanCards: Card[]|VCard[], // 当前可用的属性闪（雷闪/火闪/冰闪）
+ *   canRespondCards: Card[]|VCard[], // 除属性闪外其他可响应的卡牌
+ *   basicAI: (name:'TAF_leishan'|'TAF_huoshan'|'TAF_bingshan') => number | undefined  // 各属性闪的基础AI评分函数/卡牌无此项
+ * }) => number | void} [natureShan]  - 属性闪AI决策函数，返回值大于0表示使用该闪，无返回值则走默认AI逻辑
  * 
  * @property {boolean} [unequip] - 【无视防具1】放在自己身上，表示自己无视别人的防具
  * @property {boolean} [unequip2] - 【无视防具2】放在自己身上，表示自己的防具失效2
