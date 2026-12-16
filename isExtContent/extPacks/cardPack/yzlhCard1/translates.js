@@ -1,21 +1,12 @@
 import { lib, game, ui, get, ai, _status } from '../../../../../../noname.js';
 import { extFunction } from'../../../main.js';
 const 基本牌 = {
-    /*
-    TAF_leishan:"雷闪",
-    TAF_leishan_info:"　　抵消一张「未被抵消的」伤害牌，横置此牌来源并获得此牌，然后可选择场上一名有因〖封印〗类技能而产生失效技能的角色，解除其至多一个正在被封印的技能直到该〖封印〗技能消失。",
-    TAF_leishan_effect: "雷闪",
-
-    TAF_huoshan:"火闪",
-    TAF_huoshan_info:"　　抵消一张「未被抵消的」伤害牌，解除自身横置并摸一张牌，然后可对目标角色使用一张火属性伤害牌；若此牌造成伤害，目标角色横置暂时无法解除，直到其下个回合开始时。",
-    TAF_leishan_effect: "火闪",
-    */
     TAF_leishan:"雷闪",
     TAF_leishan_info:"　　抵消一张「未被抵消的」伤害牌，横置目标角色并获得此牌，然后可选择场上一名有因〖封印〗类技能而产生失效技能的角色，解除其至多一个正在被封印的技能直到该〖封印〗技能消失。",
     TAF_leishan_effect: "雷闪",
 
     TAF_huoshan:"火闪",
-    TAF_huoshan_info:"　　抵消一张「未被抵消的」伤害牌，解除自身横置并摸一张牌，然后可对目标角色使用一张火属性伤害牌；若此牌造成伤害，目标角色横置暂时无法解除，直到其下个回合开始时。",
+    TAF_huoshan_info:"　　抵消一张「未被抵消的」伤害牌，解除自身横置，并从当前牌堆中获得至多一张火属性伤害牌，然后可对目标角色使用此牌；若此牌造成伤害，目标角色横置暂时无法解除，直到其下个回合开始时。",
     TAF_leishan_effect: "火闪",
 
     TAF_bingshan:"冰闪",
