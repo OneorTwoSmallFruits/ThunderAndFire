@@ -638,21 +638,14 @@
 .yzlh_StartBtn:active {
     transform: translateY(0);
 }
-.handcards > .card.yzlh_turnedover {
+.card.yzlh_turnedover,
+.card.yzlh_turnedover2 {
     background-image: var(--cardback-url) !important;
     background-size: 100% 100% !important;
     background-position: center !important;
     background-repeat: no-repeat !important;
 }
-.handcards > .card.yzlh_turnedover > * {
-    visibility: hidden !important;
-}
-.handcards > .card.yzlh_turnedover2 {
-    background-image: var(--cardback-url) !important;
-    background-size: 100% 100% !important;
-    background-position: center !important;
-    background-repeat: no-repeat !important;
-}
+.handcards > .card.yzlh_turnedover > *,
 .handcards > .card.yzlh_turnedover2 > * {
     visibility: hidden !important;
 }
