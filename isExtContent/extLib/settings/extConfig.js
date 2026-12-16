@@ -365,10 +365,10 @@ import {
  * @property {function(Card,Player,Player,number):"zeroplayer"|"zerotarget"|"zeroplayertarget"|number|number[]|void|boolean} [effect.player] - 返回你作为使用者时，对目标（对被使用者的影响）的修正。result1参数即当前ai.result.player的结果。返回字符串可指定最终收益置0：zeroplayer(使用者)/zerotarget(目标)/zeroplayertarget(双方)。返回数组[a,b,c,d]：对被使用者a*result+b 对使用者c*result+d
  * @property {function(Card,Player,Player,number):"zeroplayer"|"zerotarget"|"zeroplayertarget"|number|number[]|boolean|void} [effect.target] - 你作为目标时，即你成为牌的目标时，返回的是对被使用者的影响（对你的影响）。result2参数即当前ai.result.target的结果。返回字符串可指定最终收益置0：zeroplayer(使用者)/zerotarget(目标)/zeroplayertarget(双方)。返回数组[a,b,c,d]：对被使用者a*result+b 对使用者c*result+d
  * @property {Object} [result] - 收益：收益值未在AI声明默认为0（对玩家对目标均是如此）。一般用于主动技；在get.result中使用。
- * @property {number|function(Player,Player,Card):number|void|boolean} [result.target] - ai如何选择目标（对目标的收益）：返回负，选敌人；返回正，选队友；没有返回值则不选
- * @property {number|boolean|function(Player,Player,Card):number|void} [result.target_use] - 主要用于get.effect_use中，优先于上面的target
- * @property {number|function(Player,Player,Card):number|void|boolean} [result.player] - ai是否发动此技能（对玩家（自身）的收益）：返回正，发动，否则不发动
- * @property {number|function(Player,Player,Card):number|void|boolean} [result.player_use] - 主要用于get.effect_use中，优先于上面的player
+ * @property {number|(player:Player, target:Player, ard:string|Card|VCard|CardBaseUIData, linking:boolean|Record<string, any>)=>number|void} [result.target] - ai如何选择目标（对目标的收益）：返回负，选敌人；返回正，选队友；没有返回值则不选
+ * @property {number|(player:Player, target:Player, ard:string|Card|VCard|CardBaseUIData, linking:boolean|Record<string, any>)=>number|void} [result.target_use] - 主要用于get.effect_use中，优先于上面的target
+ * @property {number|(player:Player, target:Player, ard:string|Card|VCard|CardBaseUIData, linking:boolean|Record<string, any>)=>number|void} [result.player] - ai是否发动此技能（对玩家（自身）的收益）：返回正，发动，否则不发动
+ * @property {number|(player:Player, target:Player, ard:string|Card|VCard|CardBaseUIData, linking:boolean|Record<string, any>)=>number|void} [result.player_use] - 主要用于get.effect_use中，优先于上面的player
  * @property {boolean} [result.keepAI] - 取值为true时，不默认为"equip（装备）"卡牌，默认设置"card.ai.result.target"方法
  * @property {function(Player,string,any):boolean|void} [skillTagFilter] - 技能标签的生效限制条件。例：视为技中使用，ai什么时候可以发动视为技（决定某些技能标签的true/false）；在player.hasSkillTag,player.hasGlobalTag中使用
  * @property {number} [useful] - 回合外留牌的价值【一般用于卡牌的ai】。大致价值标准：tao [8,6.5,5,4]>shan [7,2]>wuxie [6,4]>sha,nanman [5,1]>wuzhong 4.5>shunshou,tiesuo 4 ... 当结果为数组时，标识当前card在手牌中位置，根据该牌所处位置获得对应下标不同的value
