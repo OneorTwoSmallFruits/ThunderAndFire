@@ -499,32 +499,6 @@ export const 期期离火 = {
     },
 };
 export const 欲雨临泽 = {
-    water_sunhanhua1: {//孙寒华
-        level: '限定',
-        translation: '月照琉璃',
-        info: '<small>画师：待补</small>',
-        order: 1, // 显示顺序
-        skills: ["waterhuiling", "watertaji", "waterqinghuang"],
-        voice: {
-            skill: {
-                waterhuiling: [
-                    "沧海三变，桑田九迁；世事之易，惟不改此心。",
-                    "莲华施济惠，善恶自昭明。",
-                ],
-                watertaji: [
-                    "凡心不起，离乎万境；三尸既斩，一念犹存。",
-                    "莲华绽，霜天破夜；剑归鞘，惟余罡风。",
-                ],
-                waterqinghuang: [
-                    "魂安魄定，神不外游；邪魔辟易，风雷避形。",
-                    "三魂有主，七魄无丧；护此清荒，万灵来降。",
-                ],
-            },
-            die: [
-                "人间无处葬，岛上有仙山。",
-            ],
-        },
-    },
     water_sunshangxiang1: {//孙尚香
         level: '传说',
         translation: '巽荷绽情',
