@@ -1727,136 +1727,260 @@ export const TAF_wuSkills = {
     },
     //孙寒华
     waterhuiling:{
-        audio:"ext:银竹离火/audio/character/skill:4",
+        audio:"ext:银竹离火/audio/character/skill:2",
         mod: {
             aiValue: function(player, card, num) {
-                const cards = player.getCards('s', card => card.hasGaintag('waterhuiling_tag'));
-                if (!cards || cards.length === 0) return;
-                if(!cards.includes(card)) return;
-                const name = get.name(card);
-                if (name === 'wuxie') return num;
-                return Math.max(compareValue(player, "wuxie"), num);
+                const tagCards = player.getCards("s", card => card.hasGaintag("waterhuiling_tag"));
+                if(!tagCards.includes(card)) return num;
+                const original = extGet.originalValue('wuxie', player);
+                return Math.max(num, original);
             },
-            aiUseful: function() {
-                return lib.skill.waterhuiling.mod.aiValue.apply(this, arguments);
-            },
-        },
-        mark:true,
-        marktext:"<font color= #48D1CC>汇灵</font>",
-        intro:{
-            name:"<font color= #48D1CC>汇灵</font>",
-            mark:function(dialog, storage, player) {
-                const cards = player.getCards('s', card => card.hasGaintag('waterhuiling_tag'));
-                if (cards && cards.length) {
-                    dialog.addAuto(cards);
-                } else {
-                    dialog.addText(setColor('无「汇灵」牌！'));
-                }
-            },
-            markcount:function(storage, player) {
-                const cards = player.getCards('s', card => card.hasGaintag('waterhuiling_tag'));
-                return (cards && cards.length) ? cards.length : 0;
+            aiUseful: function(player, card, num) {
+                const tagCards = player.getCards("s", card => card.hasGaintag("waterhuiling_tag"));
+                if(!tagCards.includes(card)) return num;
+                const original = extGet.originalUseful('wuxie', player);
+                return Math.max(num, original);
             },
         },
+        init: async function (player, skill) {
+            if(!player.storage[skill]) player.storage[skill] = 0;
+        },
+        onremove: async function (player, skill) {
+            delete player.storage[skill];
+        },
+        enable:["chooseToUse","chooseToRespond"],
         trigger:{
-            player: ["useCard"],
             global: ["phaseBegin"],
         },
-        locked:false,
         forced:true,
-        async init(player, skill) {
-            if(!player.waterhuiling_used) player.waterhuiling_used = 0;
+        disSkillAfter: (skill, player) => {
+            const tagCards = player.getCards("s", card => card.hasGaintag("waterhuiling_tag"));
+            game.deleteFakeCards(tagCards);
         },
-        filter:function(event, player, name) {
-            if (name == 'useCard') {
-                return event.card && event.card.name == 'wuxie' && event.card.waterhuiling;
-            } else if (name == 'phaseBegin') {
-                const cards = player.getCards('s', card => card.hasGaintag('waterhuiling_tag'));
-                if (cards && cards.length > 0) return false;
-                if(!player.waterhuiling_used) player.waterhuiling_used = 0;
-                const setsuits = ["spade", "heart", "club", "diamond"];
-                const getsuit = setsuits[player.waterhuiling_used % 4];
-                /**@type {Array<Card>}*/
-                const allPileCards = player.getCardsform_new();
-                for (const card of allPileCards) {
-                    const suit = get.suit(card);
-                    if (suit === getsuit) return true;
+        filter:(event, player, name) => {
+            if(name && typeof name === 'string' && name === "phaseBegin") {
+                /**@type {Player} */
+                const target = event.player;
+                const exCards = target.getExpansions('waterhuiling_tag');
+                if(exCards.length > 0) return false;
+                if(!(`waterhuiling` in player.storage) || typeof player.storage[`waterhuiling`] !== 'number') {
+                    player.storage[`waterhuiling`] = 0;
                 }
-                return false;
-            }
+                const setSuits = ["spade", "heart", "club", "diamond"];
+                const storage = player.storage[`waterhuiling`];
+                const suit = setSuits[storage % 4];
+                const cards = extGet.specifyCards(suit);
+                return cards.length > 0;
+            } else if(["chooseToUse","chooseToRespond"].includes(event.name)) {
+                const tagCards = player.getCards("s", card => card.hasGaintag("waterhuiling_tag"));
+                if(!tagCards.length) return false;
+                const filter = event.filterCard;
+                if(!filter || typeof filter !== "function") return false;
+                const wuxie = get.autoViewAs({
+                    name: "wuxie", 
+                    nature: undefined, 
+                    cards: [], 
+                    isCard: true,
+                    storage: { waterhuiling: true },
+                    waterhuiling: true,
+                }, "unsure");
+                return filter(wuxie, player, event);
+            } else return false;
         },
+        filterCard: function (card, player, event) {
+            event = event || _status.event;
+            const filter = event._backup.filterCard;
+            if(!filter || typeof filter !== "function") return false;
+            const tagCards = player.getCards("s", card => card.hasGaintag("waterhuiling_tag"));
+            if(!tagCards.length) return false;
+            const wuxie = get.autoViewAs({
+                name: "wuxie", 
+                nature: undefined, 
+                cards: [], 
+                isCard: true,
+                storage: { waterhuiling: true },
+                waterhuiling: true,
+            }, "unsure");
+            return filter(wuxie, player, event) && tagCards.includes(card);
+        },
+        viewAsFilter:(player) => {
+            const tagCards = player.getCards("s", card => card.hasGaintag("waterhuiling_tag"));
+            return tagCards.length > 0;
+        },
+        viewAs: (cards, player) => {
+            if(cards.length) {
+                return { 
+                    name: "wuxie", 
+                    nature: undefined, 
+                    cards: cards, 
+                    isCard: true,
+                    storage: { waterhuiling: true },
+                    waterhuiling: true,
+                };
+            }
+            return null;
+        },
+        check: (card) => {
+            /**@type {Player} */
+            const player = get.owner(card);
+            const tagCards = player.getCards("s", card => card.hasGaintag("waterhuiling_tag"));
+            const sortEd = tagCards.sort((a, b) => get.value(a, player) - get.value(b, player));
+            let valueCards = [];
+            for(const card of sortEd) {
+                if(player.canSaveCard(card, player)) continue;
+                valueCards.push(card);
+                break;
+            }
+            return valueCards.includes(card) ? 1 : 0;
+        },
+        precontent: async function (event, trigger, player) {
+            player.when("useCard").assign({ lastDo: true }).filter((event2, player2, name2) => {
+                return event2.getParent() == event.getParent();
+            }).step(async (event2, trigger2, player2) => {
+                const name = get.name(trigger2.card);
+                if(name === 'wuxie' && `waterhuiling` in trigger2.card && trigger2.card[`waterhuiling`] === true) {
+                    game.log(player, '使用的', trigger2.card, "不可被响应。");
+                    player2.line(game.players.filter(o => o !== player), 'green');
+                    trigger2.directHit.addArray(game.players.concat(game.dead));
+                }
+            });
+        },
+        promptfunc: function (event, player) {
+            return setColor(`是否要将一张「汇灵」牌当作${get.poptip('wuxie')}使用或打出，且以此法打出的无懈可击不可被响应？`);
+        },
+        hiddenCard: function (player, name) {
+            if(name !== 'wuxie') return false;
+            const tagCards = player.getCards("s", card => card.hasGaintag("waterhuiling_tag"));
+            return tagCards.length > 0;
+        },
+        logTarget:(event, player, name)=>{
+            if(name && typeof name === 'string' && name === "phaseBegin") {
+                return [event.player];
+            }
+            return [];
+        },
+        line:`green`,
         async content(event, trigger, player) {
-            const Time = event.triggername;
-            if (Time == 'useCard') {
-                game.log(player, '使用的', trigger.card, "不可被响应！");
-                trigger.directHit.addArray(game.players.filter(Boolean));
-            } else if (Time == 'phaseBegin') {
-                const setsuits = ["spade", "heart", "club", "diamond"];
-                const getsuit = setsuits[player.waterhuiling_used % 4];
-                const cards = await player.specifyCards(getsuit);
-                if (cards && cards.length > 0) {
-                    player.waterhuiling_used ++;
-                    player.loseToSpecial(cards, "waterhuiling_tag").visible = true;
-                    game.log(player, '将', cards, '放到了武将牌上');
-                    player.markSkill("waterhuiling");
+            const name = event.triggername;
+            if(!name || typeof name !== 'string' || name !== "phaseBegin") return;
+            const setSuits = ["spade", "heart", "club", "diamond"];
+            const storage = player.storage[`waterhuiling`];
+            const suit = setSuits[storage % 4];
+            const cards = extGet.specifyCards(suit);
+            if(cards.length) {
+                await player.gain(cards, 'gain2')
+                if(!trigger.player.hasSkill("waterhuiling_tag", null, null, false)) {
+                    await trigger.player.addSkill("waterhuiling_tag");
                 }
+                await trigger.player.addToExpansion({ cards: cards, source: player, animate: "give", gaintag: ["waterhuiling_tag"] });
+                player.storage[`waterhuiling`] ++;
+                if(player.storage[`waterhuiling`] >= 4) player.storage[`waterhuiling`] = 0;
             }
         },
+        group: ["waterhuiling_draw"],
         ai:{
-            threaten:1.5,
+            updateCards: (skill, event, player) => {
+                const tagCards = player.getCards("s", card => card.hasGaintag("waterhuiling_tag"));
+                const cards = get.info("waterhuiling_tag").getHuiLingCards();
+                if(!cards.length) {
+                    game.deleteFakeCards(tagCards);
+                } else {
+                    const changeFilter = () => {
+                        if(tagCards.length !== cards.length) return true;
+                        return cards.some(card => !tagCards.some(cardx => cardx._cardid === card.cardid));
+                    };
+                    if(changeFilter()) {
+                        game.deleteFakeCards(tagCards);
+                        const newCards = game.createFakeCards(cards);
+                        player.directgains(newCards, null, "waterhuiling_tag");
+                        const nowTagCards = player.getCards("s", card => card.hasGaintag("waterhuiling_tag"));
+                        for(const card of nowTagCards) {
+                            const id = card._cardid;
+                            const cardx = cards.find(cardx => cardx.cardid == id);
+                            if(!cardx) continue;
+                            const owner = get.owner(cardx);
+                            if (owner && get.itemtype(owner) == "player") {
+                                const name = owner.name;
+                                player.addGaintag(card, name);
+                            }
+                        }
+                    }
+                }
+            },
+            expose:0.2,
+            order: 2,
+            basic: {
+                useful: [6,4,3],
+                value: [6,4,3],
+            },
+            result: {
+                player: 1,
+            },
         },
-        group:["waterhuiling_wuxie"],
-        subSkill:{
-            wuxie:{
-                enable: ["chooseToUse","chooseToRespond"],
-                filter:function(event, player) {
-                    const cardsWithTag = player.getCards('s', card => card.hasGaintag('waterhuiling_tag'));
-                    return cardsWithTag.length > 0;
+        subSkill: {
+            draw: {
+                trigger: {
+                    player: ["phaseDrawBegin2"],
                 },
-                filterCard:function (card) {
-                    return card.hasGaintag('waterhuiling_tag');
-                },
-                locked:false,
                 firstDo: true,
                 charlotte: true,
                 popup: false,
                 nopop: true,
-                position:"s",
-                viewAsFilter:function (player) {
-                    const cardsWithTag = player.getCards('s', card => card.hasGaintag('waterhuiling_tag'));
-                    return cardsWithTag.length > 0;
+                silent: true,
+                forced: true,
+                filter: function (event, player, name) {
+                    return !event.numFixed && event.num !== 1;
                 },
-                viewAs: { 
-                    name: 'wuxie', 
-                    nature: '',
-                    isCard: true,
-                    waterhuiling: true,
+                async content(event, trigger, player) {
+                    trigger.num = 1;
                 },
-                prompt:"将一张「汇灵」标签牌当做无懈可击使用！",
-                check:function (card) {
-                    return get.name(card) !== 'tao';
+                sub: true,
+                sourceSkill: "waterhuiling",
+                "_priority": Infinity,
+            },
+            tag: {
+                mark: true,
+                marktext: "<font color= #48D1CC>汇</font>",
+                intro: {
+                    content: "expansion",
+                    markcount: "expansion",
+                    name: "<font color= #48D1CC>汇灵</font>",
                 },
-                hiddenCard: function (player, name) {
-                    const cardsWithTag = player.getCards('s', card => card.hasGaintag('waterhuiling_tag'));
-                    if (name == 'wuxie') {
-                        return cardsWithTag.length > 0;
-                    }
+                getHuiLingCards() {
+                    /**@type {Player[]} */
+                    const allPlayers = game.players.filter(Boolean);
+                    return allPlayers.map(o => o.getExpansions("waterhuiling_tag")).flat();
                 },
-                ai:{
-                    expose:0.2,
-                    order: function (item, player) {
-                        const Vcard = {name: 'wuxie', nature: '', isCard: true, waterhuiling: true};
-                        const Vorder = get.order(Vcard, get.player());
-                        return (Vorder && Vorder > 0) ? Vorder : 3;
-                    },
-                    basic: {
-                        useful: [6,4,3],
-                        value: [6,4,3],
-                    },
-                    result: {
-                        player: 1,
-                    },
+                async init(player, skill) {
+                    player.markSkill(skill);
                 },
+                async onremove(player, skill) {
+                    const cards = player.getExpansions(skill);
+                    if (cards.length) player.loseToDiscardpile(cards);
+                    player.unmarkSkill(skill);
+                },
+                trigger: {
+                    global: ["die"],
+                },
+                forceDie: true,
+                firstDo: true,
+                charlotte: true,
+                popup: false,
+                nopop: true,
+                silent: true,
+                forced:true,
+                filter(event, player) {
+                    /**@type {Player[]} */
+                    const allPlayers = game.players.filter(Boolean);
+                    const hasHuilingSkills = allPlayers.filter(o => o.hasSkill("waterhuiling", null, null, false));
+                    return !hasHuilingSkills.length || event.player === player;
+                },
+                async content(event, trigger, player) {
+                    await player.removeSkill("waterhuiling_tag");
+                },
+                sub: true,
+                sourceSkill: "waterhuiling",
+                "_priority": Infinity,
             },
         },
         "_priority":0,
