@@ -1987,248 +1987,198 @@ export const TAF_wuSkills = {
     },
     watertaji:{
         audio:"ext:银竹离火/audio/character/skill:4",
-        mod: {
-            aiOrder:function (player, card, num) {
-                const setsuits = ['spade', 'heart', 'club', 'diamond'];
-                const usedsuits = player.watertaji_usedsuits || [];
-                const unusedsuits = setsuits.filter(suit => !usedsuits.includes(suit));
-                if (!unusedsuits || unusedsuits.length === 0) return;
-                const cards = player.getCards('h');
-                if (!cards || cards.length === 0) return;
-                if (!cards.includes(card)) return num;
-                for (let suit of unusedsuits) {
-                    const canRecasts = player.getCards('h').filter(card => get.suit(card) === suit && player.canRecast(card));
-                    if (canRecasts.length <= 1) {
-                        if (get.suit(card) === suit) return num;
-                    } else {
-                        const shouyi = Math.min(canRecasts.length, unusedsuits.length);
-                        if (get.suit(card) === suit) return num * (shouyi + 1);
-                    }
-                }
-            },
-        },
         mark: true,
         marktext: "<font color= #EE9A00>踏寂</font>",
         intro: {
             name:"<font color= #EE9A00>踏寂</font>",
             onunmark: true,
-            mark:function(dialog, storage, player) {
-                let result = "已使用的花色：";
-                const usedsuits = player.watertaji_usedsuits || [];
-                if (usedsuits.length > 0) {
-                    result += usedsuits.map(suit => get.translation(suit)).join('、');
-                } else {
-                    result += "无";
-                }
-                dialog.addText(result);
+            content:(storage = [], player) => {
+                const usedSuits = player.storage[`watertaji`] || [];
+                return `已记录的花色：${usedSuits.map(suit => get.translation(suit)).join('、')}。`;
             },
             markcount:function(storage, player) {
-                const usedsuits = player.watertaji_usedsuits || [];
-                let num = 0;
-                if (usedsuits.length > 0) {
-                    num = usedsuits.length;
+                const usedSuits = player.storage[`watertaji`] || [];
+                return `${usedSuits.map(suit => get.translation(suit))}`;
+            },
+        },
+        init: async function (player, skill) {
+            if(!player.storage[skill]) player.storage[skill] = [];
+        },
+        onremove: async function (player, skill) {
+            delete player.storage[skill];
+        },
+        mod: {
+            aiOrder:function (player, card, num) {
+                const setSuits = ["spade", "heart", "club", "diamond"];
+                const suit = get.suit(card, player);
+                if(!suit || !setSuits.includes(suit)) return num;
+                const cards = player.getCards('hes');
+                if(!cards.includes(card)) return num;
+                const usedSuits = player.storage[`watertaji`] || [];
+                const unUsed = setSuits.filter(suit => !usedSuits.includes(suit));
+                if(unUsed.length <= 1) return num;
+                if(!unUsed.includes(suit)) return num;
+                const orderList = cards.map(card => extGet.originalOrder(card, player));
+                const max = Math.max(...orderList);
+                const addMap = {};
+                for(const s of unUsed) {
+                    const canRecasts = player.getCards('h', card => get.suit(card, player) === s && player.canRecast(card));
+                    if(canRecasts.length > 1) {
+                        const recastNum = Math.min(canRecasts.length - 1, unUsed.length - 1);
+                        if(recastNum > 0) {
+                            addMap[s] = recastNum;
+                        }
+                    }
                 }
-                return num;
+                const addList = Object.keys(addMap);
+                if(!addList.length || !addList.includes(suit)) return num;
+                const sorted = addList.sort((a, b) => {
+                    if(addMap[a] !== addMap[b]) return addMap[b] - addMap[a];
+                    const cards_a = cards.filter(card=> get.suit(card, player) === a);
+                    const cards_b = cards.filter(card=> get.suit(card, player) === b);
+                    const max_a = Math.max(...cards_a.map(card => extGet.originalOrder(card, player)));
+                    const max_b = Math.max(...cards_b.map(card => extGet.originalOrder(card, player)));
+                    if(max_a !== max_b) return max_b - max_a;
+                    return cards_b.length - cards_a.length;
+                });
+                const reverse = sorted.reverse();
+                const suitIndex = reverse.indexOf(suit);
+                return max + suitIndex + 1;
             },
         },
         trigger:{
             player:["useCardAfter","respondAfter"],
-            global: ["phaseEnd"],
         },
         locked:false,
-        changeGroup:['wu','shen'],
-        categories(skill, player) {
-            const changeGroup = lib.skill[skill].changeGroup;
-            if(Array.isArray(changeGroup) && changeGroup.length === 2) {
-                return ['势力转换技'];
-            } else {
-                return [];
+        forced:true,
+        filter:(event, player) => {
+            const setSuits = ["spade", "heart", "club", "diamond"];
+            const suit = get.suit(event.card, player);
+            if(!setSuits.includes(suit)) return false;
+            if(!(`watertaji` in player.storage) || !Array.isArray(player.storage[`watertaji`])) player.storage[`watertaji`] = [];
+            const usedSuits = player.storage[`watertaji`];
+            return !usedSuits.includes(suit);
+        },
+        logTarget:(event, player) => {
+            const result = [];
+            /**@type {Player[]} */
+            const targets = event.targets || [];
+            if(targets && targets.length === 1 && !targets[0].isLinked()) {
+                result.push(targets[0]);
             }
-        },
-        async init (player, skill) {
-            if (!player.watertaji_usedsuits) player.watertaji_usedsuits = [];
-            await game.changeGroupSkill(player, skill);
-        },
-        async onremove(player, skill) {
-            await game.removeGroupSkill(player, skill);
-        },
-        changeSkins: function (player, id) {
-            const names = ["water_sunhanhua", "water_sunhanhua1", "water_sunhanhua2", "water_sunhanhua3"];
-            if (!game.getExtensionConfig('银竹离火', "TAFset_skinschange")) return;
-            const skinsID = player.checkSkins();
-            if (!names.includes(skinsID)) return;
-            if (id === 0) player.changeSkins(0);
-            else if (id === 1) player.changeSkins(1);
-            else if (id === 2) player.changeSkins(2);
-            else if (id === 3) player.changeSkins(3);
-        },
-        filter:function (event, player, name) {
-            if(name == "phaseEnd") {
-                return player.watertaji_usedsuits && player.watertaji_usedsuits.length > 3;
-            } else {
-                const setsuits = ['spade', 'heart', 'club', 'diamond'];
-                const cardsuit = get.suit(event.card);
-                if (!cardsuit || !setsuits.includes(cardsuit)) return false;
-                const usedsuits = player.watertaji_usedsuits || [];
-                if (usedsuits.includes(cardsuit)) return false;
-                return true;
-            }
-        },
-        async cost(event, trigger, player) {
-            const time = event.triggername;
-            const map = { bool:false, targets:[], choice: 0 };
-            if (time == "phaseEnd") {
-                map.bool = true;
-                map.choice = 0;
-                map.targets = [player];
-            } else { 
-                if (!player.watertaji_usedsuits) player.watertaji_usedsuits = [];
-                const suit = get.suit(trigger.card);
-                const usedsuits = player.watertaji_usedsuits || [];
-                const setsuits = ['spade', 'heart', 'club', 'diamond'];
-                const step1 = async function () { 
-                    if (trigger.targets && trigger.targets.length == 1 && !trigger.targets[0].isLinked()) {
-                        await trigger.targets[0].link(true);
+            const suit = get.suit(event.card, player);
+            const setSuits = ["spade", "heart", "club", "diamond"];
+            const usedSuits = player.storage[`watertaji`] || [];
+            if(!usedSuits.includes(suit)) {
+                const allUsed = [... new Set(usedSuits.concat([suit]))]
+                const unUsed = setSuits.filter(suit => !allUsed.includes(suit));
+                if(unUsed.length > 0) {
+                    const canRecasts = player.getCards('h', card => get.suit(card, player) === suit && player.canRecast(card));
+                    if(canRecasts.length > 0) {
+                        result.unshift(player);
                     }
-                };
-                const step2 = async function () {
-                    const canRecasts = player.getCards('h').filter(card => get.suit(card) === suit && player.canRecast(card));
-                    if (canRecasts && canRecasts.length > 0) {
-                        const unusedsuits = setsuits.filter(suit => !usedsuits.includes(suit));
-                        const recastnum = Math.min(canRecasts.length, unusedsuits.length);
-                        if (recastnum > 0) {
-                            const recastcards = canRecasts.slice().sort(() => 0.5 - Math.random()).slice(0, recastnum);
-                            await player.recast(recastcards);
-                        }
-                    }
-                };
-                await step1();
-                await step2();
-                const step3 = async function () {
-                    if (!player.watertaji_usedsuits.includes(suit)) player.watertaji_usedsuits.push(suit);
-                    player.when({ global:["phaseAfter"] }).filter((event2, player2, name2) => {
-                        return true;
-                    }).step(async (event2, trigger2, player2) => {
-                        player2.watertaji_usedsuits = [];
-                        const changeSkins = get.info('watertaji').changeSkins;
-                        const skinsID = player2.checkSkins();
-                        if (skinsID !== "water_sunhanhua" && player.name === "water_sunhanhua") changeSkins(player, 0);
-                        if(player2.hasSkill("watertaji",null,null,false)) player2.markSkill("watertaji");
-                        await player2.removeSkill(event2.name);
-                    });
-                    const choice = player.watertaji_usedsuits.length;
-                    if (choice === 1) {
-                        const result = await player.chooseBool(setColor("〖踏寂〗：是否摸一张牌？")).set('ai', function(bool) {
-                            return true;
-                        }).forResult();
-                        if (result.bool) {
-                            map.bool = true;
-                            map.choice = 1;
-                            map.targets = [player];
-                        }
-                    } else {
-                        let prompt = "〖踏寂〗：", choosenum = 1;
-                        switch(choice) {
-                            case 2:
-                                prompt += "是否令一名角色弃置一张牌？";
-                                choosenum = 1;
-                                break;
-                            case 3:
-                                prompt += "是否令至多两名角色各摸一张牌？";
-                                choosenum = 2;
-                                break;
-                            case 4:
-                                prompt += "是否选择至多三名角色视为对其使用一张「万箭齐发」？";
-                                choosenum = 3;
-                                break;
-                            default:
-                                return;
-                        }
-                        const result = await player.chooseTarget(setColor(prompt), [1, choosenum], (card, player, target) => {
-                            switch(choice) {
-                                case 2: return target.countCards('he') > 0;
-                                case 3: return game.players.filter(Boolean).length > 0;
-                                case 4:
-                                    const targets = game.players.filter(Boolean);
-                                    const useWanJian = targets.filter(target => player.canUse("wanjian", target ,false ,false));
-                                    return useWanJian.length > 0;
-                                default: return false;
-                            }
-                        }).set('ai', (target) => {
-                            switch(choice) {
-                                case 2: return get.attitude(player, target) < 2;
-                                case 3: return get.attitude(player, target) >= 2;
-                                case 4:
-                                    const targets = game.players.filter(Boolean);
-                                    const useWanJian = targets.filter(target => player.canUse("wanjian", target ,false ,false));
-                                    const getUseValue = [];
-                                    for (const t of useWanJian) {
-                                        const Vcard = { name: "wanjian", nature: '', isCard: true };
-                                        const effect = get.effect(t, Vcard, player, player);
-                                        if (effect && effect > 0) getUseValue.push(t);
-                                    }
-                                    const chooseTargets = getUseValue.sort((a, b) => {
-                                        if (a.countCards('h') != b.countCards('h')) return a.countCards('h') - b.countCards('h');
-                                        return a.hp - b.hp;
-                                    }).slice(0, 3);
-                                    if (chooseTargets.includes(target)) return 1;
-                                    else return 0;
-                                default: return false;
-                            }
-                        }).forResult();
-                        if (result.bool) {
-                            map.bool = true;
-                            map.choice = choice;
-                            map.targets = result.targets;
-                        }
-                    }
-                };
-                await step3();
-            }
-            if (map.bool) {
-                event.result = {
-                    bool: true,
-                    targets: map.targets,//log日志
-                    cost_data: map,
-                };
-            }
-        },
-        async content(event, trigger, player) {
-            const time = event.triggername;
-            const changeSkins = get.info('watertaji').changeSkins;
-            const {bool, choice, targets} = event.cost_data;
-            if(!bool) return;
-            if (time == "phaseEnd") {
-                if (player.group !== 'wu') player.changeGroup("wu");
-                await player.loseHp();
-                await player.draw();
-            } else {
-                switch(choice) {
-                    case 1:
-                        await player.draw();
-                        break;
-                    case 2:
-                        changeSkins(player, 1);
-                        await targets[0].chooseToDiscard('he', true);
-                        break;
-                    case 3:
-                        changeSkins(player, 2);
-                        for (let target of targets) {
-                            await target.draw();
-                        }
-                        break;
-                    case 4:
-                        changeSkins(player, 3);
-                        if (player.group !== 'shen') player.changeGroup("shen");
-                        await player.recover();
-                        await player.chooseToDiscard(1, 'he', true);
-                        await player.useCard({ name: "wanjian" }, targets, false);
-                        if(player.hasSkill('waterqinghuang',null,null,false)) {
-                            player.removeDisSkills('waterqinghuang');
-                        }
-                        break;
                 }
             }
+            return result;
+        },
+        line:`green`,
+        async content(event, trigger, player) {
+            if(!(`watertaji` in player.storage) || !Array.isArray(player.storage[`watertaji`])) player.storage[`watertaji`] = [];
+            const suit = get.suit(trigger.card, player);
+            player.storage[`watertaji`].push(suit);
+            player.when({global:['phaseAfter']}).assign({ firstDo: true }).filter((event2, player2, name2) => {
+                return true;
+            }).step(async (event2, trigger2, player2) => {
+                player2.storage[`watertaji`] = [];
+                if(player2.hasSkill('watertaji', null, null, false)) {
+                    player2.markSkill('watertaji');
+                }
+            });
+            const targets = trigger.targets || [];
+            if(targets && targets.length === 1 && !targets[0].isLinked()) {
+                await targets[0].link(true);
+            }
+            const setSuits = ["spade", "heart", "club", "diamond"];
+            const usedSuits = player.storage[`watertaji`];
+            const unUsed = setSuits.filter(suit => !usedSuits.includes(suit));
+            if(unUsed.length > 0) {
+                const canRecasts = player.getCards('h', card => get.suit(card, player) === suit && player.canRecast(card));
+                if(canRecasts.length > 0) {
+                    const recastNum = Math.min(canRecasts.length, unUsed.length);
+                    const recastCards = extFunction.fyShuffle(canRecasts).slice(0, recastNum);
+                    await player.recast(recastCards);
+                }
+            }
+            const usedNum = usedSuits.length;
+            switch(usedNum){
+                case 1:
+                    await player.draw();
+                    break;
+                case 2:
+                    const canDis = player.getDiscardableCards(player,'he');
+                    if(!canDis.length) break;
+                    await player.chooseToDiscard(1, 'he', true, (card) => {
+                        return canDis.includes(card)
+                    }).set('ai', (card) => {
+                        const sortEd = canDis.sort((a, b) => get.value(a, player) - get.value(b, player));
+                        let valueCards = [];
+                        for(const card of sortEd) {
+                            if(player.canSaveCard(card, player)) continue;
+                            valueCards.push(card);
+                            break;
+                        }
+                        if(valueCards.length) {
+                            return valueCards.includes(card) ? 1 : 0;
+                        } else {
+                            return sortEd.slice(0, 1).includes(card) ? 1 : 0;
+                        }
+                    });
+                    break;
+                case 3:
+                    const allCards = extGet.cardsForm();
+                    if(!allCards.length) break;
+                    const targets = game.filterPlayer(o => o.isIn());
+                    if(!targets.length) break;
+                    const choosenum = Math.min(targets.length, 2);
+                    const prompt = setColor(`〖踏寂〗：请选择至多${choosenum}个目标，令每个目标摸一张牌。`);
+                    const result = await player.chooseTarget(setColor(prompt), [1, choosenum], true, (card, player, target) => {
+                        return targets.includes(target);
+                    }).set('ai', (target) => {
+                        const friends = player.getFriends_sorted(targets);
+                        if(friends.length) {
+                            const values = friends.slice(0, choosenum);
+                            return values.includes(target) ? 1 : 0;
+                        } else {
+                            if(targets.includes(player)) {
+                                if(player === target) return 1;
+                                else return 0;
+                            } else {
+                                const values = extFunction.fyShuffle(targets).slice(0, 1);
+                                return values.includes(target) ? 1 : 0;
+                            }
+                        }
+                    }).forResult();
+                    if (result.bool && result.targets && result.targets.length) {
+                        for(const target of result.targets.sortBySeat(player)) await target.draw();
+                    }
+                    break;
+                case 4:
+                    const wanjianjue = get.autoViewAs({
+                        name: "TAF_wanjianjue", 
+                        nature: 'thunder', 
+                        cards: [], 
+                        isCard: true,
+                        storage: { watertaji: true },
+                        watertaji: true,
+                    }, "unsure");
+                    if(game.hasPlayer(o => player.canUse(wanjianjue, o))) {
+                        await player.chooseUseTarget(wanjianjue, true, false);
+                    }
+                    if(player.hasSkill('waterqinghuang',null,null,false) && !player.hasSkill('waterqinghuang')) {
+                        await player.removeDisSkills('waterqinghuang');
+                    }
+                    break;
+            };
         },
         ai:{
             expose:0.3,
@@ -2244,109 +2194,77 @@ export const TAF_wuSkills = {
                     default: return false;
                 }
             },
-            effect: {
-                player:function (card, player, target) {
-                    if (get.tag(card, "recover") && get.attitude(player, target) < 2) return;
-                    if (get.tag(card, "damage") && get.attitude(player, target) >= 2) return;
-                    const setsuits = ['spade', 'heart', 'club', 'diamond'];
-                    const usedsuits = player.watertaji_usedsuits || [];
-                    const unusedsuits = setsuits.filter(suit => !usedsuits.includes(suit));
-                    if (!unusedsuits || unusedsuits.length === 0) return;
-                    const cards = player.getCards('h');
-                    if (!cards || cards.length === 0) return;
-                    for (let suit of unusedsuits) {
-                        const canRecasts = player.getCards('h').filter(card => get.suit(card) === suit && player.canRecast(card));
-                        if (canRecasts.length <= 1) {
-                            if (get.suit(card) === suit) return [1, 0];
-                        } else {
-                            if (get.suit(card) === suit) {
-                                let shouyi = Math.min(canRecasts.length, unusedsuits.length) + 0.5;
-                                return [1, shouyi];
-                            }
-                        }
-                    }
-                },
-            },
         },
         "_priority":0,
     },
     waterqinghuang:{
         audio:"ext:银竹离火/audio/character/skill:4",
+        init: async function (player, skill) {
+            if(!player.storage[skill+`_suits`]) player.storage[skill+`_suits`] = [];
+        },
+        onremove: async function (player, skill) {
+            delete player.storage[skill+`_suits`];
+        },
         trigger:{
-            player:"damageBefore",
+            player:["damageBegin"],
         },
         locked:false,
-        forced:true,
-        async init(player) {
-            if (!player.waterqinghuang_suits) player.waterqinghuang_suits = [];
-        },
-        filter:function (event, player, name) {
+        filter:(event, player) => {
             if (!event.card) return false;
-            if (!event.cards || event.cards.length === 0) return false;
             if (!event.num || event.num <= 0) return false;
-            const setsuits = ['spade', 'heart', 'club', 'diamond'];
-            const getsuits = [], SCards = [];
-            for(const card of event.cards) {
-                if(get.itemtype(card) === "card") {
-                    const suit = get.suit(card);
-                    if(suit && setsuits.includes(suit)) {
-                        SCards.push(card);
-                        if(getsuits.includes(suit)) continue;
-                        getsuits.push(suit);
-                    }
-                }
+            const setSuits = ["spade", "heart", "club", "diamond"];
+            let source = event.source;
+            if(!source || get.itemtype(source) !== `player`) {
+                source = false;
             }
-            const unINgetsuits = setsuits.filter(suit => !getsuits.includes(suit));
-            if(SCards.length === 0 || unINgetsuits.length === 0) return false;
-            /**@type {Array<Card>}*/
-            const allPileCards = player.getCardsform_new();
-            for (const card of allPileCards) {
-                const suit = get.suit(card);
-                if (suit && unINgetsuits.includes(suit)) return true;
-            }
-            return false;
+            const suit = get.suit(event.card, source);
+            return setSuits.includes(suit) && extGet.cardsForm().length > 0;
         },
-        async content(event, trigger, player) {
-            const { cards } = trigger;
-            const setsuits = ['spade', 'heart', 'club', 'diamond'];
-            const getsuits = [], SCards = [];
-            for(const card of cards) {
-                if(get.itemtype(card) === "card") {
-                    const suit = get.suit(card);
-                    if(suit && setsuits.includes(suit)) {
-                        if(getsuits.includes(suit)) continue;
-                        getsuits.push(suit);
-                    }
-                }
-            }
-            const unINgetsuits = setsuits.filter(suit => !getsuits.includes(suit));
-            /**@type {Array<Card>}*/
-            const allPileCards = player.getCardsform_new();
-            const gainCards = [], selectedSuits = new Set();
-            for (const card of allPileCards) {
-                const suit = get.suit(card);
-                if (suit && unINgetsuits.includes(suit) && !selectedSuits.has(suit)) {
-                    gainCards.push(card);
-                    selectedSuits.add(suit);
-                }
-                if (gainCards.length >= unINgetsuits.length) break;
-            }
-            if (gainCards.length > 0) {
-                await player.gain(gainCards, "gain2");
-                const result = await player.judge((card) => {
-                    const suitValues = { 'spade': 10, 'heart': -5, 'club': 1, 'diamond': -3 };
-                    return suitValues[get.suit(card)];
+        async cost(event, trigger, player) {
+            const prompt = setColor(`〖清荒〗：是否进行判定并获得判定牌？`);
+            const result = await player.chooseBool(prompt).set('ai', () => true).forResult();
+            if(result.bool) {
+                const judgeResult = await player.judge(`waterqinghuang`, (card) => {
+                    const suitValues = { 'spade': 1, 'heart': -5, 'club': -1, 'diamond': -3 };
+                    return suitValues[get.suit(card, false)];
                 }).forResult();
-                const card = result.card;
-                if (card) {
-                    const suit = get.suit(card);
-                    if(suit && setsuits.includes(suit)) {
-                        if (!player.waterqinghuang_suits) player.waterqinghuang_suits = [];
-                        if (!player.waterqinghuang_suits.includes(suit)) player.waterqinghuang_suits.push(suit);
-                        if (!player.hasSkill('waterqinghuang_suits',null,null,false)) player.addTempSkill('waterqinghuang_suits', { global: 'roundStart' });
-                        if (suit !== 'spade') player.tempDisSkills('waterqinghuang', { global: 'roundStart' });
+                const card = judgeResult.card;
+                const suit = judgeResult.suit;
+                let targets = [];
+                if(trigger.source && get.itemtype(trigger.source) === `player`) targets = [trigger.source];
+                event.result = { 
+                    bool:true, 
+                    cards:[card], 
+                    targets:targets,
+                    cost_data:{
+                        cards:[card], 
+                        targets:targets,
+                        suit:suit,
                     }
+                };
+            }
+        },
+        line:`green`,
+        async content(event, trigger, player) {
+            const { cards, targets, suit } = event.cost_data;
+            if(cards && cards.length) {
+                await player.gain(cards, 'gain2');
+            }
+            const setSuits = ["spade", "heart", "club", "diamond"];
+            if(suit && setSuits.includes(suit)) {
+                if (!player.hasSkill('waterqinghuang_suits',null,null,false)) {
+                    await player.addSkill('waterqinghuang_suits');
                 }
+                if(!(`waterqinghuang_suits` in player.storage) || !Array.isArray(player.storage[`waterqinghuang_suits`])) {
+                    player.storage[`waterqinghuang_suits`] = [];
+                }
+                if(!player.storage[`waterqinghuang_suits`].includes(suit)) {
+                    player.storage[`waterqinghuang_suits`].push(suit);
+                    player.markSkill('waterqinghuang_suits');
+                }
+            }
+            if(!suit || suit !== 'spade') {
+                await player.tempDisSkills('waterqinghuang', { global: 'roundEnd' });
             }
         },
         ai:{
@@ -2363,25 +2281,10 @@ export const TAF_wuSkills = {
             effect:{
                 target: function (card, player, target) {
                     if (get.tag(card, "damage")) {
-                        if (!target.hasFriend()) return;
-                        if (player.hasSkillTag("jueqing", false, target)) return [1, -2];
-                        if(card && card.cards && card.cards.length > 0) {
-                            const setsuits = ['spade', 'heart', 'club', 'diamond'];
-                            const getsuits = [], SCards = [];
-                            for(const c of card.cards) {
-                                if(get.itemtype(c) === "card") {
-                                    const suit = get.suit(c);
-                                    if(suit && setsuits.includes(suit)) {
-                                        SCards.push(c);
-                                        if(getsuits.includes(suit)) continue;
-                                        getsuits.push(suit);
-                                    }
-                                }
-                            }
-                            const unINgetsuits = setsuits.filter(suit => !getsuits.includes(suit));
-                            if(target.getAliveBool()) return [1, unINgetsuits.length];
-                            return [1,-2];
-                        }
+                        const setsuits = ['spade', 'heart', 'club', 'diamond'];
+                        const suit = get.suit(card, player);
+                        if(!setsuits.includes(suit)) return;
+                        if(target.getAliveBool()) return [1, 1];
                     }
                 },
             },
@@ -2390,50 +2293,56 @@ export const TAF_wuSkills = {
             suits:{
                 mark:true,
                 marktext:"<font color= #48D1CC>荒</font>",
-                async init(player, skill) {
-                    if (!player.waterqinghuang_suits) player.waterqinghuang_suits = [];
-                    player.markSkill(skill);
-                },
-                async onremove(player, skill) {
-                    player.waterqinghuang_suits = [];
-                    player.unmarkSkill(skill);
-                },
                 intro: {
                     name:"<font color= #48D1CC>清荒</font>",
                     onunmark: true,
-                    mark:function(dialog, storage, player) {
-                        let result1 = "视为桃的花色为：", result2 = "视为酒的花色为：";
-                        /**@type {Array<string>}*/
-                        const marksuits = player.waterqinghuang_suits || [];
-                        if (marksuits.length > 0) {
-                            const tao = marksuits.filter(suit => suit === 'spade');
-                            const jiu = marksuits.filter(suit => suit !== 'spade');
-                            result1 += tao.length > 0 ? tao.map(suit => get.translation(suit)).join('、')  + "。" : "无。";
-                            result2 += jiu.length > 0 ? jiu.map(suit => get.translation(suit)).join('、')  + "。" : "无。";
+                    content:(storage = [], player) => {
+                        const suits = player.storage[`waterqinghuang_suits`] || [];
+                        const spades = suits.filter(suit => suit === 'spade');
+                        const others = suits.filter(suit => suit !== 'spade');
+                        let start1 = `视为桃的花色为：`;
+                        let start2 = `视为酒的花色为：`;
+                        const end = `。`;
+                        if(spades.length) {
+                            start1 += spades.map(suit => get.translation(suit)).join('、');
                         }
-                        const result = result1 +"<br>"+ result2;
-                        dialog.addText(result);
+                        if(others.length) {
+                            start2 += others.map(suit => get.translation(suit)).join('、');
+                        }
+                        start1 += end;
+                        start2 += end;
+                        return setColor(`${start1}<br>${start2}`);
                     },
                     markcount:function(storage, player) {
-                        const marksuits = player.waterqinghuang_suits || [];
-                        return marksuits.length;
+                        const suits = player.storage[`waterqinghuang_suits`] || [];
+                        return suits.length;
                     },
+                },
+                async init(player, skill) {
+                    if(!(`waterqinghuang_suits` in player.storage) || !Array.isArray(player.storage[`waterqinghuang_suits`])) {
+                        player.storage[`waterqinghuang_suits`] = [];
+                    }
+                    player.markSkill(skill);
+                },
+                async onremove(player, skill) {
+                    player.storage[`waterqinghuang_suits`] = [];
+                    player.unmarkSkill(skill);
                 },
                 mod:{
                     cardname:function (card, player, name) {
-                        const marksuits = player.waterqinghuang_suits || [];
-                        if (!marksuits || marksuits.length === 0) return;
-                        for (const suit of marksuits) {
+                        const suits = player.storage[`waterqinghuang_suits`] || [];
+                        if (!suits || suits.length === 0) return;
+                        for (const suit of suits) {
                             if (suit === 'spade') {
-                                if(get.suit(card) === suit) return "tao";
+                                if(get.suit(card, player) === suit) return "tao";
                             } else {
-                                if(get.suit(card) === suit) return "jiu";
+                                if(get.suit(card, player) === suit) return "jiu";
                             }
                         }
                     },
                 },
                 trigger:{
-                    global:"roundStart",
+                    global:["roundEnd"],
                 },
                 firstDo: true,
                 charlotte: true,
