@@ -236,7 +236,7 @@ import {
  * @property {function(GameEvent):void} [onChooseToRespond] - 在chooseToRespond时使用，前置执行当前chooseToRespond事件player所有的技能该接口；【v1.9.106】
  * @property {number|Select|function():number|Select} [selectCard] - 需要选择多少张牌才能发动。-1时，选择所有牌,否则就是指定数量的牌；数组时就是选择牌数的区间
  * @property {number|Select|function():number|Select} [selectTarget] - 需要选择多少个目标才能发动。为-1时，选择全部人；为数组时，这个数组就是选择目标数的区间
- * @property {boolean|CardBaseUIData|((card: Card, player: Player) => boolean)} [filterCard] - 选择的牌需要满足的条件。可以使用键值对的简便写法，也可以使用函数返回值（推荐），直接填true则优先过滤可使用的卡牌
+ * @property {boolean|CardBaseUIData|((card: Card, player: Player, event: GameEvent|undefined) => boolean)} [filterCard] - 选择的牌需要满足的条件。可以使用键值对的简便写法，也可以使用函数返回值（推荐），直接填true则优先过滤可使用的卡牌
  * @property {boolean} [ignoreMod] - 是否使用mod检测（取值true）。在event.backup使用，当info.viewAs有值的时候（即该技能为视为技），不设置filterCard时默认设置一个cardEnabled2的mod检测
  * @property {((card: Card, player: Player, target: Player) => boolean) | boolean} [filterTarget] - 选择的目标需要满足的条件
  * @property {string} [position] - 指定位置：'h'：手牌区, 'e'：装备区, 'j'：判定区
