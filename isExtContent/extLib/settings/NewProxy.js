@@ -134,8 +134,8 @@ const NewProxy = {
                         });
                     };
                     for(const target of targets) {
-                        if(canbShownTarget(target) && target.isUnderControl(true)) return true;
-                        if(canbShownPlayer(target) && target.isUnderControl(true)) return true;
+                        if(canbShownTarget(target) && target.isUnderControl(true, target)) return true;
+                        if(canbShownPlayer(target) && target.isUnderControl(true, target)) return true;
                     }
                     return result;
                 }
