@@ -2172,7 +2172,27 @@ const otherSkills = {
                     if(changeFilter()) {
                         game.deleteFakeCards(tagCards);
                         const newCards = game.createFakeCards(cards);
-                        player.directgains(newCards, null, "TAF_suijiyingbian_tag");
+                        const shwonCards = newCards.filter(card => {
+                            const id = card._cardid;
+                            const cardx = cards.find(cardx => cardx.cardid == id);
+                            if(cardx) {
+                                const owner = get.owner(cardx);
+                                if(owner && get.itemtype(owner) == "player") {
+                                    if(player.isUnderControl(true, owner) || player.hasSkillTag("viewHandcard", null, owner, true)) {
+                                        return true;
+                                    }
+                                }
+                                return get.is.shownCard(cardx);
+                            }
+                            return false;
+                        });
+                        if(shwonCards.length) {
+                            player.directgains(shwonCards, null, "TAF_suijiyingbian_tag");
+                        }
+                        const unshwonCards = newCards.filter(card => !shwonCards.includes(card));
+                        if(unshwonCards.length) {
+                            player.directgains(unshwonCards, null, ["TAF_suijiyingbian_tag", "yzlh_turnedover2"]);
+                        }
                         const nowTagCards = player.getCards("s", card => card.hasGaintag("TAF_suijiyingbian_tag"));
                         for(const card of nowTagCards) {
                             const id = card._cardid;
