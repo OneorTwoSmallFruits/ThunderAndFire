@@ -264,32 +264,6 @@ const yzlhdynamicTranslate_one = {
             end = "。";
         return `${start}阳：${yang}；阴：${yin}${end}`;
     },
-    watertaji(player) {//踏寂
-        const list = player.watertaji_usedsuits || [];
-        let prompt1 = "你摸一张牌";
-        let prompt2 = "令一名角色弃置一张牌";
-        let prompt3 = "令至多两名角色各摸一张牌";
-        let prompt4 = "暂时切换至〖神〗回复一点体力弃一张牌「复原反向执行」，并视为对至多三名角色使用一张「万箭齐发」，然后重置〖清荒〗";
-        if (list && Array.isArray(player.watertaji_usedsuits)) {
-            if(list.length === 0) {
-                prompt1 = `<span class=firetext>${prompt1}</span>`;
-            } else if(list.length === 1) {
-                prompt2 = `<span class=firetext>${prompt2}</span>`;
-            } else if(list.length === 2) {
-                prompt3 = `<span class=firetext>${prompt3}</span>`;
-            } else if(list.length >= 3) {
-                prompt4 = `<span class=bluetext>${prompt4}</span>`;
-            }
-            const start1 = `${get.poptip('changeGroupSkill')}「吴丨神」：<br>　　当你使用或打出卡牌后，每回合每种花色限一次，`,
-                start2 = setColor("「若此牌的目标数为一且目标未横置则横置此牌目标丨若有此花色手牌则随机重铸至多未记录花色数张牌」，然后记录此花色，已记录花色数等于："),
-                end = "。";
-            return `${start1}${start2}1.${prompt1}；2.${prompt2}；3.${prompt3}；4.${prompt4}${end}`;
-        } else {
-            const start1 = `${get.poptip('changeGroupSkill')}「吴丨神」：<br>　　当你使用或打出卡牌后，每回合每种花色限一次，`,
-                end =  setColor("「若此牌的目标数为一且目标未横置则横置此牌目标丨若有此花色手牌则随机重铸至多未记录花色数张牌」，然后记录此花色，已记录花色数等于：1.你摸一张牌；2.令一名角色弃置一张牌；3.令至多两名角色各摸一张牌；4.暂时切换至〖神〗回复一点体力弃一张牌「复原反向执行」，并视为对至多三名角色使用一张「万箭齐发」，然后重置〖清荒〗。");
-            return `${start1}${end}`;
-        }
-    },
     icefalu(player) {//法箓
         //转换技：<br>　　每轮每种花色限一次，你可将一张牌当作任意一张〖法箓锦囊〗使用或打出，并随机观看牌堆中不同颜色至多各两张牌：阳，将红/黑色牌以任意顺序置于牌堆顶/底；阴，将黑/红色牌以任意顺序置于牌堆顶/底。以此法放置的牌称为「法箓」，然后〖法箓锦囊〗进入下一循环组。
         const ZQY_compete = lib.config.extension_银竹离火_TAFset_TAF_ZQY_compete;
