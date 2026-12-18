@@ -120,7 +120,21 @@ class yzlhCard {
                                 if (!player || !player.node || !player.node.handcards1) return;
                                 const yzlhCardMod = (card) => {
                                     if(get.itemtype(card) === 'card' && card.isTurnedOver()) {
-                                        return ["背置", "此牌已翻面，不可查看"];
+                                        let owner = get.owner(card);
+                                        if(card.isFake && card._cardid && typeof card._cardid === "string") {
+                                            const hesjx = extGet.cardsForm('hesjx');
+                                            if(hesjx.length) {
+                                                const cardx = hesjx.find((cardx) => cardx.cardid === card._cardid);
+                                                if(cardx) {
+                                                    owner = get.owner(cardx);
+                                                }
+                                            }
+                                        }
+                                        if(owner && get.itemtype(owner) === 'player') {
+                                            const text = extFunction.setColor(`来源：「${get.translation(owner)}」`)
+                                            return ["背置", `此牌已翻面，不可查看；<br><small>${text}。</small>`];
+                                        }
+                                        return ["背置", "此牌已翻面，不可查看。"];
                                     }
                                 };
                                 player.node.handcards1.cardMod ??= {};
