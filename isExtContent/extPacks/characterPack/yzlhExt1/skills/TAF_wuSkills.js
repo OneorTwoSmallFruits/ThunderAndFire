@@ -2018,8 +2018,6 @@ export const TAF_wuSkills = {
                 const unUsed = setSuits.filter(suit => !usedSuits.includes(suit));
                 if(unUsed.length <= 1) return num;
                 if(!unUsed.includes(suit)) return num;
-                const orderList = cards.map(card => extGet.originalOrder(card, player));
-                const max = Math.max(...orderList);
                 const addMap = {};
                 for(const s of unUsed) {
                     const canRecasts = player.getCards('h', card => get.suit(card, player) === s && player.canRecast(card));
@@ -2031,19 +2029,26 @@ export const TAF_wuSkills = {
                     }
                 }
                 const addList = Object.keys(addMap);
-                if(!addList.length || !addList.includes(suit)) return num;
-                const sorted = addList.sort((a, b) => {
-                    if(addMap[a] !== addMap[b]) return addMap[b] - addMap[a];
-                    const cards_a = cards.filter(card=> get.suit(card, player) === a);
-                    const cards_b = cards.filter(card=> get.suit(card, player) === b);
-                    const max_a = Math.max(...cards_a.map(card => extGet.originalOrder(card, player)));
-                    const max_b = Math.max(...cards_b.map(card => extGet.originalOrder(card, player)));
-                    if(max_a !== max_b) return max_b - max_a;
-                    return cards_b.length - cards_a.length;
-                });
-                const reverse = sorted.reverse();
-                const suitIndex = reverse.indexOf(suit);
-                return max + suitIndex + 1;
+                const tagCards = player.getCards("s", card => card.hasGaintag("waterhuiling_tag"));
+                if(!addList.length || !addList.includes(suit)) {
+                    if(tagCards.includes(card)) return num + 0.125;
+                    else return num;
+                } else {
+                    const sorted = addList.sort((a, b) => {
+                        if(addMap[a] !== addMap[b]) return addMap[b] - addMap[a];
+                        const cards_a = cards.filter(card=> get.suit(card, player) === a);
+                        const cards_b = cards.filter(card=> get.suit(card, player) === b);
+                        const max_a = Math.max(...cards_a.map(card => extGet.originalOrder(card, player)));
+                        const max_b = Math.max(...cards_b.map(card => extGet.originalOrder(card, player)));
+                        if(max_a !== max_b) return max_b - max_a;
+                        return cards_b.length - cards_a.length;
+                    });
+                    const suitIndex = sorted.reverse().indexOf(suit);
+                    const orderList = cards.map(card => extGet.originalOrder(card, player));
+                    const max = Math.max(...orderList);
+                    const addlx = tagCards.includes(card) ? 0.125 : 0;
+                    return max + suitIndex + 1 + addlx;
+                }
             },
         },
         trigger:{
