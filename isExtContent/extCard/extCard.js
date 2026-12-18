@@ -72,12 +72,15 @@ class yzlhCard {
                 }
                 return originalCard(item, ...args);
             };
+            /** 
+             * 只需关注originalCard函数此函数不符合逻辑
             ui2.create.buttonPresets.blank = (item, ...args) => {
                 if (get.itemtype(item) ==='card' && !item.isTurnedOver()) {
                     return originalCard(item, ...args);
                 }
                 return originalBlank(item, ...args);
             };
+            */
             const originalCopy = lib2.element.Card.prototype.copy;
             lib2.element.Card.prototype.copy = function(...args) {
                 const node = originalCopy.apply(this, args);
