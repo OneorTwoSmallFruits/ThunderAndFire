@@ -1454,7 +1454,7 @@ class yzlhGet {
             });
             const hasPayer = get.itemtype(ofPlayer) === 'player';
             /**@type {Player[]}*/
-            let targets = game.players.filter(p => p.isIn());
+            let targets = game.players.concat(game.dead);
             targets = hasPayer ? targets.sortBySeat(ofPlayer) : targets.sortBySeat();
             if (isReverse) targets.reverse();
             for (const field of fields) {
