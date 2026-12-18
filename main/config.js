@@ -124,7 +124,12 @@ const block = {
         clear: true,
     },
     TAFset_ext_info_2: { 
-        name: "1.2　《银竹离火》命名由来",
+        name: "1.2　<a href=\"https://github.com/OneorTwoSmallFruits/ThunderAndFire\" target=\"_blank\" style=\"color: #00FFFF;\">点击前往《银竹离火》github仓库下载最新版本</a>",
+        frequent: true,
+        clear: true,
+    },
+    TAFset_ext_info_3: { 
+        name: "1.3　《银竹离火》命名由来",
         init: '1',
         intro: "命名由来",
         item: {
@@ -136,8 +141,8 @@ const block = {
         },
         frequent: true,
     },
-    TAFset_ext_info_3: { 
-        name: "1.3　《银竹离火》感谢名单",
+    TAFset_ext_info_4: { 
+        name: "1.4　《银竹离火》感谢名单",
         init: '1',
         intro: "感谢名单",
         item: {
