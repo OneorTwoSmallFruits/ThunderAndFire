@@ -1986,7 +1986,7 @@ export const TAF_wuSkills = {
         "_priority":0,
     },
     watertaji:{
-        audio:"ext:银竹离火/audio/character/skill:4",
+        audio:"ext:银竹离火/audio/character/skill:2",
         mark: true,
         marktext: "<font color= #EE9A00>踏寂</font>",
         intro: {
@@ -2203,7 +2203,7 @@ export const TAF_wuSkills = {
         "_priority":0,
     },
     waterqinghuang:{
-        audio:"ext:银竹离火/audio/character/skill:4",
+        audio:"ext:银竹离火/audio/character/skill:2",
         init: async function (player, skill) {
             if(!player.storage[skill+`_suits`]) player.storage[skill+`_suits`] = [];
         },
