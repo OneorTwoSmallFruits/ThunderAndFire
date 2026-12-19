@@ -521,7 +521,6 @@ const NewProxy = {
                 if(!translate) return;
                 for(const name in translate) {
                     if(name.endsWith('_info')) {
-                        const skillName = name.replace('_info','');
                         lib.translate[name] = translate[name].replace(
                             /<noname-poptip poptip = ([^>]+)><\/noname-poptip>/g,
                             (match, id) => extLib.yzlhSkillTips(id)
