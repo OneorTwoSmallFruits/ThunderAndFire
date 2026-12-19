@@ -593,5 +593,11 @@ import {
  * @property {yzlhMengjunMap} storage - 三位盟军角色储存信息映射表
  * @property {yzlhHulaoLevel} hulaoMap - 虎牢关：共三关
  */
+/**
+ * @typedef {Object} yzlhTips
+ * @property {string} [type] 类型
+ * @property {string} name 特殊名词
+ * @property {string} info 对应解释
+ */
 
 export {};
