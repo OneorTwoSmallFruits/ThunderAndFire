@@ -667,6 +667,7 @@ class HTMLyzlhTipsElement extends HTMLElement {
             game.closePoptipDialog();
             const dialog = get.poptipIntro(this.dialog, this.getAttribute("poptip") || "", e);
             extSkillTips.makePoptipDraggable(dialog);
+            dialog.style.zIndex = "99";//机智如我
             return dialog;
         });
     }
