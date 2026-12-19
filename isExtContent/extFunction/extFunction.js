@@ -1,6 +1,7 @@
 import { lib, game, ui, get, ai, _status } from "../../../../noname.js";
 import { Card, Character, GameEvent, Player, VCard} from '../../../../noname/library/element/index.js';
 import { extLib } from '../main.js';
+import { extSkillTips } from "../extLib/settings/yzlhSkillTips.js";
 class yzlhFunction {
     static name = "银竹离火";
     static version = "1.314";
@@ -329,19 +330,13 @@ class yzlhFunction {
         return extLib.yzlhSetColor(string);
     };
     /**
-     * 获取无名杀本体文本信息描述中的提示信息id数组
-     * @param {string} str 
+     * 获取技能描述文本中的提示信息id数组
+     * @param {string | Card | VCard | Player} item 
+     * @param {Player} [player] 
      * @returns {string[]}
      */
-    getPoptips(str) {
-        if(!str || typeof str !== "string") return [];
-        const poptips = [];
-        const regex = /<noname-poptip\s+poptip\s*=\s*([^>\s]+)><\/noname-poptip>/g;
-        let match;
-        while ((match = regex.exec(str)) !== null) {
-            poptips.push(match[1]);
-        }
-        return poptips;
+    getPoptips(item, player = false) {
+        return extSkillTips.getPoptipIds(item, player);
     };
     /**
      * 获取本扩展储存配置项的信息
