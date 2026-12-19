@@ -1051,7 +1051,7 @@ class yzlhGame {
             const text1 = get.plainText(text);
             if(blackList.some(str => text1.includes(str))) return true;
             const checkPoptips = (str, visited = new Set()) => {
-                const poptips = extFunction.getPoptips(str);
+                const poptips = extFunction.getPoptips(str,player);
                 for(const item of poptips) {
                     if(visited.has(item)) continue;
                     visited.add(item);
@@ -1309,7 +1309,7 @@ class yzlhGame {
             const text1 = get.plainText(text);
             if(text1.includes("杀")) return true;
             const checkPoptips = (str, visited = new Set()) => {
-                const poptips = extFunction.getPoptips(str);
+                const poptips = extFunction.getPoptips(str, player);
                 for(const item of poptips) {
                     if(visited.has(item)) continue;
                     visited.add(item);
@@ -1381,7 +1381,7 @@ class yzlhGame {
             const text1 = get.plainText(text);
             if(list.some(str => text1.includes(str))) return true;
             const checkPoptips = (str, visited = new Set()) => {
-                const poptips = extFunction.getPoptips(str);
+                const poptips = extFunction.getPoptips(str, player);
                 for(const item of poptips) {
                     if(visited.has(item)) continue;
                     visited.add(item);
@@ -1452,7 +1452,7 @@ class yzlhGame {
             const text1 = get.plainText(text);
             if(list.some(str => text1.includes(str))) return true;
             const checkPoptips = (str, visited = new Set()) => {
-                const poptips = extFunction.getPoptips(str);
+                const poptips = extFunction.getPoptips(str, player);
                 for(const item of poptips) {
                     if(visited.has(item)) continue;
                     visited.add(item);
