@@ -7,11 +7,13 @@ import { Card, Character, GameEvent, Player, VCard, Content } from '../../../../
 /** @typedef {import('./settings/extConfig.js').extSkin} extSkin */
 /** @typedef {import('./settings/extConfig.js').qhlySkin} qhlySkin */
 /** @typedef {import('./settings/extConfig.js').qhlySkill} qhlySkill */
+/** @typedef {import('./settings/extConfig.js').yzlhTips} yzlhTips */
 import createMenu from "./settings/createMenu.js";
 import skills from "./settings/skill.js";
 import ruleSkills from "./settings/ruleSkill.js";
 import { translate, dynamicTranslate } from "./settings/translate.js";
 import NewProxy from "./settings/NewProxy.js";
+import { yzlhSkillTips, extSkillTips } from "./settings/yzlhSkillTips.js";
 import { 
     sznJLGet, 
     sznJLWeaponsInfo, 
@@ -288,291 +290,21 @@ class yzlhLib {
             }
         });
     };
-    /**
-     * 为技能描述文本添加 HTML 颜色格式化标签
-     * @description 通过正则表达式匹配特定文本模式，为技能描述中的关键词、限制条件、花色符号等
-     *              添加对应的 HTML 颜色标签，用于在游戏界面中高亮显示重要信息
-     * @param {string} string - 需要格式化的原始技能描述文本
-     */
-    yzlhSetColor(string) {
-        if(!string || typeof string !=='string') return '';
-
-        // ========== 第零步：提取并保护已有的 HTML 样式 ==========
-        const preservedContent = [];
-        const htmlTagRegex = /<font[^\u003e]*>[^\u003c]*<\/font>/gi;
-        
-        string = string.replace(htmlTagRegex, (match) => {
-            const index = preservedContent.length;
-            preservedContent.push(match);
-            return `{{PRESERVED_${index}}}`;
-        });
-
-        const escapeRegex = (str) => {
-            const specialChars = ['.', '*', '+', '?', '^', '$', '{', '}', '(', ')', '|', '[', ']', '\\\\'];
-            let result = str;
-            for (const char of specialChars) {
-                result = result.split(char).join('\\\\' + char);
-            }
-            return result;
-        };
-
-        // 存储所有已处理的区域 {start, end}
-        const processedRanges = [];
-
-        // ========== 第一步：处理特殊格式标签 ==========
-        let result = string;
-
-        // 1. 处理 〖...〗 格式 - #0088CC
-        const bracketsRegex = /〖([\u4e00-\u9fa5a-zA-Z0-9]+)〗/g;
-        result = result.replace(bracketsRegex, (match, content, offset) => {
-            processedRanges.push({ start: offset, end: offset + match.length });
-            return `〖<font color= #0088CC><b>${content}</b></font>〗`;
-        });
-
-        // 2. 处理 「.../...」 格式（含斜杠） - #EE9A00
-        const slashRegex = /「([\u4e00-\u9fa50-9]+(?:\/[\u4e00-\u9fa50-9]+)+)」/g;
-        result = result.replace(slashRegex, (match, content, offset) => {
-            // 检查是否已被处理
-            const isProcessed = processedRanges.some(r => offset >= r.start && offset < r.end);
-            if (isProcessed) return match;
-            
-            processedRanges.push({ start: offset, end: offset + match.length });
-            const parts = content.split('/');
-            const formattedParts = parts.map(part => `<font color= #EE9A00><b>${part}</b></font>`);
-            return `「${formattedParts.join('/')}」`;
-        });
-
-        // 3. 处理 「...丨...」 格式（含竖线） - #0088CC
-        const pipeRegex = /「([\u4e00-\u9fa50-9]+(?:丨[\u4e00-\u9fa50-9]+)+)」/g;
-        result = result.replace(pipeRegex, (match, content, offset) => {
-            const isProcessed = processedRanges.some(r => offset >= r.start && offset < r.end);
-            if (isProcessed) return match;
-            
-            processedRanges.push({ start: offset, end: offset + match.length });
-            const parts = content.split('丨');
-            const formattedParts = parts.map(part => `<font color= #0088CC><b>${part}</b></font>`);
-            return `「${formattedParts.join('丨')}」`;
-        });
-
-        // 4. 处理单独的 「...」 格式 - #0088CC
-        const singleBracketRegex = /「([\u4e00-\u9fa50-9]+)」/g;
-        result = result.replace(singleBracketRegex, (match, content, offset) => {
-            const isProcessed = processedRanges.some(r => offset >= r.start && offset < r.end);
-            if (isProcessed) return match;
-            
-            processedRanges.push({ start: offset, end: offset + match.length });
-            return `「<font color= #0088CC><b>${content}</b></font>」`;
-        });
-
-        // ========== 第二步：处理完整语句（排除第一步已处理的内容） ==========
-        let plainText = result;
-        processedRanges.sort((a, b) => b.end - a.end);
-        processedRanges.forEach(range => {
-            plainText = plainText.substring(0, range.start) + plainText.substring(range.end);
-        });
-
-        // 在纯文本中匹配完整语句
-        const getredRegExp = () => {
-            const list1 = [
-                '每轮游戏限一次完整转换', '回合内下个阶段开始前','则新的一轮开始前',
-                '延时类锦囊牌','Min','min','Max','max','琴音','书笔','注解',
-            ];
-            const list2 = () => {
-                const getlist = ['本回合限','该回合限','每回合限','本阶段限','该阶段限','每轮限','每轮游戏限','出牌阶段限','每名其他角色限','每名角色限'];
-                const start = ['本回合','本阶段','每回合','每轮','每轮游戏','出牌阶段'];
-                const end = ['每项限','每名角色限','每名其他角色限','每名角色每项限','每名角色此项限','每名其他角色每项限','每名其他角色此项限'];
-                let list = [];
-                for (const s of start) {
-                    for (const e of end) {
-                        list.push(s + e);
-                    }
-                }
-                return getlist.concat(list);
-            };
-            const result = [];
-            for (const str of list1) {
-                result.push(new RegExp(escapeRegex(str), 'g'));
-            }
-            for(const str of list2()) {
-                const pattern = `${escapeRegex(str)}\\s*(\\d+|[一二两三四五六七八九十百千万亿壹贰叁伍陆柒捌玖拾]+)次`;
-                result.push(new RegExp(pattern, 'g'));
-            }
-            return result;
-        };
-
-        const getblueRegExp = () => {
-            const list = [
-                '若该回合当前本技能使用次数大于你已损失体力值数，则你将区域内牌数调整至四翻面横置并受到一点⚡伤害，然后本技能失效至该回合结束。',
-                '整体四项为循环列表，每被选择一项移除一项；且目标角色在其下个回合结束前无法选择已选项',
-                '若该回合当前本技能使用次数大于你已损失体力值数，则你将区域内牌数调整至三翻面横置并受到一点无来源的⚡伤害，然后本技能失效至该回合结束。',
-                '当获取标记数等于三时，选择一名其他角色与其均横置并弃置一张牌，然后本技能失效至该回合结束。',
-                '若该回合本技能使用次数不小于七时，本技能失效至该回合结束。',
-                '若该回合当前本技能使用次数大于其已损失体力值数，则你将区域内牌数调整至三翻面横置并受到一点无来源的🔥伤害，然后本技能失效至该回合结束。',
-                '若该回合当前本技能使用次数大于你已损失体力值数，则你将区域内牌数调整至体力值上限数且暂时横置无法解除，然后本技能失效至该回合结束。',
-                '弃X张牌并选择一名手牌数与体力值上限不同且可使用“雷杀”的角色',
-                '摸X张牌',
-                '然后本技能失效至该回合结束',
-                '棋势','画意','力烽','地机','中枢','气海','天冲',
-                '回合开始前/阶段开始前/回合结束前',
-                '阶段信息/回合信息',
-                '每回合限一次，你可以摸一张牌。',
-            ];
-            const result = [];
-            for(const str of list) {
-                result.push(new RegExp(escapeRegex(str), 'g'));
-            }
-            return result;
-        };
-
-        // 获取所有在纯文本中匹配到的完整语句
-        const matchedFullSentences = new Set();
-        
-        getredRegExp().forEach(reg => {
-            let match;
-            while ((match = reg.exec(plainText)) !== null) {
-                matchedFullSentences.add({ text: match[0], color: '#FF2400' });
-            }
-        });
-
-        getblueRegExp().forEach(reg => {
-            let match;
-            while ((match = reg.exec(plainText)) !== null) {
-                matchedFullSentences.add({ text: match[0], color: '#0088CC' });
-            }
-        });
-
-        // 应用完整语句的格式（只在未处理区域）
-        matchedFullSentences.forEach(item => {
-            result = result.replace(new RegExp(escapeRegex(item.text), 'g'), `<font color= ${item.color}><b>${item.text}</b></font>`);
-        });
-        matchedFullSentences.forEach(item => {
-            const regex = new RegExp(escapeRegex(item.text), 'g');
-            let match;
-            while ((match = regex.exec(result)) !== null) {
-                processedRanges.push({ start: match.index, end: match.index + match[0].length });
-            }
-        });
-
-        // ========== 第三步：处理关键词（排除前两步已处理的内容） ==========
-        plainText = result;
-        processedRanges.sort((a, b) => b.end - a.end);
-        processedRanges.forEach(range => {
-            plainText = plainText.substring(0, range.start) + plainText.substring(range.end);
-        });
-
-        const skillsTypes = ["势力转换技","非锁定技","锁定技","主公技","限定技","觉醒技","转换技","隐匿技","宗族技","势力技","使命技","蓄力技","阵法技","主将技","副将技","君主技","蓄能技","Charlotte","昂扬技","持恒技","连招技","威主技","战场技","衍生技","羁绊技","神隐技","状态技","光环技","绝恒技"];
-        const blackSymbols = ["♠", "♣"];  // #0088CC
-        const redSymbols = ["♥", "♦"];    // #FF2400
-        const letters = ["X", "Y", "Z"];   // #0088CC
-        const lingyu_in = ["领域内"];   // <span class=firetext>${'领域内'}</span>
-        const lingyu_out = ["领域外"];   // <span class=bluetext>${'领域外'}</span>
-        const matchedKeywords = new Set();
-        skillsTypes.forEach(keyword => {
-            if (plainText.includes(keyword)) {
-                matchedKeywords.add({ text: keyword, color: '#FF2400' });
-            }
-        });
-        blackSymbols.forEach(symbol => {
-            if (plainText.includes(symbol)) {
-                matchedKeywords.add({ text: symbol, color: '#0088CC' });
-            }
-        });
-        redSymbols.forEach(symbol => {
-            if (plainText.includes(symbol)) {
-                matchedKeywords.add({ text: symbol, color: '#FF2400' });
-            }
-        });
-        letters.forEach(symbol => {
-            if (plainText.includes(symbol)) {
-                matchedKeywords.add({ text: symbol, color: '#0088CC' });
-            }
-        });
-        lingyu_in.forEach(keyword => {
-            if (plainText.includes(keyword)) {
-                matchedKeywords.add({ text: keyword, html: `<span class=firetext>${keyword}</span>` });
-            }
-        });
-        lingyu_out.forEach(keyword => {
-            if (plainText.includes(keyword)) {
-                matchedKeywords.add({ text: keyword, html: `<span class=bluetext>${keyword}</span>` });
-            }
-        });
-        matchedKeywords.forEach(item => {
-            result = result.replace(new RegExp(escapeRegex(item.text), 'g'), item.html || `<font color= ${item.color}><b>${item.text}</b></font>`);
-        });
-
-        // ========== 最后一步：还原已保护的 HTML 内容 ==========
-        preservedContent.forEach((content, index) => {
-            result = result.replace(`{{PRESERVED_${index}}}`, content);
-        });
-
-        return result;
+    #yzlhSkillTips = new yzlhSkillTips();
+    get getYzlhSkillTips() {
+        return this.#yzlhSkillTips;
     };
-    yzlhSkillTips(...args) {
-        let str1, str2, isBlue = true;
-        const getStrs = args.filter(arg => typeof arg === 'string');
-        if(getStrs.length === 0) {
-            str1 = '无效参数';
-            str2 = '无效参数';
-        } else if(getStrs.length === 1) {
-            if(lib.skill[getStrs[0]] || lib.card[getStrs[0]]) {
-                str1 = `〖${get.translation(getStrs[0])}〗`;
-            } else {
-                str1 = get.translation(getStrs[0]);
-            }
-            str2 = get.translation(getStrs[0] + '_info');
-        } else {
-            str1 = getStrs[0];
-            str2 = getStrs[1];
-        }
-        const otherArgs = args.filter(arg => typeof arg !== 'string');
-        for(const arg of otherArgs) {
-            if(typeof arg === 'boolean') {
-                isBlue = arg;
-            }
-        }
-        const colorMap = {
-            red: { color: '#FF2400', underline: '#0088CC' },
-            blue: { color: '#0088CC', underline: '#FF2400' }
-        };
-        const { color, underline } = colorMap[isBlue ? 'blue' : 'red'];
-        const tempId = Math.random().toString(36).slice(-8);
-        const tipContent = extLib.yzlhSetColor(str2).replace(/"/g, '&quot;');
-        return `<a id='${tempId}' style='color:${color};text-decoration:none;font-weight:bold;position:relative;cursor:pointer;' 
-            data-tip="${tipContent}" data-id="${tempId}"
-            onclick="(function(el){
-                const tipname = el.getAttribute('data-tip');
-                const id = el.getAttribute('data-id');
-                const dibeijing = document.createElement('div');
-                dibeijing.className = 'ThunderAndFireBackground';
-                document.body.appendChild(dibeijing);
-                dibeijing.style.zIndex = '9999';
-                const skilltip = document.createElement('div');
-                skilltip.className = 'ThunderAndFireSkillsTips';
-                dibeijing.appendChild(skilltip);
-                skilltip.innerHTML = tipname;
-                skilltip.style.position = 'absolute';
-                skilltip.style.cursor = 'move';
-                skilltip.draggable = false;
-                const herf = document.getElementById(id);
-                if (herf) {
-                    let left = herf.getBoundingClientRect().left;
-                    if (/mobile|Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|OperaMini/i.test(navigator.userAgent)) left += herf.offsetParent.offsetLeft;
-                    left += document.body.offsetWidth * 0.15;
-                    skilltip.style.left = left + 'px';
-                    skilltip.style.top = (herf.getBoundingClientRect().top + 30) + 'px';
-                }
-                let offsetX = 0, offsetY = 0, isDragging = false;
-                const getEventPos = (e) => { const touch = e.touches ? e.touches[0] : e; return { x: touch.clientX, y: touch.clientY }; };
-                const onDown = (e) => { isDragging = true; const pos = getEventPos(e); offsetX = pos.x - parseFloat(skilltip.style.left || 0); offsetY = pos.y - parseFloat(skilltip.style.top || 0); e.preventDefault(); };
-                const onMove = (e) => { if (!isDragging) return; const pos = getEventPos(e); skilltip.style.left = (pos.x - offsetX) + 'px'; skilltip.style.top = (pos.y - offsetY) + 'px'; e.preventDefault(); };
-                const onUp = () => { isDragging = false; };
-                skilltip.addEventListener('mousedown', onDown); skilltip.addEventListener('mousemove', onMove); skilltip.addEventListener('mouseup', onUp);
-                skilltip.addEventListener('touchstart', onDown); skilltip.addEventListener('touchmove', onMove); skilltip.addEventListener('touchend', onUp);
-                const removeTip = (e) => { if (!dibeijing.contains(e.target)) { dibeijing.remove(); document.removeEventListener('click', removeTip); document.removeEventListener('touchstart', removeTip); } };
-                setTimeout(() => { document.addEventListener('click', removeTip); document.addEventListener('touchstart', removeTip); }, 100);
-                dibeijing.addEventListener('click', function(e) { e.stopPropagation(); this.remove(); document.removeEventListener('click', removeTip); document.removeEventListener('touchstart', removeTip); });
-            })(this);return false;"><span style='position:relative;display:inline-block;'>${str1}<span style='position:absolute;left:0;bottom:-1px;width:100%;height:1px;background-color:${underline};'></span></span></a>`;
+    /**
+     * 生成一个超链接格式用于dialog中点击查看解释
+     * @param {string | yzlhTips} poptip
+     * @returns {string}
+     */
+    yzlhSkillTips(poptip){
+        return extLib.getYzlhSkillTips.getElement(poptip);
+    };
+    /** 为技能描述文本添加 HTML 颜色格式化标签*/
+    yzlhSetColor(string) {
+        return extLib.getYzlhSkillTips.yzlhSetColor(string);
     };
     /**
      * 初始化或获取全局存储中的“将灵装备”的配置数据。
@@ -906,6 +638,9 @@ class yzlhLib {
 let extLib = new yzlhLib();
 lib.ThunderAndFire = extLib;
 await extLib.init();
+lib.arenaReady.push(() => {
+    extSkillTips.init();
+});
 console.log("Hello, this is My 《银竹离火扩展》- yzlhLib", lib.ThunderAndFire);
 export {
     yzlhLib,
