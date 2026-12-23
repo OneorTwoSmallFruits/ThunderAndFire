@@ -1,0 +1,15 @@
+{
+  "folders": [
+    {
+      "path": "D:\\noname",
+      "name": "无名杀本体"
+    },
+    {
+      "path": "D:\\noname\\resources\\app\\extension\\银竹离火",
+      "name": "银竹离火（扩展仓库）"
+    }
+  ],
+  "settings": {
+    "terminal.integrated.cwd": "${workspaceFolder:银竹离火（扩展仓库）}"
+  }
+}
