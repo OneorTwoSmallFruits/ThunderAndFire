@@ -1,0 +1,58 @@
+/* JLequips 容器样式 */
+.player .JLequips {
+    position: absolute;
+    bottom: 0px;
+    left: 15px;
+    transform: none;
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: flex-end;
+    width: 120px;      
+    height: 24px;
+    z-index: 999;       
+    pointer-events: none; 
+    overflow: visible; 
+}
+
+/* JLequips 内部的卡牌样式 */
+.player .JLequips > .card {
+    display: block; 
+    position: relative;
+    width: 38px;       
+    height: 13px;
+    margin: 0 1px; 
+    line-height: 22px;
+    background: linear-gradient(to right, rgba(0, 0, 0, 0.3), transparent),
+                linear-gradient(135deg, rgba(0, 0, 0, 0.5), transparent 80%, transparent) !important;
+    box-shadow: none;
+    color: white;
+    text-shadow: black 0 0 2px;
+    border-radius: 0;
+    border-width: 1px 0 0;
+    border-style: solid;
+    border-image: linear-gradient(to right, rgba(0, 0, 0, 0.4) 70%, transparent) 100% 0 0;
+    animation: card_start2x 0.5s;
+    -webkit-animation: card_start2x 0.5s;
+    transition: all 0.3s;
+    pointer-events: auto;
+	overflow: hidden; 
+    white-space: nowrap;
+    text-align: left;
+    transform: none !important;
+    left: auto !important;
+    top: auto !important;
+    pointer-events: auto;
+}
+.player .JLequips > .card:hover {
+    transform: scale(1.1) translateY(-5px) !important; /* 悬停放大并上浮 */
+    z-index: 1000;
+}
+/* 隐藏其他不需要的元素 */
+.player .JLequips > .card > .name,
+.player .JLequips > .card > .name2
+.player .JLequips > .card > .image,
+.player .JLequips > .card > .info,
+.player .JLequips > .card > .background {
+    display: none !important;
+}
