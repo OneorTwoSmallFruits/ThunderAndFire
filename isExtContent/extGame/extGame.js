@@ -1086,7 +1086,7 @@ class yzlhGame {
      * game.checkIsScard(game.me.getCards('h')[0]);
      */
     checkIsScard(evt) {
-        if(!evt || evt == null) return false;
+        if(!evt || evt == null || typeof evt !== 'object') return false;
         let card;
         if(get.itemtype(evt) == "card") {
             return true;
@@ -1140,7 +1140,7 @@ class yzlhGame {
      * @param {Card | VCard | GameEvent} evt 
      */
     checkIsVcard(evt) {
-        if(!evt || evt == null) return false;
+        if(!evt || evt == null || typeof evt !== 'object') return false;
         let card;
         if(get.itemtype(evt) == "card") {
             return false;
@@ -1166,7 +1166,7 @@ class yzlhGame {
      * game.checkIsViewAs(game.me.getCards('h')[0]);
      */
     checkIsViewAs(evt) {
-        if(!evt || evt == null) return false;
+        if(!evt || evt == null || typeof evt !== 'object') return false;
         let card;
         if(get.itemtype(evt) == "card") {
             return false;
