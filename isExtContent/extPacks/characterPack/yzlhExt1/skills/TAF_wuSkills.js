@@ -510,153 +510,158 @@ export const TAF_wuSkills = {
     //陆逊
     waterjunlve:{
         audio:"ext:银竹离火/audio/character/skill:2",
-        mod: {
-            aiValue: function (player, card, num) {
-                /**
-                 * 仅处理出牌阶段时：1.联动技能摧克，偶数军略标签弃牌卡牌价值修正；2.在此基础上，额外修正联动技能绽火的花色收集！
-                 */
-                const useKey = player.isPhaseUsing() && player.hasSkill("watercuike");
-                if (!useKey) return;
-                const cards = player.getCards("h");
-                if (cards.length === 0 || !cards.includes(card)) return;
-                const tagCards = player.getCards("h").filter(c => c.hasGaintag("waterjunlve_tag") && player.hasUseTarget(c));
-                if (tagCards.length && tagCards.includes(card)) return num;//优先排除可用的标签牌，不做修改！
-                if((card.name == "tao" && player.isDamaged()) || card.name == "zhuge") return num;//排除对诸葛连弩和桃牌的影响修正，不做修改！
-                const allSuits = ["spade", "heart", "club", "diamond"];
-                const usedSuits = player.waterjunlve_used;//已记录花色
-                const unusedSuits = allSuits.filter(suit => !usedSuits.includes(suit));//未记录花色
-                const suits_cycle = player.getJunlveSuits();//当前循环节，即循环花色。
-                if(unusedSuits.length > 0 && !player.hasSkill("waterjunlve_key") && player.hasSkill("waterzhanhuo")) {
-                    for (const suit of unusedSuits) {
-                        if (get.suit(card, player) === suit) {
-                            const value = - player.countCards("h", { suit: suit }) || -2;
-                            return value * 3;
-                        }
-                    }
-                }
-                if (suits_cycle) {
-                    for (const suit of suits_cycle) {
-                        if (get.suit(card, player) === suit) {
-                            const value = - player.countCards("h", { suit: suit }) || -2;
-                            return value * 2;
-                        }
-                    }
-                }
-            },
-            aiUseful() {
-                return get.info('waterjunlve').mod.aiValue.apply(this, arguments);
-            },
-            aiOrder:function (player, card, num) {
-                const cards = player.getCards("h");
-                if (cards.length === 0 || !cards.includes(card)) return;
-                const allSuits = ["spade", "heart", "club", "diamond"];
-                const usedSuits = player.waterjunlve_used;//已记录花色
-                const unusedSuits = allSuits.filter(suit => !usedSuits.includes(suit));//未记录花色
-                const suits_cycle = player.getJunlveSuits();//当前循环节，即循环花色。
-                //1.优先使用军略标签牌，联动二技能；2.优先处理并使用未记录花色, 联动三技能，3.处理并使用循环花色触发军略过牌。
-                if (card.hasGaintag('waterjunlve_tag')) return num * 4;
-                if(unusedSuits.length > 0 && !player.hasSkill("waterjunlve_key") && player.hasSkill("waterzhanhuo")) {
-                    for (const suit of unusedSuits) {
-                        if (get.suit(card, player) === suit) {
-                            return num * 2;
-                        }
-                    }
-                }
-                if (suits_cycle) {
-                    for (const suit of suits_cycle) {
-                        if (get.suit(card, player) === suit) {
-                            const addorder = player.countCards("h", { suit: suit });
-                            return num + addorder * 2;
-                        }
-                    }
-                }
-            },
-        },
         mark:true,
         marktext:"<font color= #48D1CC>军略</font>",
         intro:{
+            name:"<font color= #48D1CC>军略</font>",
+            onunmark: true,
             content: function (storage, player) {
-                const suits_used = player.waterjunlve_used.map(get.translation).join('、');
-                const suits_cycle = player.getJunlveSuits().map(get.translation).join('、');
-                let result = "<font color= #48D1CC><b>已记录花色</b></font>：" + suits_used;
-                    result += "<br><font color= #48D1CC><b>当前循环节</b></font>：" + suits_cycle;
-                return result;
+                const suits_cycle = get.info(`waterjunlve`).getJunlveCycle(player);
+                return `当前循环节：${suits_cycle.map(suit => get.translation(suit))}`;
             },
             markcount:function(storage, player) {
-                const suits_cycle = player.getJunlveSuits();
+                const suits_cycle = get.info(`waterjunlve`).getJunlveCycle(player);
                 return `${suits_cycle.map(suit => get.translation(suit))}`;
             },
-            onunmark: true,
-            name:"<font color= #48D1CC>军略</font>",
+        },
+        init: async function (player, skill) {
+            const keys = [`waterjunlve`, `waterjunlve_used`];
+            for(const item of keys) {
+                if(!(item in player.storage) || typeof player.storage[item] !== "number") player.storage[item] = 0;
+            }
+            player.markSkill(skill);
+        },
+        onremove: async function (player, skill) {
+            player.unmarkSkill(skill);
+            const keys = [`waterjunlve`, `waterjunlve_used`];
+            for(const item of keys) delete player.storage[item];
+        },
+        mod: {
+            aiValue:(player, card, num) => {
+                const cards = player.getCards("h");
+                if(!cards.includes(card)) return num;
+                if(player.isDamaged() && player.canSaveCard(card, player)) return num;//若已受伤，对可救援的牌不做修正
+                /**@type {string[]} */
+                const suits_cycle = get.info(`waterjunlve`).getJunlveCycle(player);
+                const suit = get.suit(card, player);
+                if(!suits_cycle.includes(suit)) return num;//不是当前循环节的牌，不做修正
+                if(player.isPhaseUsing() && card.hasGaintag("waterjunlve_tag") && player.hasValueTarget(card)) return num;
+                const lowMap = {};
+                for(const suit of suits_cycle) {
+                    const hasNum = player.countCards('h', { suit: suit });
+                    if(hasNum > 0) lowMap[suit] = hasNum;
+                }
+                const lowList = Object.keys(lowMap);
+                if(!lowList.length || !lowList.includes(suit)) return num;
+                const sorted = lowList.sort((a, b) => lowMap[b] - lowMap[a]);
+                const valueList = player.getCards("he").map(card => extGet.originalValue(card, player));
+                const min = Math.min(...valueList);
+                const suitIndex = sorted.indexOf(suit);
+                return min * (suitIndex + 1) / sorted.length;
+            },
+            aiUseful:(player, card, num) => {
+                const cards = player.getCards("h");
+                if(!cards.includes(card)) return num;
+                if(player.isDamaged() && player.canSaveCard(card, player)) return num;//若已受伤，对可救援的牌不做修正
+                /**@type {string[]} */
+                const suits_cycle = get.info(`waterjunlve`).getJunlveCycle(player);
+                const suit = get.suit(card, player);
+                if(!suits_cycle.includes(suit)) return num;//不是当前循环节的牌，不做修正
+                if(player.isPhaseUsing() && card.hasGaintag("waterjunlve_tag") && player.hasValueTarget(card)) return num;
+                const lowMap = {};
+                for(const suit of suits_cycle) {
+                    const hasNum = player.countCards('h', { suit: suit });
+                    if(hasNum > 0) lowMap[suit] = hasNum;
+                }
+                const lowList = Object.keys(lowMap);
+                if(!lowList.length || !lowList.includes(suit)) return num;
+                const sorted = lowList.sort((a, b) => lowMap[b] - lowMap[a]);
+                const usefulList = player.getCards("h").map(card => extGet.originalUseful(card, player));
+                const min = Math.min(...usefulList);
+                const suitIndex = sorted.indexOf(suit);
+                return min * (suitIndex + 1) / sorted.length;
+            },
+            aiOrder:(player, card, num) => {
+                const cards = player.getCards("h");
+                if(!cards.includes(card)) return num;
+                /**@type {string[]} */
+                const suits_cycle = get.info(`waterjunlve`).getJunlveCycle(player);
+                const suit = get.suit(card, player);
+                if(!suits_cycle.includes(suit)) return num;//不是当前循环节的牌，不做修正
+                const useMap = {};
+                for(const suit of suits_cycle) {
+                    const hasNum = player.countCards('h', { suit: suit });
+                    if(hasNum > 0) useMap[suit] = hasNum;
+                }
+                const useList = Object.keys(useMap);
+                if(!useList.length || !useList.includes(suit)) return num;
+                const sorted = useList.sort((a, b) => useMap[a] - useMap[b]);
+                const orderList = player.getCards("hs").map(card => extGet.originalOrder(card, player));
+                const max = Math.max(...orderList);
+                const suitIndex = sorted.indexOf(suit);
+                if(player.hasSkill(`watercuike`)) {
+                    let add = 0;
+                    if(card.hasGaintag("waterjunlve_tag")) {
+                        const usedSuits = player.storage[`watercuike`] || [];
+                        if(usedSuits.includes(suit)) add = 1;
+                        else add = 2;
+                    }
+                    return max + (sorted.length - suitIndex + add) / sorted.length + add;
+                } else {
+                    return max +  (sorted.length - suitIndex) / sorted.length;
+                }
+            },
         },
         trigger:{
             player:["loseAfter"],
             global:["equipAfter","addJudgeAfter","gainAfter","loseAsyncAfter","addToExpansionAfter"],
         },
-        unique:true,
-        locked:true,
-        direct:true,
-        async init(player, skill) {
+        forced:true,
+        getJunlveCycle:(player) => {
             const setSuits = [['spade', 'heart'],['heart', 'club'],['club', 'diamond'], ['diamond', 'spade']];
-            if(!player.waterjunlve_setSuits) player.waterjunlve_setSuits = setSuits;
-            if(!player.waterjunlve_index) player.waterjunlve_index = 0;
-            if(!player.getJunlveSuits) {
-                player.getJunlveSuits = function() {
-                    const Ordersuits = player.waterjunlve_setSuits;
-                    const index = player.waterjunlve_index % 4;
-                    return Ordersuits[index];
-                }
+            let index = 0;
+            if(player && get.itemtype(player) == "player") {
+                const item = `waterjunlve`;
+                if(!(item in player.storage) || typeof player.storage[item] != "number") player.storage[item] = 0;
+                index = player.storage[item] % setSuits.length;
             }
-            if(!player.waterjunlve_used) player.waterjunlve_used = [];
-            if(!player.clearJunlveSuits) {
-                player.clearJunlveSuits = function() {
-                    player.addTempSkill("waterjunlve_key");
-                    player.waterjunlve_used = [];
-                }
-            }
-            if(!player.gainJunlveCards) {
-                player.gainJunlveCards = function() {
-                    const suits = player.getJunlveSuits();
-                    const missingSuits = suits.filter(suit => {
-                        const cards = player.getCards("h").filter(card => get.suit(card) === suit);
-                        return cards.length === 0;
-                    });
-                    if (missingSuits.length === 0) return [];
-                    let missingCards = [];
-                    const newSuits = new Set();
-                    for (const card of player.getCardsform_new()) {
-                        const suit = get.suit(card);
-                        if(newSuits.has(suit)) continue;
-                        if (missingSuits.includes(suit) && !missingCards.includes(card)) {
-                            missingCards.push(card);
-                            newSuits.add(suit);
-                        } 
-                    }
-                    return missingCards;
-                }
-            }
+            return setSuits[index];
         },
-        filter:function(event, player) {
-            const suits = player.getJunlveSuits();
-            const missingSuits = suits.filter(suit => player.countCards('h', { suit: suit }) === 0);
-            return missingSuits.length > 0;
+        filter:(event, player) => {
+            /**@type {string[]} */
+            const suits_cycle = get.info(`waterjunlve`).getJunlveCycle(player);
+            return suits_cycle.some(suit => player.countCards('h', { suit: suit }) === 0 && extGet.specifyCards(suit).length > 0);
         },
         async content(event, trigger, player) {
-            const cards = player.gainJunlveCards();
-            if (cards && cards.length > 0) {
-                player.waterjunlve_index ++;//循环节，进入下一组循环
-                player.logSkill(event.name);
-                await player.gain(cards, "gain2");
-                for(const card of cards) {
-                    const suit = get.suit(card);
-                    if (suit && !player.waterjunlve_used.includes(suit)) {
-                        player.waterjunlve_used.push(suit);
-                        player.markSkill("waterjunlve");
-                        player.addGaintag(card, "waterjunlve_tag");
+            /**@type {string[]} */
+            const suits_cycle = get.info(`waterjunlve`).getJunlveCycle(player);
+            const gainCards = [];
+            for(const suit of suits_cycle) {
+                if(player.countCards('h', { suit: suit }) === 0) {
+                    const cards = extGet.specifyCards(suit);
+                    if(cards.length > 0) {
+                        gainCards.push(...cards);
                     }
                 }
-                if (player.waterjunlve_used.length >= 4) {
-                    player.clearJunlveSuits();
+            }
+            if(gainCards.length > 0) {
+                await player.gain(gainCards, 'gain2');
+                player.addGaintag(gainCards, "waterjunlve_tag");
+                const keys = [`waterjunlve`, `waterjunlve_used`];
+                for(const item of keys) {
+                    if(!(item in player.storage) || typeof player.storage[item] !== "number") player.storage[item] = 0;
+                }
+                player.storage[`waterjunlve_used`]++;
+                if(player.storage[`waterjunlve_used`] % 2 == 0) {
+                    player.storage[`waterjunlve`]++;
+                    if(player.storage[`waterjunlve`] % 2 == 1) {
+                        await player.changeSkins(1);
+                    } else {
+                        await player.changeSkins(0);
+                    }
+                }
+                for(const item of keys) {
+                    if(player.storage[item] >= 4) player.storage[item] = 0;
                 }
             }
         },
@@ -668,71 +673,80 @@ export const TAF_wuSkills = {
             threaten: 1.5,
             skillTagFilter: function (player, tag, arg) {
                 switch (tag) {
+                    case "noh": 
                     case "noe": 
-                        const cards = player.getCards("h");
-                        return cards.length <= 2;
-                    case "noe": return true;
-                    case "reverseEquip": return true;
-                    case "unequip_ai": return true;
-                    default: return false;
+                    case "reverseEquip": 
+                    case "unequip_ai":
+                        return player.countCards('h') <= 2;
+                    default: 
+                        return false;
                 }
             },
             effect: {
-                player:function (card, player, target) {
-                    const cards = player.getCards("h");
-                    if (cards.length === 0) return;
-                    const allSuits = ["spade", "heart", "club", "diamond"];
-                    const usedSuits = player.waterjunlve_used;//已记录花色
-                    const unusedSuits = allSuits.filter(suit => !usedSuits.includes(suit));//未记录花色
-                    const suits_cycle = player.getJunlveSuits();//当前循环节，即循环花色。
-                    //1.优先使用军略标签牌，联动二技能；2.优先处理并使用未记录花色, 联动三技能，3.处理并使用循环花色触发军略过牌。
-                    if (get.tag(card, "recover") && get.attitude(player, target) < 2) return;//排除AI单机胡乱用桃牌救敌方的情况！
-                    if (card && card.cards && card.cards.length > 0) {
-                        for (const effectcard of card.cards) {
-                            if (effectcard.hasGaintag('waterjunlve_tag')) {
-                                return [1, 3.5];
-                            }
-                        }
+                player: (card, player, target) => {
+                    if(!extGame.checkIsScard(card)) return;
+                    if (get.tag(card, "recover") && get.attitude(player, target) < 2) return;
+                    if (get.tag(card, "damage") && get.attitude(player, target) >= 2) return;
+                    if (get.type(card) == "delay" && get.attitude(player, target) >= 2) return;
+                    const sCard = card.cards[0];
+                    /**@type {string[]} */
+                    const suits_cycle = get.info(`waterjunlve`).getJunlveCycle(player);
+                    const suit = get.suit(sCard, player);
+                    if(!suits_cycle.includes(suit)) return;
+                    const useMap = {};
+                    for(const suit of suits_cycle) {
+                        const hasNum = player.countCards('h', { suit: suit });
+                        if(hasNum > 0) useMap[suit] = hasNum;
                     }
-                    if(unusedSuits.length > 0 && !player.hasSkill("waterjunlve_key") && player.hasSkill("waterzhanhuo")) {
-                        for (let suit of unusedSuits) {
-                            if (get.suit(card, player) === suit) {
-                                return [1, 2];
-                            }
+                    const useList = Object.keys(useMap);
+                    if(!useList.length || !useList.includes(suit)) return;
+                    const sorted = useList.sort((a, b) => useMap[a] - useMap[b]);
+                    const suitIndex = sorted.indexOf(suit);
+                    if(player.hasSkill(`watercuike`)) {
+                        let add = 0;
+                        if(sCard.hasGaintag("waterjunlve_tag")) {
+                            const usedSuits = player.storage[`watercuike`] || [];
+                            if(usedSuits.includes(suit)) add = 1;
+                            else add = 2;
                         }
-                    }
-                    if (suits_cycle) {
-                        for (let suit of suits_cycle) {
-                            if (get.suit(card, player) === suit) {
-                                const addorder = player.countCards("h", { suit: suit });
-                                return [1, addorder];
-                            }
-                        }
+                        return [1, 0.5 + (sorted.length - suitIndex) / sorted.length + add];
+                    } else {
+                        return [1, 0.5 + (sorted.length - suitIndex) / sorted.length];
                     }
                 },
-
-            },
-        },
-        subSkill:{
-            key:{
-                firstDo: true,
-                charlotte: true,
-                popup: false,
-                nopop: true,
-                silent: true,
-                forced:true,
-                sub:true,
-                sourceSkill:"waterjunlve",
             },
         },
         "_priority":0,
     },
     watercuike:{
         audio:"ext:银竹离火/audio/character/skill:2",
+        mark: true,
+        marktext: "<font color= #EE9A00>摧克</font>",
+        intro: {
+            name:"<font color= #EE9A00>摧克</font>",
+            onunmark: true,
+            content:(storage = [], player) => {
+                const usedSuits = player.storage[`watercuike`] || [];
+                return `已记录的花色：${usedSuits.map(suit => get.translation(suit)).join('、')}`;
+            },
+            markcount:function(storage, player) {
+                const usedSuits = player.storage[`watercuike`] || [];
+                if(usedSuits.length >= 4) return usedSuits.length;
+                return `${usedSuits.map(suit => get.translation(suit))}`;
+            },
+        },
+        init: async function (player, skill) {
+            if(!player.storage[skill]) player.storage[skill] = [];
+            player.markSkill(skill);
+        },
+        onremove: async function (player, skill) {
+            player.unmarkSkill(skill);
+            delete player.storage[skill];
+        },
         trigger:{
             player:["useCardAfter","respondAfter"],
         },
-        filter:function(event, player) {
+        filter:(event, player) => {
             return player.hasHistory("lose", function (evt) {
                 if (evt.getParent() != event || !evt.gaintag_map || !evt.cards) return false;
                 for (let i in evt.gaintag_map) {
@@ -784,17 +798,17 @@ export const TAF_wuSkills = {
             for(const card of loseCards) {
                 const id = card.cardid;
                 if (!map[id]) map[id] = {type: null, suit: null, cards: [], targets: []};
-                let number = get.number(card);
+                let number = get.number(card, player);
                 if(typeof number !== "number") number = 0;
-                const suit = get.suit(card);
+                const suit = get.suit(card, player);
                 if (number % 2 === 1) {
                     const targets = game.filterPlayer(o => o !== player && o.isIn());
                     if(!targets || targets.length === 0) continue;
-                    const prompt = setColor("〖摧克〗：是否要横置一名其他角色，令其弃置一张花色为") + get.translation(suit) + "的手牌？";
+                    const prompt = setColor("〖摧克〗：是否要横置一名角色，令其弃一张") + get.translation(suit) + "牌？";
                     const result = await player.chooseTarget(prompt, 1, (card, player, target) => {
                         return targets.includes(target);
                     }).set('ai', (target) => {
-                        const enemies = player.getEnemies_sorted().filter(target => !target.isLinked()).slice(0, 1);
+                        const enemies = getEnemies(player, targets).filter(target => !target.isLinked()).slice(0, 1);
                         if (enemies.includes(target)) return 1;
                         else return get.attitude(player, target) < 2;
                     }).forResult();
@@ -804,17 +818,20 @@ export const TAF_wuSkills = {
                         map[id].targets.push(result.targets[0]);
                     }
                 } else {
-                    const prompt = setColor("〖摧克〗：是否要解除横置并重铸一张花色不为") + get.translation(suit) + "的手牌，然后弃一张牌？";
-                    const cards = player.getCards("h").filter(card => player.canRecast(card) && get.suit(card) !== suit && !chooseedCards.includes(card));
+                    const prompt = setColor("〖摧克〗：是否要重铸一张非") + get.translation(suit) + "牌，然后弃一张牌？";
+                    const cards = player.getCards("he").filter(card => player.canRecast(card) && get.suit(card) !== suit && !chooseedCards.includes(card));
                     if (!cards || cards.length === 0) continue;
-                    const result = await player.chooseCard(prompt, 'h', 1, (card) => {
+                    const result = await player.chooseCard(prompt, 'he', 1, (card) => {
                         return cards.includes(card);
                     }).set('ai', (card) => {
-                        const sortedCards = cards.sort((a,b) => {
-                            return get.value(a,player) - get.value(b,player);
-                        });
-                        const value = get.value(sortedCards[0], player) || 0;
-                        return get.value(card,player) <= value && value < compareValue(player, 'tao');
+                        const values = [];
+                        const sortedCards = cards.sort((a,b) => get.value(a,player) - get.value(b,player));
+                        for(const card of sortedCards) {
+                            if(player.canSaveCard(card, player)) continue;
+                            values.push(card);
+                            break;
+                        }
+                        return values.includes(card) ? 1 : 0;
                     }).forResult();
                     if (result.bool) {
                         map[id].type = "偶数";
@@ -844,48 +861,42 @@ export const TAF_wuSkills = {
                 }
             }
         },
+        line: 'green',
         async content(event, trigger, player) {
-            /**
-             * @param {string} type 
-             * @param {string} suit 
-             * @param {Array<Card>} cards 
-             * @param {Array<Player>} targets 
-             * @returns {Promise<void>}
-             */
+            /** @param {string} type @param {string} suit @param {Array<Card>} cards @param {Array<Player>} targets */
             const watercuike = async (type, suit, cards, targets) => {
                 const types = ['奇数', '偶数'];
                 if (!types.includes(type)) return;
                 const target = targets[0];
                 switch(type) {
                     case '奇数':
-                        player.line(target, 'fire');
                         target.link(true);
-                        const suitcards = target.getCards("h").filter(card => get.suit(card) === suit);
-                        if (suitcards.length > 0) {
-                            await target.chooseToDiscard('h', 1, true, (card) => {
-                                return get.suit(card) === suit;
-                            });
-                        }
+                        const canDisCards = target.getDiscardableCards(target,"he", (card) => get.suit(card, target) === suit);
+                        if (canDisCards.length === 0) break;
+                        const prompt = setColor("〖摧克〗：请弃一张") + get.translation(suit) + "牌。";
+                        await target.chooseToDiscard(prompt, 'he', 1, true, (card) => get.suit(card, target) === suit);
                         break;
                     case '偶数':
-                        if (cards && cards.length > 0) {
-                            if (player.isLinked()) player.link(false);
-                            await player.recast(cards);
-                            const cards_h = player.getCards("h").filter(card => !card.hasGaintag('watercuike'));
-                            if (cards_h.length > 0) {
-                                await player.chooseToDiscard('h', 1, true, (card) => {
-                                    return !card.hasGaintag('watercuike');
-                                }).set('ai', function(card) {
-                                    const sorted = cards_h.sort((a, b) => get.value(a,player) - get.value(b,player));
-                                    //不要问，问就是联动军略的卡牌价值和保留价值的设定！
-                                    return get.value(card,player) === get.value(sorted[0],player);
-                                });
-                            }
-                        }
+                        if(!cards || cards.length === 0) break;
+                        await player.recast(cards);
+                        const canDisCards2 = player.getDiscardableCards(player,"he", (card) => !card.hasGaintag('watercuike'));
+                        if (canDisCards2.length === 0) break;
+                        await player.chooseToDiscard('he', 1, true, (card) => {
+                            return canDisCards2.includes(card);
+                        }).set('ai', (card) => {
+                            const sorted = canDisCards2.sort((a, b) => get.value(a,player) - get.value(b,player));
+                            const canSaves = sorted.filter(card => player.canSaveCard(card, player));
+                            const other = sorted.filter(card => !canSaves.includes(card));
+                            const values = other.concat(canSaves).slice(0, 1);
+                            return values.includes(card) ? 1 : 0;
+                        });
                         break;
                     default:
                         break;
                 };
+                if(!(`watercuike` in player.storage) || !Array.isArray(player.storage[`watercuike`])) player.storage[`watercuike`] = [];
+                if(!player.storage[`watercuike`].includes(suit)) player.storage[`watercuike`].push(suit);
+                player.markSkill(`watercuike`);
             };
             const map = event.cost_data;
             if(map && typeof map == 'object') { 
@@ -901,7 +912,6 @@ export const TAF_wuSkills = {
         },
         ai:{
             expose:0.5,
-            threaten: 1.5,
         },
         "_priority":0,
     },
@@ -909,106 +919,93 @@ export const TAF_wuSkills = {
         audio:"ext:银竹离火/audio/character/skill:2",
         mark: true,
         marktext: "☯",
-        onremove: true,
-        zhuanhuanji: true,
         intro:{
+            name:"<font color= #48D1CC>绽火</font>",
+            onunmark: true,
             content:function(storage, player) {
-                const bool = player.storage.waterzhanhuo;
+                const bool = player.storage[`waterzhanhuo`];
                 let yang = "阳，选择一名其他角色，对其造成一点🔥伤害。";
-                let yin = "阴，选择至多两名其他角色，各随机弃置至多两张牌优先装备牌。";
+                let yin = `阴，选择至多两名其他角色，目标角色随机${get.poptip('waterzhanhuo_dis')}至多两张牌。`;
                 return !bool? yang : yin;
             },
-            name:"<font color= #48D1CC>绽火</font>",
         },
-        trigger:{
-            player:"waterjunlveAfter",
+        init: async function (player, skill) {
+            if(!player.storage[skill]) player.storage[skill] = false;
+        },
+        onremove: async function (player, skill) {
+            player.unmarkSkill(skill);
+            delete player.storage[skill];
+        },
+        enable: "phaseUse",
+        zhuanhuanji:(player, skill) => {
+            player.storage[skill] = !player.storage[skill];
         },
         locked:false,
-        async init (player, skill) {
-            if(!player.storage.waterzhanhuo) player.storage.waterzhanhuo = false;
+        filter:(event, player) => {
+            const usedSuits = player.storage[`watercuike`] || [];
+            return usedSuits.length >= 4 && game.hasPlayer(o => get.info(`waterzhanhuo`).filterTarget(null, player, o));
         },
-        filter:function(event, player) {
-            const targets = game.filterPlayer(o => o !== player && o.isIn());
-            const bool = player.hasSkill('waterjunlve_key') && !player.hasSkill('waterzhanhuo_off');
-            return bool && targets.length > 0;
+        filterTarget:(card, player, target) => {
+            if(player === target || !target.isIn()) return false;
+            const bool = player.storage[`waterzhanhuo`];
+            if(!bool) return true;
+            const canDisCards = target.getDiscardableCards(player,"he");
+            return canDisCards.length > 0;
         },
-        async cost(event, trigger, player) {
-            const map = {type: null, targets: []};
-            const bool = player.storage.waterzhanhuo;
-            let yang = setColor("〖绽火〗：是否要选择一名其他角色，对其造成一点🔥伤害。");
-            let yin = setColor("〖绽火〗：是否要选择至多两名其他角色，各随机弃置至多两张牌优先装备牌。");
-            const prompt = !bool ? yang : yin;
-            const chooseNum = !bool ? 1 : 2;
-            const result = await player.chooseTarget(prompt, [1, chooseNum], function(card, player, target) {
-                const targets = game.filterPlayer(function(current) {
-                    return current !== player;
-                });
-                return targets.includes(target);
-            }).set('ai', function(target) {
-                if (bool) {
-                    const enemies = player.getEnemies_sorted().reverse().slice(0, 2);
-                    if (enemies.includes(target)) return 1;
-                    else return 0;
-                } else {
-                    return get.damageEffect(target, player, player, "fire") > 0;
-                }
-            }).forResult();
-            if (result.bool) {
-                map.type = !bool ? "阳" : "阴";
-                map.targets.push(...result.targets);
-            }
-            if (map.type && map.targets.length > 0) {
-                event.result = {
-                    bool: true,
-                    targets: map.targets,//log日志
-                    cost_data: map,
-                };
+        selectTarget:() => {
+            const player = get.player();
+            const bool = player.storage[`waterzhanhuo`];
+            if(bool) return [1, 1];
+            return [1, 2];
+        },
+        prompt:(event, player)=>{
+            const bool = player.storage[`waterzhanhuo`];
+            if(!bool) {
+                return setColor("〖绽火〗：是否要选择一名其他角色，对其造成一点🔥伤害。");
+            } else {
+                const targets = game.filterPlayer(o => get.info(`waterzhanhuo`).filterTarget(null, player, o));
+                let num = Math.min(2, targets.length);
+                return setColor(`〖绽火〗：是否要选择至多${get.cnNumber(num)}名其他角色，目标角色随机${get.poptip('waterzhanhuo_dis')}至多两张牌。`);
             }
         },
+        multitarget: true,
+        multiline: true,
+        line:`green`,
         async content(event, trigger, player) {
-            const { type, targets } = event.cost_data;
-            player.addTempSkill("waterzhanhuo_off");
-            player.changeZhuanhuanji("waterzhanhuo");
-            if (type === "阳") {
-                const target = targets[0];
-                player.line(target, 'fire');
+            const bool = player.storage[`waterzhanhuo`];
+            if(!bool) {
+                const target = event.targets[0];
                 await target.damage(1, 'fire', "nocard", player);
-                await player.changeSkins(1);
-            } else if (type === "阴") {
-                for (const target of targets.sortBySeat(player)) {
-                    const e_cards = target.getCards("e");
-                    const h_cards = target.getCards("h");
-                    function shuffle(array) {
-                        for (let i = array.length - 1; i > 0; i--) {
-                            const j = Math.floor(Math.random() * (i + 1));
-                            [array[i], array[j]] = [array[j], array[i]];
-                        }
-                        return array;
-                    }
-                    const shuffled_e = shuffle([...e_cards]);
-                    const shuffled_h = shuffle([...h_cards]);
-                    const disCards = shuffled_e.concat(shuffled_h).slice(0, 2);
-                    if (disCards.length > 0) {
-                        await target.discard(disCards);
+            } else {
+                for (const target of event.targets.sortBySeat()) {
+                    const es = target.getDiscardableCards(player,"e");
+                    const hs = target.getDiscardableCards(player,"h");
+                    const sorte_es = extFunction.fyShuffle(es);
+                    const sorte_hs = extFunction.fyShuffle(hs);
+                    const toDisCards = sorte_es.concat(sorte_hs).slice(0, 2);
+                    if(toDisCards.length > 0) {
+                        await target.discard(toDisCards, player);
                     }
                 }
-                await player.changeSkins(0);
+            }
+            player.changeZhuanhuanji(`waterzhanhuo`);
+            player.storage[`watercuike`] = [];
+            if(player.hasSkill(`watercuike`,null,null,false)) {
+                player.markSkill(`watercuike`);
             }
         },
         ai:{
             expose:0.5,
-            threaten:1.5,
-        },
-        subSkill:{
-            off:{
-                firstDo: true,
-                charlotte: true,
-                popup: false,
-                nopop: true,
-                silent: true,
-                forced:true,
-                sub:true,
-                sourceSkill:"waterzhanhuo",
+            order:100,
+            result:{
+                player:(player, target)=>{
+                    const bool = player.storage[`waterzhanhuo`];
+                    if(!bool) {
+                        return get.damageEffect(target, player, player, "fire");
+                    } else {
+                        return - get.attitude(player, target);
+                    }
+                },
             },
         },
         "_priority":0,
@@ -2018,20 +2015,12 @@ export const TAF_wuSkills = {
                     if(tagCards.includes(card)) return num + 0.125;
                     else return num;
                 } else {
-                    const sorted = addList.sort((a, b) => {
-                        if(addMap[a] !== addMap[b]) return addMap[b] - addMap[a];
-                        const cards_a = cards.filter(card=> get.suit(card, player) === a);
-                        const cards_b = cards.filter(card=> get.suit(card, player) === b);
-                        const max_a = Math.max(...cards_a.map(card => extGet.originalOrder(card, player)));
-                        const max_b = Math.max(...cards_b.map(card => extGet.originalOrder(card, player)));
-                        if(max_a !== max_b) return max_b - max_a;
-                        return cards_b.length - cards_a.length;
-                    });
-                    const suitIndex = sorted.reverse().indexOf(suit);
+                    const sorted = addList.sort((a, b) => addMap[b] - addMap[a]);
+                    const suitIndex = sorted.indexOf(suit);
                     const orderList = cards.map(card => extGet.originalOrder(card, player));
                     const max = Math.max(...orderList);
-                    const addlx = tagCards.includes(card) ? 0.125 : 0;
-                    return max + suitIndex + 1 + addlx;
+                    const addlx = tagCards.includes(card) ? 1 : 0;
+                    return max + addlx + (sorted.length - suitIndex) / sorted.length;
                 }
             },
         },
@@ -2182,6 +2171,38 @@ export const TAF_wuSkills = {
                     case "unequip_ai": return true;
                     default: return false;
                 }
+            },
+            effect: {
+                player: (card, player, target) => {
+                    if(!extGame.checkIsScard(card)) return;
+                    if (get.tag(card, "recover") && get.attitude(player, target) < 2) return;
+                    if (get.tag(card, "damage") && get.attitude(player, target) >= 2) return;
+                    if (get.type(card) == "delay" && get.attitude(player, target) >= 2) return;
+                    const sCard = card.cards[0];
+                    const setSuits = ["spade", "heart", "club", "diamond"];
+                    const suit = get.suit(sCard, player);
+                    if(!suit || !setSuits.includes(suit)) return;
+                    const usedSuits = player.storage[`watertaji`] || [];
+                    const unUsed = setSuits.filter(suit => !usedSuits.includes(suit));
+                    if(unUsed.length <= 1) return;
+                    if(!unUsed.includes(suit)) return;
+                    const addMap = {};
+                    for(const s of unUsed) {
+                        const canRecasts = player.getCards('h', card => get.suit(card, player) === s && player.canRecast(card));
+                        if(canRecasts.length > 1) {
+                            const recastNum = Math.min(canRecasts.length - 1, unUsed.length - 1);
+                            if(recastNum > 0) {
+                                addMap[s] = recastNum;
+                            }
+                        }
+                    }
+                    const addList = Object.keys(addMap);
+                    if(!addList.length || !addList.includes(suit)) return;
+                    const sorted = addList.sort((a, b) => addMap[b] - addMap[a]);
+                    const suitIndex = sorted.indexOf(suit);
+                    const add = sCard.hasGaintag("waterhuiling_tag") ? 1 : 0;
+                    return [1, 0.5 + (sorted.length - suitIndex) / sorted.length + add];
+                },
             },
         },
         "_priority":0,
