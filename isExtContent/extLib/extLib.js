@@ -115,6 +115,34 @@ class yzlhLib {
         }
         return voices;
     };
+    /**将本扩展皮肤格式转换为本体默认格式 */
+    async yzlhCharacterSubstitute() {
+        for (const [rawName, skins] of this.#yzlhSkinsMap) {
+            const subs = [];
+            for (let i = 1; i < skins.length; i++) {
+                const skin = skins[i];
+                const tags = [];
+                tags.push(`img:${skin.skinpath}`);
+                if (skin.audio?.die?.audioList?.length) {
+                    for (const f of skin.audio.die.audioList) tags.push(`die:${f}`);
+                }
+                tags.push(`tempname:${skin.skinid}`);
+                subs.push([skin.skinid, tags]);
+                if (skin.audio?.skill) {
+                    for (const skillName in skin.audio.skill) {
+                        const list = skin.audio.skill[skillName]?.audioList;
+                        if (!list?.length) continue;
+                        const info = lib.skill[skillName] || (lib.skill[skillName] = {});
+                        if (!info.audioname2) info.audioname2 = {};
+                        info.audioname2[skin.skinid] = list.slice();
+                    }
+                }
+            }
+            if (subs.length) {
+                lib.characterSubstitute[rawName] = (lib.characterSubstitute[rawName] || []).concat(subs);
+            }
+        }
+    };
     /**扩展监听菜单栏武将分栏或卡牌包分栏*/
     createMenu = {...createMenu};
     /**
@@ -494,8 +522,9 @@ class yzlhLib {
 let extLib = new yzlhLib();
 lib.ThunderAndFire = extLib;
 await extLib.init();
-lib.arenaReady.push(() => {
+lib.arenaReady.push(async () => {
     extSkillTips.init();
+    await extLib.yzlhCharacterSubstitute();
 });
 console.log("Hello, this is My 《银竹离火扩展》- yzlhLib", lib.ThunderAndFire);
 export {

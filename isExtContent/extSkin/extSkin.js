@@ -66,6 +66,7 @@ class yzlhSkin {
             game.playAudio('..', 'extension', effectPath, 'changeSkin');
             player.tempname.remove(from);
             player.tempname.add(to);
+            player.skin.name = to;
             player.node.avatar.setBackgroundImage(path);
             player.node.avatar.show();
         }, player, result.from, result.to, path);

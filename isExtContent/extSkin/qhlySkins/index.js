@@ -5,6 +5,7 @@ import gonglve from './gonglve.js';
 const list = [`输出`, `生存`, `过牌`, `控制`, `辅助`, `难度`];
 const colotItem = ['red', 'green', 'blue', 'navy', 'deeppink', 'brown'];
 const getConfig = Boolean(game.getExtensionConfig("银竹离火", "TAFset_SkillsTips"));
+/**将本扩展皮肤格式转换为qhly格式 */
 const creatqhlySkin = () => {
     const skininfo = {};
     for(const [name, skins] of skinsMap) {
