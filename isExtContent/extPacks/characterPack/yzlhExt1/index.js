@@ -20,7 +20,6 @@ const yzlhExtOne = {
     characterTitle: { ...characterTitle_one },
     dynamicTranslate: { ...dynamicTranslate_one },
     characterIntro: { ...characterIntro_one },
-    characterSubstitute: { ...characterSubstitute_one },
     characterReplace: { ...characterReplace_one },
     card: { ...card_one },
     skill: { ...skill_one },
