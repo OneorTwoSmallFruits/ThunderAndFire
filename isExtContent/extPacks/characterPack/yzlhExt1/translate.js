@@ -300,7 +300,7 @@ const 欲雨临泽_ol = {
 
     water_luxun: "陆逊",
     waterjunlve:"军略",
-    waterjunlve_info:`锁定技，手牌中「♠♥♣♦」对应的数量，按此次序每两种为一${get.poptip('waterjunlve_cycle')}至少为一。`,
+    waterjunlve_info:`锁定技，无摸牌阶段，手牌中「♠♥♣♦」对应的数量，按此次序每两种为一${get.poptip('waterjunlve_cycle')}至少为一。`,
     waterjunlve_cycle:"循环",
     waterjunlve_cycle_info:"以此法获得的卡牌为之添加「军略」标签；且每以此法获得两次卡牌后，循环至下一组花色；",
     waterjunlve_tag:"<font color= #48D1CC>军略</font>",
