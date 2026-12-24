@@ -671,7 +671,7 @@ export const TAF_wuSkills = {
             reverseEquip:true,
             unequip_ai: true,
             threaten: 1.5,
-            disPhase: (skill, player) => "phaseDraw",
+            //disPhase: (skill, player) => "phaseDraw",
             skillTagFilter: function (player, tag, arg) {
                 switch (tag) {
                     case "noh": 
