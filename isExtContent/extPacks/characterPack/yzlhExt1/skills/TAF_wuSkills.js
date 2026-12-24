@@ -606,7 +606,7 @@ export const TAF_wuSkills = {
                         if(usedSuits.includes(suit)) add = 1;
                         else add = 2;
                     }
-                    return max + (sorted.length - suitIndex + add) / sorted.length + add;
+                    return max + (sorted.length - suitIndex) / sorted.length + add;
                 } else {
                     return max +  (sorted.length - suitIndex) / sorted.length;
                 }
@@ -802,15 +802,34 @@ export const TAF_wuSkills = {
                 if(typeof number !== "number") number = 0;
                 const suit = get.suit(card, player);
                 if (number % 2 === 1) {
-                    const targets = game.filterPlayer(o => o !== player && o.isIn());
+                    const targets = game.filterPlayer(o => o.isIn());
                     if(!targets || targets.length === 0) continue;
                     const prompt = setColor("〖摧克〗：是否要横置一名角色，令其弃一张") + get.translation(suit) + "牌？";
                     const result = await player.chooseTarget(prompt, 1, (card, player, target) => {
                         return targets.includes(target);
                     }).set('ai', (target) => {
-                        const enemies = getEnemies(player, targets).filter(target => !target.isLinked()).slice(0, 1);
+                        const enemies = getEnemies(player, targets).filter(target => {
+                            const es = target.getDiscardableCards(target,"e", (card) => get.suit(card, target) === suit);
+                            if(es.length) return true;
+                            return target.hasKnownCards(player, (card) => {
+                                return get.suit(card, target) == suit && target.getDiscardableCards(target,"h").includes(card)
+                            });
+                        }).slice(0, 1);
                         if (enemies.includes(target)) return 1;
-                        else return get.attitude(player, target) < 2;
+                        if(player.hasSkill(`waterjunlve`) && targets.includes(player)) {
+                            /**@type {string[]} */
+                            const suits_cycle = get.info(`waterjunlve`).getJunlveCycle(player);
+                            const bool = suits_cycle.some(suit => {
+                                const cards = player.getDiscardableCards(player,"h", (card) => {
+                                    if(get.suit(card, player) !== suit) return false;
+                                    if(player.isDamaged() && player.canSaveCard(card, player)) return false;
+                                    return true;
+                                });
+                                return cards.length === 1;
+                            });
+                            if(bool) return target === player ? 1 : 0;
+                        }
+                        return get.attitude(player, target) < 2;
                     }).forResult();
                     if (result.bool) {
                         map[id].type = "奇数";
