@@ -621,7 +621,18 @@ const NewProxy = {
                             const randomIndex = Math.floor(Math.random() * audioList2.length);
                             audioList.push(audioList2[randomIndex]);
                             const taici = textList2[randomIndex];
-                            if(taici && typeof taici === 'string') player.chatVoices_taf(taici);
+                            if(taici && typeof taici === 'string') {
+                                let num = 1;
+                                const config = game.getExtensionConfig('银竹离火', 'TAFset_voice');
+                                switch(config) {
+                                    case '1': num = 1; break;
+                                    case '2': num = 0.75; break;
+                                    case '3': num = 0.5; break;
+                                    case '4': num = 0.25; break;
+                                    case '5': num = 0; break;
+                                }
+                                if(Math.random() <= num) player.chatVoices_taf(taici);
+                            }
                             return game.tryAudio({ audioList });
                         };
                         return newtrySkillAudio(...argumentsList, audioList, textList);

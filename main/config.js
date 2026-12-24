@@ -309,6 +309,23 @@ const block = {
         },
         frequent: true,
     },
+    TAFset_voice: {
+        name: "3.10　技能台词播报概率",
+        intro: "是否更改本扩展技能台词播报概率？立即生效！",
+        init: '1', // 默认关闭
+        item: {
+            '1': "100%",
+            '2': "75%",
+            '3': "50%",
+            '4': "25%",
+            '5': "关闭",
+        },
+        onclick(item) {
+            console.log(item);
+            game.saveConfig("extension_银竹离火_TAFset_voice", item);
+        },
+        frequent: true,
+    },
     ThunderAndFire_Four: { 
         name: "四　全局功能(点击折叠)", 
         frequent: true,

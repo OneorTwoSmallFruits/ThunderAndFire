@@ -1978,8 +1978,7 @@ export const TAF_MoonAndStarsSkills = {
                 }
             };
             const 画意func = async () => {
-                /**@type {Card[]} */
-                const fieldCards = player.getCardsform_new('hej',true ,(card) => !player.getCards('hej').includes(card));//第一个布尔值是随机
+                const fieldCards = extGet.cardsForm(`hej`, 1, true, (card) => !player.getCards('hej').includes(card));
                 if (fieldCards && fieldCards.length > 0) {
                     if (canChangeSkin()) player.changeSkins(4)
                     const card = fieldCards[0];//随机获得一张场上的牌。
@@ -2272,6 +2271,7 @@ export const TAF_MoonAndStarsSkills = {
                         const cardsNumList = allPlayers.filter(o => get.attitude(player, o) >= 2).map(o => o.getCards('hes').length);
                         if(cardsNumList.length > 0) compareNum = Math.max(...cardsNumList);
                         const value_Fs = friends.filter(o => o.getDiscardableCards(player, 'he').length === 0);
+
                         const firstTargets = enemies.filter(o => {
                             const cardsNum = o.getCards('hes').length;
                             return cardsNum >= compareNum && cardsNum > 0;
@@ -2374,8 +2374,7 @@ export const TAF_MoonAndStarsSkills = {
                 },
                 effect: function (player, isaiOrder = false) {
                     let num = 0;
-                    /**@type {Card[]} */
-                    const fieldCards = player.getCardsform_new('hej',true ,(card) => !player.getCards('hej').includes(card));//第一个布尔值是随机
+                    const fieldCards = extGet.cardsForm(`hej`, 1, true, (card) => !player.getCards('hej').includes(card));
                     if(fieldCards && fieldCards.length > 0) {
                         num = 1;
                     }

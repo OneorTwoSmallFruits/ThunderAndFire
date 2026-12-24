@@ -103,7 +103,7 @@ export const 欲雨临泽 = {
     },
     water_luxun: {//陆逊
         comment: '暂无',
-        score: [3.5, 2.5, 4.5, 3, 1.5, 4.5],
+        score: [3.5, 2.5, 4.5, 3.5, 1.5, 4.5],
     },
     water_sunce: {//孙策
         comment: '暂无',
