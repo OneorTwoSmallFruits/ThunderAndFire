@@ -1103,6 +1103,33 @@ class yzlhGame {
         return true;
     };
     /**
+     * 安全比较两个卡牌属性值是否相等。
+     * 先过滤相同引用与函数，再对非原始类型属性使用带 try/catch 保护的 JSON.stringify，
+     * 避免属性（如 storage）挂载带循环引用的 GameEvent / GameEventManager 时抛出 TypeError。
+     * @param {*} value1
+     * @param {*} value2
+     * @returns {boolean} 相等返回 true
+     */
+    _safeCompareProperty(value1, value2) {
+        if(value1 === value2) return true;
+        if(typeof value1 === 'function' && typeof value2 === 'function') return true;
+        if(['string', 'number', 'boolean'].includes(typeof value2)) {
+            return value1 === value2;
+        }
+        let str1, str2;
+        try {
+            str1 = JSON.stringify(value1);
+        } catch(e) {
+            str1 = '__circular__';
+        }
+        try {
+            str2 = JSON.stringify(value2);
+        } catch(e) {
+            str2 = '__circular__';
+        }
+        return str1 === str2;
+    };
+    /**
      * 检查事件中的卡牌或卡牌对象，是否是实体卡牌
      * @param {Card | VCard | GameEvent | Object} evt 
      * @example
@@ -1139,18 +1166,9 @@ class yzlhGame {
             let isSame = true;
             for(const item in card) {
                 if(item in getCard) {
-                    const value1 = card[item];
-                    const value2 = getCard[item];
-                    if(['string', 'number', 'boolean'].includes(typeof value2)) {
-                        if(value1 !== value2) {
-                            isSame = false;
-                            break;
-                        }
-                    } else {
-                        if(JSON.stringify(value1) !== JSON.stringify(value2)) {
-                            isSame = false;
-                            break;
-                        }
+                    if(!this._safeCompareProperty(card[item], getCard[item])) {
+                        isSame = false;
+                        break;
                     }
                 }
             }
@@ -1220,18 +1238,9 @@ class yzlhGame {
             let isDifferent = false;
             for(const item in card) {
                 if(item in getCard) {
-                    const value1 = card[item];
-                    const value2 = getCard[item];
-                    if(['string', 'number', 'boolean'].includes(typeof value2)) {
-                        if(value1 !== value2) {
-                            isDifferent = true;
-                            break;
-                        }
-                    } else {
-                        if(JSON.stringify(value1) !== JSON.stringify(value2)) {
-                            isDifferent = true;
-                            break;
-                        }
+                    if(!this._safeCompareProperty(card[item], getCard[item])) {
+                        isDifferent = true;
+                        break;
                     }
                 }
             }
