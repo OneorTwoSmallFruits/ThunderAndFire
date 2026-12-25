@@ -46,6 +46,10 @@ const yzlhGetBefore = async () => {
 };
 await yzlhGetBefore();
 /**本扩展的武将包在这里，没想到吧*/
+const CARDSFORM_PILE_PRIORITY = { cardPile: 0, discardPile: 1 };
+const CARDSFORM_FIELD_PRIORITY = { h: 0, e: 1, j: 2, s: 3, x: 4 };
+const CARDSFORM_PILE_KEYS = new Set(['cardPile', 'discardPile', 'allPile']);
+const CARDSFORM_FIELD_KEYS = new Set(['h', 'e', 'j', 's', 'x']);
 class yzlhGet {
     constructor() {
         if (this.get) {
@@ -1284,6 +1288,14 @@ class yzlhGet {
     yzlhQTfilter(...args){
         return extGet.yzlhQTCards(...args).bool;
     };
+    get cardsFormSort_pile() {
+        return { cardPile: 0, discardPile: 1 };
+    };
+    get cardsFormSort_field() {
+        return { h: 0, e: 1, j: 2, s: 3, x: 4 };
+    };
+    #cardsFormKeys_pile = new Set(['cardPile', 'discardPile', 'allPile', 'all']);
+    #cardsFormKeys_field = new Set(['h', 'e', 'j', 's', 'x']);
     /**
      * 获取指定区域（牌堆或玩家区域）的卡牌列表；本体拷贝卡牌除外(仅限玩家区域内)。
      * 正序：先牌堆、后场上
@@ -1293,195 +1305,168 @@ class yzlhGet {
      * 逆序：先场上、后牌堆
      *   - 若为牌堆：先弃牌堆(自上而下)，后牌堆(自下而上)；
      *   - 若为场上：按照传参'hejsx'逆序，按照玩家座次为基准，逆序依次获取 x s j e h 的卡牌。
-     * @param {...(string|string[]|Object|boolean|number|Player|((card: Card, player?: Player) => boolean))} args - 可变参数，混合传入以下类型的值：
-     *   - **string | string[]**：指定卡牌来源区域。
-     *     - 牌堆标识：'cardPile'(牌堆), 'discardPile'(弃牌堆), 'allPile'(所有牌堆)。
-     *     - 区域标识：'h'(手牌), 'e'(装备区), 'j'(判定区), 's', 'x'。支持组合字符串如 'he'。
-     *   - **Object**：对象内的字符串/数组值会被解析为区域标识；若对象类型为 Player，则视为 `ofPlayer` 参数。
-     *   - **Player**：指定参考玩家视角（用于 filterCard 回调中的 player 参数，或处理特定视角下的卡牌属性）。
-     *   - **number**：限制返回卡牌的最大数量 (`select`)。默认为 Infinity（返回所有符合条件的卡牌）。
-     *   - **boolean**：
-     *     - 第1个布尔值：`isRandom` (是否随机打乱结果)。
-     *     - 第2个布尔值：`isReverse` (是否启用上述逆序规则)。若 isRandom 为 true，则 isReverse 无效。
-     *   - **Function**：过滤函数 `(card, player) => boolean`。返回 true 保留卡牌，false 剔除。
-     * @returns {Card[]} 返回符合条件的卡牌数组。
+     * @param  @param {...(string|string[]|Object|boolean|number|Player|((card: Card, player?: Player) => boolean))} args - 可变参数，混合传入以下类型的值： 
+     * @returns {Card[]} 返回符合要求的卡牌数组
      * @example
+     * get.cardsForm('hesjx',`all`) 或 get.cardsForm('hesjx',`allPile`)
      * //正序：获取所有牌堆的卡牌 - 默认 - 先牌堆(自上而下)，后弃牌堆(自下而上)；
      * get.cardsForm();
+     * //随机：获取所有牌堆的卡牌 - 随机排序；
+     * get.cardsForm(true);
      * //逆序：获取所有牌堆的卡牌 - 先弃牌堆(自上而下)，后牌堆(自下而上)；
      * get.cardsForm(false, true);// 显式传入 isRandom=false, isReverse=true
-     * //随机：获取所有牌堆的卡牌
-     * get.cardsForm(true);
-     * 
-     * //正序：获取所有在场玩家(座次正序)： [...装备区的卡牌, ...判定区的卡牌]
-     * get.cardsForm('ej');  
-     * //逆序：获取所有在场玩家(座次逆序)： [...判定区的卡牌(逆序), ...判定区的卡牌(逆序)]
-     * get.cardsForm('ej', false, true);// 显式传入 isRandom=false, isReverse=true
-     * //随机：获取所有在场玩家所以装备区或判定区的卡牌。
-     * get.cardsForm('ej', true);  
-     * 
+     * //正序：获取所有在场玩家区域内的卡牌(座次正序)： [...手牌(正序), ...装备牌(正序), ...特殊牌(正序), ...判定牌(正序)，...扩展牌(正序)]
+     * get.cardsForm('hesjx');  
+     * //逆序：获取所有在场玩家区域内的卡牌(座次逆序)： [...扩展牌(逆序), ...判定牌(逆序), ...特殊牌(逆序), ...装备牌(逆序), ...手牌(逆序)]
+     * get.cardsForm('hesjx', false, true);// 显式传入 isRandom=false, isReverse=true
+     * //随机：获取所有在场玩家区域内的卡牌
+     * get.cardsForm('hesjx', true);  
      * //正序：获取所有在场玩家(座次正序)：手牌中的所有卡牌杀 - 需要显示传入 一名玩家，否则过滤函数中的第二个传参player为false
      * get.cardsForm('h', (card,player) => {return get.name(card,player) === 'sha'});
      * get.cardsForm('h', game.me, (card,player) => {return get.name(card,player) === 'sha'});
      */
-    cardsForm(){
-        const priority_Pile = { 'cardPile': 0, 'discardPile': 1,  'allPile': 2 };
-        const priority_Field = { 'h': 0, 'e': 1, 'j': 2, 's': 3, 'x': 4 };
-        const setLists = Object.keys(priority_Pile);
-        const setFields = Object.keys(priority_Field);
-
-        const args = Array.from(arguments);
-        let rawSources = [];
-        /**
-         * @type {boolean} = 是否随机打乱结果。
-         */
+    cardsForm(...args){
+        const argc = args.length;
         let isRandom = false;
-        /**
-         * @type {boolean} = 是否逆序返回结果。若isRandom为true，其实是无效的输入。
-         */
         let isReverse = false;
-        /**
-         * @type {false | Player} = 是否有站在某位玩家的角度来考虑卡牌：比如有的玩家 红桃卡牌杀 视为闪。
-         */
         let ofPlayer = false;
         let select = Infinity;
-        let filterCard = (card, player) => true;
-        const bools = args.filter(arg => typeof arg === 'boolean');
-        if(bools.length > 0) {
-            for(let i = 0; i < bools.length; i++){
-                if(i === 0) {
-                    isRandom = bools[i];
-                } else {
-                    isReverse = bools[i];
+        let filterCard = null;
+        const rawSources = [];
+        let boolIndex = 0;
+        for (let i = 0; i < argc; i++) {
+            const arg = args[i];
+            const type = typeof arg;
+            if (type === 'boolean') {
+                if (boolIndex === 0) isRandom = arg;
+                else if (boolIndex === 1) isReverse = arg;
+                boolIndex++;
+            } else if (type === 'function') {
+                if (filterCard === null) filterCard = arg;
+            } else if (type === 'number') {
+                select = arg;
+            } else if (type === 'string') {
+                rawSources.push(arg);
+            } else if (Array.isArray(arg)) {
+                for (let j = 0; j < arg.length; j++) {
+                    if (typeof arg[j] === 'string') rawSources.push(arg[j]);
                 }
-            }
-        }
-        const functions = args.filter(arg => typeof arg === 'function');
-        if (functions.length > 0) {
-            filterCard = functions[0];
-        }
-        const otherArgs = args.filter(arg => typeof arg !== 'boolean' && typeof arg !== 'function');
-        if (otherArgs.length > 0) {
-            for(const arg of otherArgs) {
-                if (typeof arg === 'number') {
-                    select = arg;
+            } else if (arg !== null && type === 'object') {
+                if (get.itemtype(arg) === 'player') {
+                    ofPlayer = arg;
                 } else {
-                    if (typeof arg === 'string') {
-                        rawSources.push(arg);
-                    } else if (Array.isArray(arg)) {
-                        rawSources.push(...arg.filter(item => typeof item === 'string'));
-                    } else if (typeof arg === 'object' && arg !== null) {
-                        if(get.itemtype(arg) === 'player') {
-                            ofPlayer = arg;
-                        } else {
-                            for (const key in arg) {
-                                if (arg.hasOwnProperty(key)) {
-                                    const val = arg[key];
-                                    if (typeof val === 'string') rawSources.push(val);
-                                    else if (Array.isArray(val)) rawSources.push(...val.filter(item => typeof item === 'string'));
-                                }
+                    for (const key in arg) {
+                        if (!arg.hasOwnProperty(key)) continue;
+                        const val = arg[key];
+                        if (typeof val === 'string') {
+                            rawSources.push(val);
+                        } else if (Array.isArray(val)) {
+                            for (let j = 0; j < val.length; j++) {
+                                if (typeof val[j] === 'string') rawSources.push(val[j]);
                             }
                         }
                     }
                 }
             }
         }
+        const pileKeys = this.#cardsFormKeys_pile;
+        const fieldKeys = this.#cardsFormKeys_field;
         const pilesSet = new Set();
         const fieldsSet = new Set();
-        for (const source of rawSources) {
-            if (!source || typeof source !== 'string') continue;
-            if (setLists.includes(source)) {
-                if (source === 'allPile') {
+        for (let i = 0; i < rawSources.length; i++) {
+            const source = rawSources[i];
+            if (!source) continue;
+            if (pileKeys.has(source)) {
+                if (source === 'allPile' || source === 'all') {
                     pilesSet.add('cardPile');
                     pilesSet.add('discardPile');
                 } else {
                     pilesSet.add(source);
                 }
             } else {
-                for (const char of source) {
-                    if (setFields.includes(char)) {
-                        fieldsSet.add(char);
-                    }
+                for (let j = 0; j < source.length; j++) {
+                    const ch = source[j];
+                    if (fieldKeys.has(ch)) fieldsSet.add(ch);
                 }
             }
         }
-
         if (pilesSet.size === 0 && fieldsSet.size === 0) {
             pilesSet.add('cardPile');
             pilesSet.add('discardPile');
         }
-
-        const piles = Array.from(pilesSet);
-        const fields = Array.from(fieldsSet);
-
-        const pileCards = [], fieldCards = [];
-        const addCards = (cards, isPile = true) => {
-            if (cards && cards.length > 0) {
-                if (isPile) {
-                    pileCards.push(...cards);
-                } else {
-                    fieldCards.push(...cards);
+        const desc = isReverse;
+        const pilePriority = this.cardsFormSort_pile;
+        const fieldPriority = this.cardsFormSort_field;
+        const piles = Array.from(pilesSet).sort((a, b) => {
+            const pa = pilePriority[a] ?? 99;
+            const pb = pilePriority[b] ?? 99;
+            return desc ? pb - pa : pa - pb;
+        });
+        const fields = Array.from(fieldsSet).sort((a, b) => {
+            const pa = fieldPriority[a] ?? 99;
+            const pb = fieldPriority[b] ?? 99;
+            return desc ? pb - pa : pa - pb;
+        });
+        const result = [];
+        const hasFilter = filterCard !== null;
+        const limited = !isRandom && select !== Infinity;
+        if (limited && select <= 0) return result;
+        const collect = (cards) => {
+            if (!cards) return false;
+            const len = cards.length;
+            if (desc) {
+                for (let i = len - 1; i >= 0; i--) {
+                    const card = cards[i];
+                    if (get.itemtype(card) !== 'card' || card.isFake) continue;
+                    if (hasFilter && !filterCard(card, ofPlayer)) continue;
+                    result.push(card);
+                    if (limited && result.length >= select) return true;
+                }
+            } else {
+                for (let i = 0; i < len; i++) {
+                    const card = cards[i];
+                    if (get.itemtype(card) !== 'card' || card.isFake) continue;
+                    if (hasFilter && !filterCard(card, ofPlayer)) continue;
+                    result.push(card);
+                    if (limited && result.length >= select) return true;
+                }
+            }
+            return false;
+        };
+        let done = false;
+        const collectPiles = () => {
+            for (let i = 0; i < piles.length; i++) {
+                const el = ui[piles[i]];
+                if (el && el.childNodes && collect(el.childNodes)) { done = true; return; }
+            }
+        };
+        const collectFields = () => {
+            if (!fields.length) return;
+            const hasPlayer = get.itemtype(ofPlayer) === 'player';
+            let targets = game.players.concat(game.dead);
+            targets = hasPlayer ? targets.sortBySeat(ofPlayer) : targets.sortBySeat();
+            if (desc) targets.reverse();
+            for (let i = 0; i < fields.length; i++) {
+                const field = fields[i];
+                for (let j = 0; j < targets.length; j++) {
+                    if (collect(targets[j].getCards(field))) { done = true; return; }
                 }
             }
         };
-
-        // 处理牌堆
-        if (piles.length > 0) {
-            piles.sort((a, b) => {
-                const pa = priority_Pile[a] ?? 99;
-                const pb = priority_Pile[b] ?? 99;
-                return isReverse ? pb - pa : pa - pb;
-            });
-
-            for (const pileName of piles) {
-                const pileElement = ui[pileName];
-                if (!pileElement || !pileElement.childNodes) continue;
-                let cards = Array.from(pileElement.childNodes);
-                if (isReverse) cards.reverse();
-                addCards(cards, true);
-            }
-        }
-
-        // 处理在场的玩家区域
-        if (fields.length > 0) {
-            fields.sort((a, b) => {
-                const pa = priority_Field[a] ?? 99;
-                const pb = priority_Field[b] ?? 99;
-                return isReverse ? pb - pa : pa - pb;
-            });
-            const hasPayer = get.itemtype(ofPlayer) === 'player';
-            /**@type {Player[]}*/
-            let targets = game.players.concat(game.dead);
-            targets = hasPayer ? targets.sortBySeat(ofPlayer) : targets.sortBySeat();
-            if (isReverse) targets.reverse();
-            for (const field of fields) {
-                for (const target of targets) {
-                    let cards = target.getCards(field);
-                    if (cards && cards.length > 0) {
-                        if (isReverse) cards.reverse();
-                        addCards(cards,false);
-                    }
-                }
-            }
-        }
-        const resultCards = isReverse ? fieldCards.concat(pileCards) : pileCards.concat(fieldCards);
-        if(!resultCards.length) return resultCards
-
-        const filteredResult = resultCards.filter(card => {
-            if(get.itemtype(card) !== "card") return false;
-            if(card.isFake) return false;// 排除本体拷贝卡牌
-            return filterCard(card, ofPlayer);
-        });
-        if(!filteredResult.length) return filteredResult;
-
-        /** @type {Card[]}*/
-        const toReturn = isRandom ? extFunction.fyShuffle(filteredResult) : filteredResult;
-        if(select === Infinity) {
-            return toReturn;
+        if (desc) {
+            collectFields();
+            if (!done) collectPiles();
         } else {
-            const count = Math.min(select, toReturn.length);
-            return toReturn.slice(0, count);
+            collectPiles();
+            if (!done) collectFields();
         }
+        if (!result.length) return result;
+        if (isRandom) {
+            const shuffled = extFunction.fyShuffle(result);
+            if (select === Infinity) return shuffled;
+            return shuffled.slice(0, Math.min(select, shuffled.length));
+        }
+        return result;
     };
     /**
      * 获取卡牌拥有的tag标签列表 或判断卡牌是否具有指定tag标签
@@ -1677,31 +1662,30 @@ class yzlhGet {
     };
     /**
      * 根据指定条件获取卡牌
-     * @param {...(string|string[]|Object|boolean|number|Player|((card: Card, player: Player) => boolean))} args
-     * 1. **第一个参数**【筛选条件】：
+     * @param {string|string[]|Object} specify - 【筛选条件】
      *    - 可以是字符串（如 `'sha'`, `'heart'`, `'name||suit'`, `'name&&suit'`）。
      *    - 可以是数组（如 `['基本', '闪']`，表示同时满足多个条件）。
      *    - 可以是对象（提取其中的 string/number 值作为条件）。
-     * 2. **后续参数**【同cardsForm的传参】：
+     * @param {...(number|boolean|string|Player|((card: Card, player: Player) => boolean))} args - 【同 cardsForm 的传参】
      * @returns {Card[]} 返回符合条件的卡牌数组。
-     * @description 
+     * @description
      * 正序：先牌堆、后场上
      *   - 若为牌堆：先牌堆(自上而下)，后弃牌堆(自下而上)；
      *   - 若为场上：按照传参'hejsx'顺序，按照玩家座次为基准，正序依次获取 h e j s x 的卡牌。
-     * 
+     *
      * 逆序：先场上、后牌堆
      *   - 若为牌堆：先弃牌堆(自上而下)，后牌堆(自下而上)；
      *   - 若为场上：按照传参'hejsx'逆序，按照玩家座次为基准，逆序依次获取 x s j e h 的卡牌。
      * @example
      *  - 1.原分支指定条件获取卡牌方式如下
-     * 
+     *
      * //正序：从所有牌堆，获取至多七张，符合指定条件的卡牌(如果有！！！！) - 默认 - 先牌堆(自上而下)，后弃牌堆(自下而上)；
      * get.specifyCards('♠︎', ...[7]); - 获取黑桃牌
      * get.specifyCards(['club', '酒'], ...[7]); - 获取梅花酒
      * get.specifyCards({ tag:'fireDamage', color:'red' }, ...[7]); - 获取红色的火属性伤害牌
      * get.specifyCards({ any1:[8,'basic','black'], any2: 'sha' }, ...[7]); - 获取黑色、点数8、基本牌、牌名杀
      * get.specifyCards(['damage','最大'], ...[7]); - 获取伤害牌中点数最大的牌。
-     * 
+     *
      * //逆序：从牌堆，随机获取至多七张，符合指定条件的卡牌(如果有！！！！) - 先弃牌堆(自上而下)，后牌堆(自下而上)；
      * //需要：显示传入 isRandom=false, isReverse=true 第二个布尔值代表是否要逆序获取
      * get.specifyCards(8, ...[7, false, true,'cardPile']); - 获取点数为8的牌
@@ -1710,7 +1694,7 @@ class yzlhGet {
      * get.specifyCards('火杀', ...[7, false, true,'cardPile']); - 获取牌名为火杀的牌
      * //从场上随机获得一张点数最大的牌
      * get.specifyCards('max', ...[true,'ej']); - 默认至多一张
-     * 
+     *
      *  - 1.新增分支指定条件获取卡牌方式如下
      * 正序：从所有牌堆，获取至多八张，**不同且**不同的牌。
      * get.specifyCards('name||subtype', ...[8]);  - 牌名不同且副类别不同：先找后者，再找前者，直到满足需求数量，十周年文鸯清剿的逻辑！
@@ -1718,136 +1702,143 @@ class yzlhGet {
      * get.specifyCards('number||suit', ...[8]);  - 点数不同且花色不同
      * get.specifyCards('suit||number', ...[8]);  - 点数不同且花色不同 - 十周年文鸯的逻辑这样换个位置就能获得8张牌
      * get.specifyCards('number&&suit', ...[8]);  - 点数不同且花色不同 - 最多获得四张！
-     * 
+     *
      * 随机：从所有牌堆，获取至多八张，**不同且**不同的牌。
      * get.specifyCards('nameNum&&tag', ...[8,true]); - 牌名字数不同且卡牌tag标签不同
      * get.specifyCards('nature', ...[8,true]); - 卡牌具有属性！属性不同
      * get.specifyCards('name', ...[8,true]); - 卡牌名字不同
      * get.specifyCards('color', ...[8,true]); - 卡牌颜色不同
      */
-    specifyCards(){
-        /**指定条件筛选卡牌*/
-        let conditions = [];
-        /**@type {false | Player}*/
-        let ofPlayer = false;
-        /**获取卡牌的数量 */
-        let select = 1;
-        /**最终过滤函数 */
-        let filterCard = (card, player) => true;
-        const args = Array.from(arguments);
-        if(args.length === 0) return [];
-        const firstArg = args[0];
-        if(typeof firstArg === 'string' || typeof firstArg === 'number') {
-            conditions.push(firstArg);
-        } else if(Array.isArray(firstArg) && firstArg.length > 0) {
-            const vaules = firstArg.filter(item => typeof item === 'string' || typeof item === 'number');
-            conditions.push(...new Set(vaules));
-        } else if(typeof firstArg === 'object' && firstArg !== null) {
-            for(const key in firstArg) {
-                if(!firstArg.hasOwnProperty(key)) continue;
-                const val = firstArg[key];
-                if(typeof val === 'string' || typeof val === 'number') {
-                    conditions.push(val);
-                } else if(Array.isArray(val) && val.length > 0) {
-                    const vaules = val.filter(item => typeof item === 'string' || typeof item === 'number');
-                    conditions.push(...new Set(vaules));
-                }
-            }
-        }
-        const newConditions = [...new Set(conditions)];
-        if(!newConditions.length) return [];
-
-        const otherArgs = args.slice(1);
-        const functions = otherArgs.filter(arg => typeof arg === 'function');
-        if(functions.length > 0) filterCard = functions[0];
-        const numbers = otherArgs.filter(arg => typeof arg === 'number');
-        if(numbers.length > 0) select = numbers[0];
-        const players = otherArgs.filter(arg => typeof arg === 'object' && arg !== null && get.itemtype(arg) === 'player');
-        if(players.length > 0) ofPlayer = players[0];
-        const remainArgs = otherArgs.filter(arg => 
-            !(typeof arg === 'function' || typeof arg === 'number' || (typeof arg === 'object' && arg !== null && get.itemtype(arg) === 'player'))
-        );
-        const allCards = extGet.cardsForm(...remainArgs);
-        if(!allCards.length) return [];
-        const updateConditions = () => {
-            const allFunsNames = extGet.yzlhConditionFuncNames();
-            const hasFuncs = newConditions.filter(str => allFunsNames.includes(str));
-            const getResult = {
-                bool: false,
-                type: '&&',
-                funcs: [],
-            };
-            if (hasFuncs.length === 0) return getResult;
-            /**@type {string}*/
-            const name = hasFuncs[0];
-            if (name.includes('||') || name.includes('&&')) {
-                const [name1, name2] = name.includes('||') ? name.split('||') : name.split('&&');
-                if(extGet.yzlhSetGet[name1] && typeof extGet.yzlhSetGet[name1] === 'function') {
-                    getResult.funcs.push(extGet.yzlhSetGet[name1]);
-                }
-                if(extGet.yzlhSetGet[name2] && typeof extGet.yzlhSetGet[name2] === 'function') {
-                    getResult.funcs.push(extGet.yzlhSetGet[name2]);
-                }
-                if(getResult.funcs.length === 2) {
-                    getResult.bool = true;
-                    getResult.type = name.includes('||') ? '||' : '&&';
-                }
-            } else {
-                if(extGet.yzlhSetGet[name] && typeof extGet.yzlhSetGet[name] === 'function') {
-                    getResult.funcs.push(extGet.yzlhSetGet[name]);
-                }
-                getResult.bool = true;
-                getResult.type = '&&';
-            }
-            return getResult;
+    specifyCards(specify, ...args){
+        const condSet = new Set();
+        const addCond = (v) => {
+            if (typeof v === 'string' || typeof v === 'number') condSet.add(v);
         };
-
-        const getResult = updateConditions();
-        if(getResult.bool) {//新建分支
-            conditions = getResult.funcs;
-            const getCards = extGet.$filterCardsByCondition(allCards, conditions, ofPlayer, select, getResult.type);
-            return getCards.filter(card => filterCard(card, ofPlayer));
-        } else {//原来分支
-            const min = ['min','Min','最小'], max = ['max','Max','最大'];
-            const min_max = min.concat(max);
-            conditions = newConditions;
-            const hasMin = newConditions.some(item => min.includes(item));
-            const hasMax = newConditions.some(item => max.includes(item));
-            if(hasMin && hasMax) conditions = newConditions.filter(item => !min_max.includes(item));//哪有 既要又要的道理！
-            const specifyFilter = (card,player) => {
-                if(get.itemtype(card) !== 'card') return false;
-                const cardInfos = extGet.$yzlhCardoriginalInfo(card,player);
-                const specifyConditions = newConditions.filter(item => !min_max.includes(item));
-                return specifyConditions.every(item => cardInfos.includes(item));
-            };
-            const getCards = allCards.filter(card => specifyFilter(card, ofPlayer));
-            if(!getCards.length) return [];
-            const getResultCards = () => {
-                let resultCards = getCards.slice();
-                const hasMin = conditions.some(item => min.includes(item));
-                const hasMax = conditions.some(item => max.includes(item));
-                if(hasMin || hasMax) {
-                    const numberlist = resultCards.map(card => {
-                        const number = get.number(card, ofPlayer);
-                        if(number && typeof number === 'number') {
-                            return number;
-                        }
-                        return 0;
-                    });
-                    if(hasMin) {
-                        const minNumber = Math.min(...numberlist);
-                        resultCards = resultCards.filter(card => get.number(card, ofPlayer) === minNumber);
-                    } else if(hasMax) {
-                        const maxNumber = Math.max(...numberlist);
-                        resultCards = resultCards.filter(card => get.number(card, ofPlayer) === maxNumber);
-                    }
+        if (typeof specify === 'string' || typeof specify === 'number') {
+            condSet.add(specify);
+        } else if (Array.isArray(specify) && specify.length > 0) {
+            for (let i = 0; i < specify.length; i++) addCond(specify[i]);
+        } else if (specify !== null && typeof specify === 'object') {
+            for (const key in specify) {
+                if (!specify.hasOwnProperty(key)) continue;
+                const val = specify[key];
+                if (typeof val === 'string' || typeof val === 'number') {
+                    condSet.add(val);
+                } else if (Array.isArray(val) && val.length > 0) {
+                    for (let i = 0; i < val.length; i++) addCond(val[i]);
                 }
-                return resultCards;
-            };
-            const resultCards = getResultCards();
-            select = Math.min(select, resultCards.length);
-            return resultCards.filter(card => filterCard(card, ofPlayer)).slice(0, select);
+            }
         }
+        if (condSet.size === 0) return [];
+        const newConditions = Array.from(condSet);
+
+        let filterCard = null;
+        let select = 1;
+        let gotSelect = false;
+        let ofPlayer = false;
+        const remainArgs = [];
+        for (let i = 0; i < args.length; i++) {
+            const arg = args[i];
+            const t = typeof arg;
+            if (t === 'function') {
+                if (filterCard === null) filterCard = arg;
+            } else if (t === 'number') {
+                if (!gotSelect) { select = arg; gotSelect = true; }
+            } else if (t === 'object' && arg !== null && get.itemtype(arg) === 'player') {
+                if (ofPlayer === false) ofPlayer = arg;
+            } else {
+                remainArgs.push(arg);
+            }
+        }
+
+        const allCards = this.cardsForm(...remainArgs);
+        if (allCards.length === 0) return [];
+
+        const setGet = this.yzlhSetGet;
+        let chosen = null;
+        for (let i = 0; i < newConditions.length; i++) {
+            const name = newConditions[i];
+            if (typeof name !== 'string') continue;
+            if (setGet[name] && typeof setGet[name] === 'function') {
+                chosen = { funcs: [setGet[name]], type: '&&' };
+                break;
+            }
+            let sep = name.indexOf('||');
+            let type = '||';
+            if (sep === -1) { sep = name.indexOf('&&'); type = '&&'; }
+            if (sep === -1) continue;
+            const name1 = name.slice(0, sep);
+            const name2 = name.slice(sep + 2);
+            const f1 = name1 !== name2 ? setGet[name1] : null;
+            const f2 = setGet[name2];
+            if (f1 && typeof f1 === 'function' && f2 && typeof f2 === 'function') {
+                chosen = { funcs: [f1, f2], type };
+                break;
+            }
+        }
+
+        if (chosen) {
+            const getCards = this.$filterCardsByCondition(allCards, chosen.funcs, ofPlayer, select, chosen.type);
+            if (filterCard === null) return getCards;
+            const out = [];
+            for (let i = 0; i < getCards.length; i++) {
+                if (filterCard(getCards[i], ofPlayer)) out.push(getCards[i]);
+            }
+            return out;
+        }
+
+        const minSet = new Set(['min', 'Min', '最小']);
+        const maxSet = new Set(['max', 'Max', '最大']);
+        let hasMin = false;
+        let hasMax = false;
+        const specifyConditions = [];
+        for (let i = 0; i < newConditions.length; i++) {
+            const c = newConditions[i];
+            if (minSet.has(c)) hasMin = true;
+            else if (maxSet.has(c)) hasMax = true;
+            else specifyConditions.push(c);
+        }
+        const applyMinMax = (hasMin || hasMax) && !(hasMin && hasMax);
+
+        const getCards = [];
+        const numbers = applyMinMax ? [] : null;
+        for (let i = 0; i < allCards.length; i++) {
+            const card = allCards[i];
+            if (get.itemtype(card) !== 'card') continue;
+            const cardInfos = this.$yzlhCardoriginalInfo(card, ofPlayer);
+            const infoSet = new Set(cardInfos);
+            let ok = true;
+            for (let j = 0; j < specifyConditions.length; j++) {
+                if (!infoSet.has(specifyConditions[j])) { ok = false; break; }
+            }
+            if (!ok) continue;
+            getCards.push(card);
+            if (numbers) {
+                const n = get.number(card, ofPlayer);
+                numbers.push((n && typeof n === 'number') ? n : 0);
+            }
+        }
+        if (getCards.length === 0) return [];
+
+        let resultCards;
+        if (applyMinMax) {
+            const target = hasMin ? Math.min(...numbers) : Math.max(...numbers);
+            resultCards = [];
+            for (let i = 0; i < getCards.length; i++) {
+                if (numbers[i] === target) resultCards.push(getCards[i]);
+            }
+        } else {
+            resultCards = getCards;
+        }
+
+        const lim = select < resultCards.length ? select : resultCards.length;
+        if (filterCard === null) return resultCards.slice(0, lim);
+        const out = [];
+        for (let i = 0; i < resultCards.length && out.length < lim; i++) {
+            const card = resultCards[i];
+            if (filterCard(card, ofPlayer)) out.push(card);
+        }
+        return out;
     };
     /**
      * 获取当前牌堆所有牌的ViewAs列表
