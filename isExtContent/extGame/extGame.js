@@ -564,6 +564,21 @@ class yzlhGame {
         if(!skill || typeof skill !== 'string') return false;
         return skill in lib.skill && typeof lib.skill[skill] === 'object' && lib.skill[skill] !== null;
     };
+    get skillRegex_number() {
+        return  /(\d+|[一-十百千万亿]|X|x|Y|y|V|v|L|l|C|c|D|d|M|m|I|i)/;
+    };
+    get skillRegex_viewAs() {
+        return  /视为使用/;
+    };
+    get skillRegex_return_string() {
+        return  ["zeroplayer", "zerotarget", "zeroplayertarget"].map(s => new RegExp('return["\'`]' + s + '["\'`]'));
+    };
+    get skillRegex_return_array() {
+        return  /return\[[^\]]+\]/;
+    };
+    get skillRegex_return_any() {
+        return  /return(?!true\b|false\b)[+\-\da-zA-Z_]/;
+    };
     /**
      * 检查谋个技能是否含有特定标签或者是否属于特定分类
      * @description 检查的技能若没有翻译，则寻找其源技能；若源技能没有翻译则直接返回false；必须有设定好翻译的技能。其他技能不在考虑范围。
@@ -581,16 +596,26 @@ class yzlhGame {
         const hasPlayer = player && get.itemtype(player) === 'player';
         const originalname = get.translation(skill,"skill");
         const originalinfo = hasPlayer ? get.skillInfoTranslation(skill, player) : lib.translate[skill + "_info"];
-        if(!originalname || typeof originalname !== 'string' || originalname.length === 0) skill = get.sourceSkillFor(skill);
-        if(!originalinfo || typeof originalinfo !== 'string' || originalinfo.length === 0) skill = get.sourceSkillFor(skill);
+        const nameInvalid = !originalname || typeof originalname !== 'string' || originalname.length === 0;
+        const infoInvalid = !originalinfo || typeof originalinfo !== 'string' || originalinfo.length === 0;
+        if(nameInvalid) skill = get.sourceSkillFor(skill);
+        if(infoInvalid) skill = get.sourceSkillFor(skill);
         if(!extGame.checkisSkill(skill)) return false;
+        const translated = !nameInvalid && !infoInvalid;
         /**@type {string[]} */
-        const getExpandSkills = game.expandSkills([skill]);
-        if(!getExpandSkills || getExpandSkills.length === 0 || !getExpandSkills.includes(originalSkill)) return false;
-        const name = get.translation(skill,"skill");
-        const info = hasPlayer ? get.skillInfoTranslation(skill, player) : lib.translate[skill + "_info"];
-        if(!name || typeof name !== 'string' || name.length === 0) return false;
-        if(!info || typeof info !== 'string' || info.length === 0) return false;
+        let getExpandSkills = null;
+        let name, info;
+        if(!translated) {
+            getExpandSkills = game.expandSkills([skill]);
+            if(!getExpandSkills || getExpandSkills.length === 0 || !getExpandSkills.includes(originalSkill)) return false;
+            name = get.translation(skill,"skill");
+            info = hasPlayer ? get.skillInfoTranslation(skill, player) : lib.translate[skill + "_info"];
+            if(!name || typeof name !== 'string' || name.length === 0) return false;
+            if(!info || typeof info !== 'string' || info.length === 0) return false;
+        } else {
+            name = originalname;
+            info = originalinfo;
+        }
         if(!type || typeof type !== 'string') type = 'all';
         switch(type) {
             case 'all':
@@ -606,31 +631,30 @@ class yzlhGame {
                 return get.skillCategoriesOf(skill, player).length > 0;
             case 'zhuanhuanji': 
             case '转换技': 
-                return getExpandSkills.some(skill => get.is.zhuanhuanji(skill, player));
+                return (getExpandSkills || (getExpandSkills = game.expandSkills([skill]))).some(s => get.is.zhuanhuanji(s, player));
             case 'unzhuanhuanji': 
             case '非转换技':
-                return !getExpandSkills.some(skill => get.is.zhuanhuanji(skill, player));
+                return !(getExpandSkills || (getExpandSkills = game.expandSkills([skill]))).some(s => get.is.zhuanhuanji(s, player));
             case 'sznLingyuSkill': 
             case '领域技':
-                return getExpandSkills.some(skill => {
-                    return get.skillCategoriesOf(skill, player).includes('领域技') || extGame.checkIsSznLingyuSkill(skill, player);
+                return (getExpandSkills || (getExpandSkills = game.expandSkills([skill]))).some(s => {
+                    return get.skillCategoriesOf(s, player).includes('领域技') || extGame.checkIsSznLingyuSkill(s, player);
                 });
             case 'unsznLingyuSkill': 
             case '非领域技':
-                return !getExpandSkills.some(skill => {
-                    return get.skillCategoriesOf(skill, player).includes('领域技') || extGame.checkIsSznLingyuSkill(skill, player);
+                return !(getExpandSkills || (getExpandSkills = game.expandSkills([skill]))).some(s => {
+                    return get.skillCategoriesOf(s, player).includes('领域技') || extGame.checkIsSznLingyuSkill(s, player);
                 });
             case 'number': //技能翻译含有数字或单个字母大小写，比如X  或x  Y或y
             case '数字':
-                const DIGIT_REGEX = /(\d+|[一-十百千万亿]|X|x|Y|y|V|v|L|l|C|c|D|d|M|m|I|i)/;
-                return DIGIT_REGEX.test(info);
+                return this.skillRegex_number.test(info);
             case 'viewAs': //转化类技能，视为技？比如可将一张谋些牌当作某张牌使用或打出
             case '转化类':
             case '视为类':
             case '转化技': 
             case '视为技':
-                return getExpandSkills.some(skill => {
-                    const skillInfo = get.info(skill);
+                return (getExpandSkills || (getExpandSkills = game.expandSkills([skill]))).some(s => {
+                    const skillInfo = get.info(s);
                     if(skillInfo.viewAs) return true;
                     if(skillInfo.chooseButton) {
                         const backup = skillInfo.chooseButton.backup;
@@ -639,30 +663,29 @@ class yzlhGame {
                             if(funcToCheck.includes(',viewAs:') || funcToCheck.includes(',viewAs(')) return true;
                         }
                     }
-                    const sourceSkill = get.sourceSkillFor(skill);
-                    const info = hasPlayer ? get.skillInfoTranslation(sourceSkill, player) : lib.translate[sourceSkill + "_info"];
-                    if(info && typeof info === 'string' && info.length > 0) {
-                        if(/视为使用/.test(info)) return true;
+                    const sourceSkill = get.sourceSkillFor(s);
+                    const srcInfo = hasPlayer ? get.skillInfoTranslation(sourceSkill, player) : lib.translate[sourceSkill + "_info"];
+                    if(srcInfo && typeof srcInfo === 'string' && srcInfo.length > 0) {
+                        if(this.skillRegex_viewAs.test(srcInfo)) return true;
                     }
                     return false;
                 });
             case 'effect': //有ai收益函数的技能
             case '收益':
-                return getExpandSkills.some(skill => {
-                    const skillInfo = get.info(skill);
+                return (getExpandSkills || (getExpandSkills = game.expandSkills([skill]))).some(s => {
+                    const skillInfo = get.info(s);
                     if(!skillInfo.ai) return false;
                     const effect1 = skillInfo?.ai?.effect?.player;
                     const effect2 = skillInfo?.ai?.effect?.player_use;
                     const effect3 = skillInfo?.ai?.effect?.target;
                     const effect4 = skillInfo?.ai?.effect?.target_use;
                     const list = [effect1, effect2, effect3, effect4];
-                    const strList = ["zeroplayer", "zerotarget", "zeroplayertarget"];
                     return list.some(effect => {
                         if(effect && typeof effect === 'function') {
                             const funcToCheck = extGame.expandFunction(effect);
-                            const hasReturnString = strList.some(s => new RegExp('return["\'`]' + s + '["\'`]').test(funcToCheck));
-                            const hasReturnArray = /return\[[^\]]+\]/.test(funcToCheck);
-                            const hasReturnAny = /return(?!true\b|false\b)[+\-\da-zA-Z_]/.test(funcToCheck);
+                            const hasReturnString = this.skillRegex_return_string.some(re => re.test(funcToCheck));
+                            const hasReturnArray = this.skillRegex_return_array.test(funcToCheck);
+                            const hasReturnAny = this.skillRegex_return_any.test(funcToCheck);
                             if (hasReturnString || hasReturnArray || hasReturnAny) return true;
                         }
                         return false;

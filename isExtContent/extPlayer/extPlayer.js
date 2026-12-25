@@ -85,27 +85,30 @@ class yzlhPlayer {
      */
     countSkills(type = 'all', translation = false) {
         const player = this.player;
-        let result = [];
-        const bool = Boolean(player.addTAFextArgs());
-        if(!bool) return result;
+        if (!player.addTAFextArgs()) return [];
         /**@type {string[]} */
-        const allSkills = game.expandSkills(player.getSkills(null, false, false));
-        const getExpandSkills = allSkills.filter(skill => {
+        const allSkills = game.expandSkills(player.getSkills(null, null, false));
+        if (!allSkills.length) return [];
+        const allSkillsSet = new Set(allSkills);
+        const result = new Set();
+        for (let i = 0; i < allSkills.length; i++) {
+            const skill = allSkills[i];
             const skillInfo = get.info(skill);
-            if(!skillInfo || skillInfo.nopop) return false;
+            if (!skillInfo || skillInfo.nopop) continue;
             const sourceSkill = get.sourceSkillFor(skill);
-            const name = get.translation(sourceSkill,"skill");
+            const name = get.translation(sourceSkill, "skill");
+            if (!name || typeof name !== 'string' || name.length === 0) continue;
             const info = get.skillInfoTranslation(sourceSkill, player);//包含动态翻译。
-            if(!name || typeof name !== 'string' || name.length === 0) return false;
-            if(!info || typeof info !== 'string' || info.length === 0) return false;
-            const categories = get.skillCategoriesOf(sourceSkill,player);
-            return !categories.includes("将灵技");
-        });
-        if(!getExpandSkills.length) return result;
-        const getTypeSkills = getExpandSkills.filter(skill => extGame.checkSkillHasType(skill, type, player));
-        const toReturn = getTypeSkills.map(skill => get.sourceSkillFor(skill)).filter(i => typeof i === 'string' && i.length && allSkills.includes(i));
-        result = [...new Set(toReturn)]
-        return translation ? result.map(skill => get.translation(skill,"skill")) : result;
+            if (!info || typeof info !== 'string' || info.length === 0) continue;
+            const categories = get.skillCategoriesOf(sourceSkill, player);
+            if (categories.includes("将灵技")) continue;
+            if (!extGame.checkSkillHasType(skill, type, player)) continue;
+            if (typeof sourceSkill === 'string' && sourceSkill.length && allSkillsSet.has(sourceSkill)) {
+                result.add(sourceSkill);
+            }
+        }
+        const arr = [...result];
+        return translation ? arr.map(skill => get.translation(skill, "skill")) : arr;
     };
     /**
      * 获取玩家拥有的封印类技能列表。

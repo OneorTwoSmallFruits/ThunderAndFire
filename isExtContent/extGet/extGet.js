@@ -46,10 +46,6 @@ const yzlhGetBefore = async () => {
 };
 await yzlhGetBefore();
 /**本扩展的武将包在这里，没想到吧*/
-const CARDSFORM_PILE_PRIORITY = { cardPile: 0, discardPile: 1 };
-const CARDSFORM_FIELD_PRIORITY = { h: 0, e: 1, j: 2, s: 3, x: 4 };
-const CARDSFORM_PILE_KEYS = new Set(['cardPile', 'discardPile', 'allPile']);
-const CARDSFORM_FIELD_KEYS = new Set(['h', 'e', 'j', 's', 'x']);
 class yzlhGet {
     constructor() {
         if (this.get) {

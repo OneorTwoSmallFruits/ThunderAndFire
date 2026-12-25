@@ -413,47 +413,42 @@ class yzlhAI {
     };
     /**
      * 获取玩家自身的生存值
-     * @param  {...(number|string|boolean|Player)} args 
+     * @param  {...(number|string|boolean|Player)} args
      * @example
-     * game.me.getAliveNum(); - 站在自身角度，自身受到1点伤害后的生存值。
-     * game.me.getAliveNum(2,true); - 站在友方角度，自身受到2点伤害后的生存值。
+     * game.me.getAliveNum();        - 站在自身角度，自身受到1点伤害后的生存值。
+     * game.me.getAliveNum(2, true);          - 站在友方角度，自身受到2点伤害后的生存值。
+     * game.me.getAliveNum(1, 'allFriends'); - 站在友方角度，字符串参数；未传布尔值时由字符串决定视角。
      * @returns {number} - 判断标准：若返回值 > player.getDyingNum()，则预示玩家可以存活；否则可能阵亡。
      */
     getAliveNum(...args){
         const player = this.player;
         if(get.itemtype(player) !== "player") return 0;
-        let damageNum = 1, from = 'byself', bool = false, target = undefined;
-        for(const arg of args) {
-            if(typeof arg === 'number') damageNum = arg;
-            if(typeof arg === 'string') from = arg;
-            if(typeof arg === 'boolean') bool = arg;
-            if(get.itemtype(arg) === "player") target = arg;
+        let damageNum = 1, from = 'byself', bool = false, hasBool = false, target;
+        for(const arg of args){
+            const type = typeof arg;
+            if(type === 'number') damageNum = arg;
+            else if(type === 'string') from = arg;
+            else if(type === 'boolean'){ bool = arg; hasBool = true; }
+            else if(get.itemtype(arg) === "player") target = arg;
         }
-        from = !bool ? 'byself' : 'allFriends';
         damageNum = Math.max(damageNum, 0);
-        const gethujia = () => {
-            let hujia = player.hujia || 0;
-            if(target && get.itemtype(target) === "player") {
-                if(target.hasSkillTag("jueqing", false, player) || target.hasSkill("gangzhi")) {
-                   hujia = 0; 
+        if(hasBool) from = bool ? 'allFriends' : 'byself';
+        let hujia = player.hujia || 0;
+        if(target && (target.hasSkillTag("jueqing", false, player) || target.hasSkill("gangzhi"))){
+            hujia = 0;
+        }
+        if(from === 'allFriends'){
+            let aliveCount = 0;
+            for(const o of game.players){
+                if(!o.isIn()) continue;
+                if(get.attitude(o, player) < 2 || get.attitude(player, o) < 2) continue;
+                for(const card of o.getHasAllCards(true)){
+                    if(o.canSaveCard(card, player)) aliveCount++;
                 }
             }
-            return hujia;
-        };
-        if (from === 'allFriends') {
-            const friends = game.players.filter(o => o.isIn() && get.attitude(o, player) >= 2 && get.attitude(player, o) >= 2);
-            let aliveCount = 0;
-            for(const friend of friends) {
-                /**@type {Card[]} */
-                const allCards = friend.getHasAllCards(true);
-                const friendSaves = allCards.filter(card => friend.canSaveCard(card, player));
-                aliveCount += friendSaves.length;
-            }
-            return player.hp + aliveCount + gethujia() - damageNum;
-        } else {
-            const selfSaves = player.getCanSaveCards(true);
-            return player.hp + selfSaves.length + gethujia() - damageNum;
+            return player.hp + aliveCount + hujia - damageNum;
         }
+        return player.hp + player.getCanSaveCards(true).length + hujia - damageNum;
     };
     /**
      * 判断玩家当前的生存状态是否安全。
@@ -466,13 +461,13 @@ class yzlhAI {
         const player = this.player;
         if(get.itemtype(player) !== "player") return false;
         if(args.length === 0) {
-            /**@type {Player[]}} */
-            const targets = game.players.filter(o=> o.isIn() && get.attitude(o, player) < 2 && o.inRange(player));
-            const enemies = targets.filter((o) => {
-                const damageCards = o.getHasAllCards(true).filter(card => {
+            const enemies = game.players.filter(o => {
+                if(!o.isIn()) return false;
+                if(get.attitude(o, player) >= 2) return false;
+                if(!o.inRange(player)) return false;
+                return o.getHasAllCards(true).some(card => {
                     return get.tag(card, 'damage') && get.tag(card, 'damage') >= 1 && o.canUse(card, player);
                 });
-                return damageCards.length > 0;
             });
             const setDamageNum = Math.max(enemies.length, 1);
             const canSaveCards = player.getCanSaveCards(true);
@@ -784,6 +779,41 @@ class yzlhAI {
         return toReturn;
     };
     /**
+     * 获取目标是否为队友
+     * @param {Player} target 
+     * @returns {boolean}
+     * @example 
+     * const isFriend = game.me.getTargetIsFriend(game.me.next);
+     */
+    getTargetIsFriend(target){
+        const player = this.player;
+        if(get.itemtype(player) !== "player") return false;
+        if(get.itemtype(target) !== "player") return false;
+        return get.attitude(player, target) >= 2 && get.attitude(target, player) >= 2;
+    };
+    /**
+     * 获取目标是否为敌人
+     * @param {Player} target 
+     * @returns {boolean}
+     * @example 
+     * const isEnemy = game.me.getTargetIsEnemy(game.me.next);
+     */
+    getTargetIsEnemy(target){
+        const player = this.player;
+        if(get.itemtype(player) !== "player") return false;
+        if(get.itemtype(target) !== "player") return false;
+        return !player.getTargetIsFriend(target);
+    };
+    #yzlhSortPlayers(a,b){
+        const a_effSkills = a.countSkills('effect').length, b_effSkills = b.countSkills('effect').length;
+        if(a_effSkills !== b_effSkills) return a_effSkills - b_effSkills;
+        const a_hs = a.countCards('hs'), b_hs = b.countCards('hs');
+        if(a_hs !== b_hs) return a_hs - b_hs;
+        const a_es = a.countCards('e'), b_es = b.countCards('e');
+        if(a_es !== b_es) return a_es - b_es;
+        return a.hp - b.hp;
+    };
+    /**
      * 对玩家进行分类和排序
      * 排序规则（升序）：
      * 1. 生存数值较低的优先
@@ -794,54 +824,35 @@ class yzlhAI {
      * @param  {...(Player|Player[]|boolean|undefined)} args 
      * @returns {{bool: boolean, friends: Player[], enemies: Player[]}}
      * @example 
-     * game.me.sortPlayers(); - 返回当前玩家视角下的友方和敌方列表。
+     * game.me.sortPlayers(); - 第一个布尔值代表是否只考虑本人，第二个布尔值代表是否反向排序
      */
     sortPlayers(...args) {
         const player = this.player;
-        const result = {bool: false, friends: [], enemies: []};
+        const result = { bool: false, friends: [], enemies: []};
         if(get.itemtype(player) !== "player") return result;
-        let allPlayers = game.players.filter(o => o.isIn()), ofplayer = true, isreverse = false;
-        const bools = args.filter(o => typeof o === 'boolean');
-        for(let i = 0; i < bools.length; i++) {
-            if(i === 0) ofplayer = bools[i];
-            if(i === 1) isreverse = bools[i];
-        }
-        const otherArgs = args.filter(o => typeof o !== 'boolean');
-        for(let i = 0; i < otherArgs.length; i++) {
-            const arg = otherArgs[i];
-            if(get.itemtype(arg) === 'players') {
-                allPlayers = arg;
-            } else if(get.itemtype(arg) === 'player') {
+        let allPlayers = [], getbool = 0, ofplayer = true, isreverse = false;;
+        for(const arg of args) {
+            const type = get.itemtype(arg);
+            if(type === 'player') {
                 allPlayers = [arg];
+            } else if(type === 'players') {
+                allPlayers = arg;
+            } else if(typeof arg === 'boolean') {
+                getbool++;
+                if(getbool === 1) ofplayer = arg;
+                else isreverse = arg;
             }
         }
-        if(allPlayers.length === 0) return result;
-        const friends = allPlayers.filter(o => {
-            return ofplayer? (get.attitude(player, o) >= 2 && get.attitude(o, player) >= 2) : (o !== player && get.attitude(player, o) >= 2 && get.attitude(o, player) >= 2);
-        }).sort((a, b) => {
-            const aAliveNum = a.getAliveNum(), bAliveNum = b.getAliveNum();
-            if(aAliveNum !== bAliveNum) return aAliveNum - bAliveNum;
-            const a_effSkills = a.countSkills('effect').length, b_effSkills = b.countSkills('effect').length;
-            if(a_effSkills !== b_effSkills) return a_effSkills - b_effSkills;
-            const a_hs = a.getCards('hs').length, b_hs = b.getCards('hs').length;
-            if (a_hs !== b_hs) return a_hs - b_hs;
-            const a_es = a.getCards('e').length, b_es = b.getCards('e').length;
-            if (a_es !== b_es) return a_es - b_es;
-            return a.hp - b.hp;
-        });
-        const enemies = allPlayers.filter(o => !friends.includes(o) && o !== player).sort((a, b) => {
-            const aAliveNum = a.getAliveNum(), bAliveNum = b.getAliveNum();
-            if(aAliveNum !== bAliveNum) return aAliveNum - bAliveNum;
-            const a_effSkills = a.countSkills('effect').length, b_effSkills = b.countSkills('effect').length;
-            if(a_effSkills !== b_effSkills) return a_effSkills - b_effSkills;
-            const a_hs = a.getCards('hs').length, b_hs = b.getCards('hs').length;
-            if (a_hs !== b_hs) return a_hs - b_hs;
-            const a_es = a.getCards('e').length, b_es = b.getCards('e').length;
-            if (a_es !== b_es) return a_es - b_es;
-            return a.hp - b.hp;
-        });
-        result.friends = isreverse ? friends.reverse() : friends;
-        result.enemies = isreverse ? enemies.reverse() : enemies;
+        if(allPlayers.length === 0) allPlayers = game.players;
+        if(!ofplayer) allPlayers = allPlayers.filter(o => o !== player);
+        if(!allPlayers.length) return result;
+        let friends = [], enemies = [];
+        for(const o of allPlayers) {
+            if(player.getTargetIsFriend(o)) friends.push(o);
+            else enemies.push(o);
+        }
+        result.friends = !isreverse ? friends.sort(this.#yzlhSortPlayers) : friends.sort(this.#yzlhSortPlayers).reverse();
+        result.enemies = !isreverse ? enemies.sort(this.#yzlhSortPlayers) : enemies.sort(this.#yzlhSortPlayers).reverse();
         result.bool = true;
         return result;
     };
@@ -953,32 +964,6 @@ class yzlhAI {
      */
     checkHasPhase(findPhase){
         return extGet.hasPhase(findPhase);
-    };
-    /**
-     * 获取目标是否为队友
-     * @param {Player} target 
-     * @returns {boolean}
-     * @example 
-     * const isFriend = game.me.getTargetIsFriend(game.me.next);
-     */
-    getTargetIsFriend(target){
-        const player = this.player;
-        if(get.itemtype(player) !== "player") return false;
-        if(get.itemtype(target) !== "player") return false;
-        return get.attitude(player, target) >= 2 && get.attitude(target, player) >= 2;
-    };
-    /**
-     * 获取目标是否为敌人
-     * @param {Player} target 
-     * @returns {boolean}
-     * @example 
-     * const isEnemy = game.me.getTargetIsEnemy(game.me.next);
-     */
-    getTargetIsEnemy(target){
-        const player = this.player;
-        if(get.itemtype(player) !== "player") return false;
-        if(get.itemtype(target) !== "player") return false;
-        return !extAI.getTargetIsFriend(player, target);
     };
 };
 let extAI = new yzlhAI();
