@@ -609,509 +609,429 @@ export const TAF_shuSkills = {
         },
     },
     //关银屏
-    firexuehen:{
+    fireshaowei: {
         audio:"ext:银竹离火/audio/character/skill:2",
-        enable:"phaseUse",
-        usable:1,
-        filter:function (event, player) {
-            const shuPlayers = game.players.filter(o => o.group =='shu');
-            return player.getCards('he').length > 0 && shuPlayers.length > 0;
-        },
-        filterTarget:function (card, player, target) {
-            return target != player;
-        },
-        selectTarget:function () {
-            const shuPlayers = game.players.filter(o => o.group =='shu');
-            return [1, Math.max(1, shuPlayers.length)];
-        },
-        position:"he",
-        filterCard: function(card, player, event) {
-            return player.getCards('he').includes(card);
-        },
-        ai1:function (card){
-            /**@type {Player} */
-            const player = get.owner(card);
-            const alltargets = game.players.filter(Boolean);
-            const findValueTargets = alltargets.filter(o => {
-                return get.damageEffect(o, player, player, "fire") > 0;
-            });
-            if(!findValueTargets.length) return 0;//前置条件一；
-            const filterBool = () => {
-                /**@param {Player} target @returns {number}*/
-                const getUseFengming = (target) => {
-                    let num = 0;
-                    if(!target.firefengming) return num;
-                    const isPhase = _status.currentPhase === target;
-                    return isPhase? target.firefengming.inPhase : target.firefengming.outPhase;
-                };
-                if(player.hasSkill("firefengming")) {
-                    return getUseFengming(player) > 0;
-                } else {
-                    let damage = 1;
-                    if(player.hasSkillTag("nofire") || player.hasSkillTag("nodamage")) {
-                        damage = 0;
-                    } else {
-                        if (player.getEquip("tengjia")) damage = 2;
-                    }
-                    const canSaveCards = player.getCards('hes').filter(card => player.canSaveCard(card, player));
-                    return player.hp + canSaveCards.length - damage > 0;
+        mod:{
+            aiValue:(player, card, num) => {
+                const suits = ['diamond','heart'];
+                const cards = player.getCards("h", card => suits.includes(get.suit(card, player)));
+                if(!cards.includes(card)) return num;
+                if(player.isDamaged() && player.canSaveCard(card, player)) return num;//若已受伤，对可救援的牌不做修正
+                if(player.isPhaseUsing() && player.hasValueTarget(card)) return num;
+                const suit = get.suit(card, player);
+                const suitMap = {};
+                for(const card of cards) {
+                    const suit = get.suit(card, player);
+                    if(!suitMap[suit]) suitMap[suit] = 0;
+                    suitMap[suit]++;
                 }
-            };//前置条件二；
-            if(!filterBool()) return 0;
-            const islinked = alltargets.filter(o => get.attitude(player, o) >= 2 && o.isLinked());
-            const getSavefriends = [];//站在玩家自身角度需要模拟救的友方角色
-            for (const f of islinked) {
-                if(f.hasSkillTag("nofire") || f.hasSkillTag("nodamage")) continue;
-                let damage = 1;
-                if (f.getEquip("tengjia")) damage = 2;
-                if(f.hp - damage > 0) continue;
-                getSavefriends.push(f);
-            }
-            const canSaveCards = player.getCards('hes').filter(card => getSavefriends.every(f => player.canSaveCard(card, f)));
-            if(canSaveCards.length > getSavefriends.length) {
-                const cards = player.getCards('he').sort((a, b) => get.value(a, player) - get.value(b, player));
-                const valueCards = cards.slice(0, 1);
-                if(valueCards.includes(card) && get.value(card, player) < compareValue(player, "wuzhong")) return 1;
-                else return 0;
+                const useList = Object.keys(suitMap);
+                const sorted = useList.sort((a, b) => suitMap[b] - suitMap[a]);
+                const valueList = player.getCards("he").map(card => extGet.originalValue(card, player));
+                const min = Math.min(...valueList);
+                const suitIndex = sorted.indexOf(suit);
+                return min * (suitIndex + 1) / sorted.length;
+            },
+            aiUseful:(player, card, num) => {
+                const suits = ['diamond','heart'];
+                const cards = player.getCards("h", card => suits.includes(get.suit(card, player)));
+                if(!cards.includes(card)) return num;
+                if(player.isDamaged() && player.canSaveCard(card, player)) return num;//若已受伤，对可救援的牌不做修正
+                if(player.isPhaseUsing() && player.hasValueTarget(card)) return num;
+                const suit = get.suit(card, player);
+                const suitMap = {};
+                for(const card of cards) {
+                    const suit = get.suit(card, player);
+                    if(!suitMap[suit]) suitMap[suit] = 0;
+                    suitMap[suit]++;
+                }
+                const useList = Object.keys(suitMap);
+                const sorted = useList.sort((a, b) => suitMap[b] - suitMap[a]);
+                const valueList = player.getCards("he").map(card => extGet.originalUseful(card, player));
+                const min = Math.min(...valueList);
+                const suitIndex = sorted.indexOf(suit);
+                return min * (suitIndex + 1) / sorted.length;
+            },
+            aiOrder:(player, card, num) => {
+                const suits = ['diamond','heart'];
+                const cards = player.getCards("h", card => suits.includes(get.suit(card, player)));
+                if(!cards.includes(card)) return num;
+                const suit = get.suit(card, player);
+                const suitMap = {};
+                for(const card of cards) {
+                    const suit = get.suit(card, player);
+                    if(!suitMap[suit]) suitMap[suit] = 0;
+                    suitMap[suit]++;
+                }
+                const useList = Object.keys(suitMap);
+                const sorted = useList.sort((a, b) => suitMap[a] - suitMap[b]);
+                const suitIndex = sorted.indexOf(suit);
+                const orderList = player.getCards("hs").map(card => extGet.originalOrder(card, player));
+                const max = Math.max(...orderList);
+                return max +  (sorted.length - suitIndex) / sorted.length;
+            },
+            suit:(card, suit) => {
+                if(!suit || typeof suit !== 'string') return;
+                const player = get.owner(card);
+                if(!player || get.itemtype(player) !== 'player') return suit;
+                const hs = player.getCards(`h`);
+                if(!hs.includes(card)) return suit;
+                switch (suit) {
+                    case 'club': return 'diamond';
+                    case 'spade': return 'heart';
+                    default: return suit;
+                }
+            },
+        },
+        trigger: {
+            source: ["damageAfter"],
+            player: ["damageAfter"],
+        },
+        locked:true,
+        getIndex: (event, player, name) => {
+            const targets = get.info(`fireshaowei`).logTarget(event, player);
+            return targets.length > 0 ? event.num : 0;
+        },
+        logTarget: (event, player, name) => {
+            const source = event.source;
+            if(!source || !event.num || typeof event.num !== 'number') return [];
+            if(player.getDiscardableCards(player, 'h').length === 0) return [];
+            let result = [player];
+            if(event.source === player) {
+                if(event.player && event.player.isAlive()) result.push(event.player);
             } else {
-                return 0;
+                if(source.isAlive()) result.push(source);
             }
+            return [...new Set(result)];
         },
-        ai2:function (target, targets){
-            if(ui.selected.cards.length) {
-                const player = get.player();
-                const shuPlayers = game.players.filter(o => o.group =='shu');
-                const chooseNum = Math.max(1, shuPlayers.length);
-                const alltargets = game.players.filter(Boolean);
-                const findValueTargets = alltargets.filter(o => {
-                    return get.damageEffect(o, player, player, "fire") > 0;
-                }).sort((a, b) => {
-                    if(get.attitude(player, a) != get.attitude(player, b)) return get.attitude(player, a) - get.attitude(player, b);
-                    if(b.hp != a.hp) return a.hp - b.hp;
-                    if(b.getCards("hs").length != a.getCards("hs").length) return a.getCards("hs").length - b.getCards("hs").length;
-                    return a.getCards("e").length - b.getCards("e").length;
-                }).slice(0, chooseNum);
-                if(findValueTargets.includes(target)) return 1;
-                else return 0;
+        line: "fire",
+        async cost(event, trigger, player) {
+            const canDisCards = player.getDiscardableCards(player, 'h');
+            if(!canDisCards.length) return;
+            const targets = get.info(`fireshaowei`).logTarget(trigger, player).filter(t => t !== player);
+            let prompt = setColor(`〖绍威〗：请弃置一张手牌并横置自身。`);
+            if(targets.length) {
+                prompt = setColor(`〖绍威〗：请弃置一张手牌并横置自身与${targets.map(t=> get.translation(t)).join("、")}。`); 
             }
-            return 0;
-        },
-        multitarget:true,
-        multiline:true,
-        line:"fire",
-        async content(event, trigger, player) {
-            await player.link(true);
-            for (const target of event.targets) {
-                if (!target.isLinked()) await target.link(true);
-            }
-            /**  @type {Player[]} */
-            const linkedTargets = game.players.filter(o => o.isLinked()).sortBySeat(player);
-            const damageBeforehpMap = {};
-            for (const target of linkedTargets) {
-                const id = target.playerid;
-                if (!damageBeforehpMap[id]) damageBeforehpMap[id] = 0;
-                damageBeforehpMap[id] = target.hp;
-            }
-            await delay(500);
-            await player.damage(1, "fire", event.cards, "nosource").set("firexuehen", true);
-            const evts = game.getGlobalHistory("everything", evt => {
-                if (!evt.name || evt.name !== "damage") return false;
-                if (!evt.hasNature("fire") || evt.source) return false;
-                if (!evt.cards || !event.cards) return false;
-                if (evt.cards.length !== event.cards.length) return false;
-                return evt.cards.every((card, index) => card === event.cards[index]);
-            });
-            if (evts.length > 0) {
-                const damageAfterhpMap = {};
-                for (const evt of evts) {
-                    /**  @type {Player} */
-                    const target = evt.player;
-                    const bool = game.players.includes(target) || target.isAlive();
-                    if(!bool) continue;
-                    const id = target.playerid;
-                    if (!damageAfterhpMap[id]) damageAfterhpMap[id] = 0;
-                    damageAfterhpMap[id] += target.hp;
+            const chooseAICards = () => {
+                const suitMap = {};
+                const suits = ['diamond','heart'];
+                for(const card of canDisCards) {
+                    const suit = get.suit(card, player)
+                    if(!suits.includes(suit)) continue;
+                    if(!suitMap[suit]) suitMap[suit] = 0;
+                    suitMap[suit]++;
                 }
-                for(const id in damageAfterhpMap) {
-                    for(const id2 in damageBeforehpMap) {
-                        if(id == id2) {
-                            /**  @type {Player} */
-                            const target = game.players.find(o => o.playerid == id);
-                            const beforeHp = damageBeforehpMap[id];
-                            const afterHp = damageAfterhpMap[id];
-                            if(beforeHp !== afterHp) {
-                                if(target === player) await target.draw(Object.keys(damageAfterhpMap).length);
-                                else await target.draw(1);
-                            }
-                        }
+                const min = Math.min(...Object.values(suitMap));
+                const sortedCards = canDisCards.sort((a,b) => get.value(a,player) - get.value(b,player));
+                const values = [];
+                for(const card of sortedCards) {
+                    if(player.canSaveCard(card, player) && player.isDamaged()) continue;
+                    if(suitMap[get.suit(card, player)] === min) {
+                        values.push(card);
+                        break;
                     }
                 }
+                if(values.length) return values;
+                for(const card of sortedCards) {
+                    if(player.canSaveCard(card, player) && player.isDamaged()) continue;
+                    values.push(card);
+                    break;
+                }
+                if(values.length) return values;
+                return sortedCards.slice(0, 1);
+            };
+            const valueCards = chooseAICards();
+            event.result = await player.chooseCard(prompt, 'h', 1, true, (card) => {
+                return canDisCards.includes(card);
+            }).set('ai', (card) => {
+                return valueCards.includes(card) ? 1 : 0
+            }).forResult();
+        },
+        async content(event, trigger, player) {
+            await player.discard(event.cards);
+            const targets = get.info(`fireshaowei`).logTarget(trigger, player);
+            await Promise.all(targets.map(async target => await target.link(true)));
+            if(player.hasSkill(`firedichou`, null, null ,false)) {
+                const useNum = get.skillCount(`firedichou`, player);
+                if(useNum > 0) {
+                    player.getStat("skill")[`firedichou`] = 0;
+                    game.log(player, `重置了`, '#g【涤仇】','的使用次数。')
+                }
+
             }
         },
         ai:{
-            expose:0.5,
-            threaten: 3,
-            fireAttack:true,
-            order: function (item, player) {
-                /**@type {Player} */
-                const NowPlayer = get.player();
-                return compareOrder(NowPlayer, "wuzhong") * 0.95;
-            },
-            result:{
-                player: 1,
-            },
-        },
-        "_priority":0,
-    },
-    firehuxiao:{
-        audio:"ext:银竹离火/audio/character/skill:2",
-        mod: {
-            aiValue: function(player, card, num) {
-                if (get.name(card, player) === "tengja" || get.name(card, player) === "rewrite_tengjia") {
-
-                } else {
-                    const cards = player.getCards('he').filter(card => get.suit(card) == 'heart');
-                    if(!cards.includes(card)) return num;
-                    const Vcard = {name: "sha", nature: "fire", isCard: true, firehuxiao: true};
-                    return get.name(card, player) === "sha" ? num : Math.max(num, compareValue(player, Vcard));
-                }
-            },
-            aiUseful: function(player, card, num) {
-                if (get.name(card, player) === "tengja" || get.name(card, player) === "rewrite_tengjia") {
-
-                } else {
-                    const cards = player.getCards('he').filter(card => get.suit(card) == 'heart');
-                    if(!cards.includes(card)) return num;
-                    const Vcard = {name: "sha", nature: "fire", isCard: true, firehuxiao: true};
-                    return get.name(card, player) === "sha" ? num : Math.max(num, compareUseful(player, Vcard));
-                }
-            },
-            aiOrder:function (player, card, num) {
-                if(card && card.name ==='sha') return card?.firehuxiao ? num * 0.95 : num;
-                else return num;
-            },
-            cardUsable: function(card,player,num){
-                if(card.firehuxiao) return Infinity;
-            },
-        },
-        enable:["chooseToUse","chooseToRespond"],
-        locked: false,
-        filter(event, player, name) {
-            return player.getCards('he').filter(card => get.suit(card) == 'heart').length > 0;
-        },
-        filterCard: function (card, player, event) {
-            return player.getCards('he').filter(o => get.suit(card) == 'heart').includes(card);
-        },
-        position: "hes",
-        selectCard: 1,
-        viewAs: function (cards, player) {
-            if (cards.length) {
-                return {name: 'sha', nature: 'fire', isCard: true, firehuxiao: true};
-            }
-            return null;
-        },
-        check: function (card) {
-            /**@type {Player} */
-            const NowPlayer = get.player();
-            const cards = NowPlayer.getCards('he').filter(card => get.suit(card) == 'heart').sort((a, b) => get.value(a, NowPlayer) - get.value(b, NowPlayer));
-            const valueCards = cards.slice(0, 1);
-            if(valueCards.includes(card) && get.value(card, NowPlayer) < compareValue(NowPlayer, "tao")) return 1;
-            else return 0;
-        },
-        precontent: async function (event, trigger, player) {
-            const evt = _status.event;
-            evt.getParent().addCount = false; //取消次数限制，不计入次数！
-            await player.draw(1);
-        },
-        onrespond: async function (event,player) {
-
-        },
-        onuse: async function (result, player) {
-
-        },
-        promptfunc: function (event, player) {
-            return setColor("是否将一张红桃牌当作「火杀」使用或打出(无次数限制)，并摸一张牌？");
-        },
-        hiddenCard: function (player, name) {
-            if (name == "sha") return player.getCards('he').filter(card => get.suit(card) == 'heart').length > 0;
-            else return false;
-        },
-        ai:{
-            respondSha: true,
-            skillTagFilter: function(player, tag) {
-                switch(tag) {
-                    case "respondSha": 
-                        return player.getCards('he').filter(card => get.suit(card) == 'heart').length > 0;
+            noh: true,
+            noe: true,
+            reverseEquip:true,
+            skillTagFilter: function (player, tag, arg) {
+                switch (tag) {
+                    case "noh": 
+                    case "noe": 
+                    case "reverseEquip": 
+                        const suits = ['diamond','heart'];
+                        return suits.some(suit => {
+                            const cards = player.getCards(`h`, card => get.suit(card, player) === suit);
+                            return cards.length === 1 && extGet.specifyCards(suit, player).length > 0
+                        });
                     default: 
                         return false;
                 }
             },
-            order: function (item, player) {
-                const Vcard = {name: "sha", nature: "fire", isCard: true, firehuxiao: true};
-                return compareOrder(get.player(),Vcard);
+            changeCards: {
+                filter: (event, player, name) => {
+                    const suits = ['diamond','heart'];
+                    return suits.some(suit => {
+                        const cards = player.getCards(`h`, card => get.suit(card, player) === suit);
+                        if(cards.length) return false;
+                        return extGet.specifyCards(suit, player).length > 0
+                    });
+                },
+                content: async (event, trigger, player) => {
+                    const gainCards = [];
+                    const suits = ['diamond','heart'];
+                    for(const suit of suits) {
+                        const cards = player.getCards(`h`, card => get.suit(card, player) === suit);
+                        if(cards.length) continue;
+                        const suitCards = extGet.specifyCards(suit, player);
+                        if(!suitCards.length) continue;
+                        gainCards.push(...suitCards);
+                    }
+                    if(gainCards.length) {
+                        await player.gain(gainCards, `gain2`);
+                    }
+                },
+            },
+            effect: {
+                player: (card, player, target) => {
+                    if(!extGame.checkIsScard(card)) return;
+                    if (get.tag(card, "recover") && get.attitude(player, target) < 2) return;
+                    if (get.tag(card, "damage") && get.attitude(player, target) >= 2) return;
+                    if (get.type(card) == "delay" && get.attitude(player, target) >= 2) return;
+                    const sCard = card.cards[0];
+                    const suits = ['diamond','heart'];
+                    const cards = player.getCards("h", card => suits.includes(get.suit(card, player)));
+                    if(!cards.includes(sCard)) return;
+                    const suit = get.suit(sCard, player);
+                    const suitMap = {};
+                    for(const card of cards) {
+                        const suit = get.suit(card, player);
+                        if(!suitMap[suit]) suitMap[suit] = 0;
+                        suitMap[suit]++;
+                    }
+                    const useList = Object.keys(suitMap);
+                    const sorted = useList.sort((a, b) => suitMap[a] - suitMap[b]);
+                    const suitIndex = sorted.indexOf(suit);
+                    return [1, 0.5 + (sorted.length - suitIndex) / sorted.length];
+                },
             },
         },
-        group:['firehuxiao_damage'],
-        subSkill:{
-            damage:{
-                trigger:{
-                    global:["dying"],
-                },
-                firstDo: true,
-                charlotte: true,
-                popup: false,
-                nopop: true,
-                silent: true,
-                forced:true,
-                filter:function (event, player, name) {
-                    const reason = event.reason;
-                    return reason && reason.card && reason.card?.firehuxiao;
-                },
-                async content(event, trigger, player) {
-                    await player.loseHp();
-                    await player.tempDisSkills('firehuxiao');
-                    await player.addTempSkill('fire_hz');
-                },
-                sub: true,
-                sourceSkill: "firehuxiao",
-                "_priority": Infinity,
-            }
-        },
-        "_priority":0,
+        "_priority": 0,
     },
-    firefengming:{
+    firedichou: {
         audio:"ext:银竹离火/audio/character/skill:2",
         mark: true,
-        marktext:"<font color= #FF2400>凤鸣</font>",
-        intro: {
-            name:"<font color= #FF2400>凤鸣</font>",
+        marktext: "☯",
+        intro:{
+            name:"<font color= #FF2400>涤仇</font>",
             onunmark: true,
-            mark:function(dialog, storage, player) {
-                if(player.firefengming) {
-                    const isPhase = _status.currentPhase === player;
-                    const number = isPhase ? player.firefengming.inPhase : player.firefengming.outPhase;
-                    dialog.addText("凤鸣可用次数：" + number + "次。");
-                } else {
-                    dialog.addText("无法使用本技能。");
-                }
-            },
-            markcount:function(storage, player) {
-                if(player.firefengming) {
-                    const isPhase = _status.currentPhase === player;
-                    const number = isPhase ? player.firefengming.inPhase : player.firefengming.outPhase;
-                    return number;
-                } else {
-                    return 0;
-                }
+            content:(storage, player) => {
+                const bool = player.storage[`firedichou`];
+                let yang = "阳，对处于横置状态的角色使用♥牌，无距离限制且可额外指定任意名处于此状态的角色为目标。";
+                let yin = "阴，对处于横置状态的角色使用♦牌，无次数限制且无视目标防具。";
+                return !bool? yang : yin;
             },
         },
-        trigger:{
-            player:["dying"],
+        init: async function (player, skill) {
+            if(!player.storage[skill]) player.storage[skill] = false;
+        },
+        onremove: async function (player, skill) {
+            player.unmarkSkill(skill);
+            delete player.storage[skill];
+        },
+        mod:{
+            targetInRange(card, player, target) {
+                const bool = player.storage[`firedichou`];
+                if(!bool && target.isLinked() && get.suit(card, player) === 'heart') return true;
+            },
+            cardUsableTarget(card, player, target) {
+                const bool = player.storage[`firedichou`];
+                if(bool && target.isLinked() && get.suit(card, player) === 'diamond') return true;
+            },
+        },
+        enable: "phaseUse",
+        usable:1,
+        zhuanhuanji:(player, skill) => {
+            player.storage[skill] = !player.storage[skill];
+            const bool = player.storage[skill];
+            if(!bool) player.changeSkins(0);
+            else player.changeSkins(1);
         },
         locked:false,
-        async init(player,skill){
-            if (!player.firefengming) player.firefengming = {inPhase : 2, outPhase : 1};
-            player.markSkill(skill);
+        filterCard:(card, player, event) => {
+            return game.hasPlayer(o => get.info(`firedichou`).filterTarget(null, player, o));;
         },
-        async onremove(player, skill) {
-            delete player.firefengming;
-            player.unmarkSkill(skill);
+        selectCard: 1,
+        position: "h",
+        filterTarget:(card, player, target) => {
+            return target.isIn();
         },
-        filter:function (event, player, name) {
-            if(!player.firefengming) return false;
-            const shuPlayers = game.players.filter(o => o.group =='shu');
-            const pDhp = player.getDamagedHp();
-            if(pDhp + shuPlayers.length === 0 || player.getCardsform_new().length === 0) return false;
-            const isPhase = _status.currentPhase === player;
-            return isPhase? player.firefengming.inPhase > 0 : player.firefengming.outPhase > 0;
-        },
-        async cost(event, trigger, player) {
-            const shuPlayers = game.players.filter(o => o.group =='shu');
-            const pDhp = player.getDamagedHp();
-            const allPileCards = player.getCardsform_new();
-            const num = Math.min(pDhp + shuPlayers.length, allPileCards.length);
-            const prompt = setColor('〖凤鸣〗：是否将手牌调整为不同点数的至多'+get.cnNumber(num)+'张牌，然后可弃置区域内至多三张牌：若总类别存在「三种丨两种」均不同，你将体力值「调整至一点丨回复一点」？');
-            event.result = await player.chooseBool(prompt).set('ai', function() {
-                const canSaveCards = player.getCards('hes').filter(card => player.canSaveCard(card, player));
-                const cardsJ = player.getCards('j').filter(c => {
-                    const name = get.name(c,player) , nature = get.nature(c,player);
-                    const Vcard = {name: name, nature: nature, isCard: true};
-                    return get.effect(player, Vcard, player, player) < 0;
-                });
-                return player.hp + canSaveCards.length <= 0 || player.getCards('h').length <= num || cardsJ.length > 0;
-            }).forResult();
-        },
-        async content(event, trigger, player) {
-            const shuPlayers = game.players.filter(o => o.group =='shu');
-            const pDhp = player.getDamagedHp();
-            const allPileCards = player.getCardsform_new();
-            const num = Math.min(pDhp + shuPlayers.length, allPileCards.length, 5);
-            await get.info("yj_guiyuan").changeCards(player,num);
-            const cards = player.getCards('hej');
-            if (cards.length) {
-                const chooseNum = Math.min(3,cards.length);
-                const cardsJ = cards.filter(c => {
-                    const name = get.name(c,player) , nature = get.nature(c,player);
-                    const Vcard = {name: name, nature: nature, isCard: true};
-                    return player.getCards("j").includes(c) && get.effect(player, Vcard, player, player) < 0;
-                });
-                /**@param {Card[]} cards*/
-                const findValueCards = (cards, num) => {
-                    const selectedCards = [],selectedtypes = new Set();
-                    if(cardsJ.length > 0) {
-                        const sortedCardsJ = cardsJ.sort((a, b) => {
-                            const namea = get.name(a,player) , naturea = get.nature(a,player);
-                            const nameb = get.name(b,player) , natureb = get.nature(b,player);
-                            const Vcarda = {name: namea, nature: naturea, isCard: true};
-                            const Vcardb = {name: nameb, nature: natureb, isCard: true};
-                            return get.effect(player, Vcarda, player, player) - get.effect(player, Vcardb, player, player);
-                        });
-                        for (let i = 0; i < sortedCardsJ.length; i++) {
-                            const card = sortedCardsJ[i];
-                            const type = get.type(card, player);
-                            if (!selectedtypes.has(type)) {
-                                selectedtypes.add(type);
-                                selectedCards.push(card);
-                            }
-                            if (selectedCards.length >= num) break;
-                        }
-                    }
-                    if (selectedCards.length < num) {
-                        const sortedCards = cards.sort((a, b) => get.value(a, player) - get.value(b, player));
-                        for (let i = 0; i < sortedCards.length; i++) {
-                            const card = sortedCards[i];
-                            const type = get.type(card, player);
-                            if (!selectedtypes.has(type)) {
-                                selectedtypes.add(type);
-                                selectedCards.push(card);
-                            }
-                            if (selectedCards.length >= num) break;
-                        }
-                    }
-                    return selectedCards;
-                };
-                const getValueCards = () => {
-                    const types = [], values = [];
-                    const canSaveCards = player.getCards('hes').filter(card => player.canSaveCard(card, player));
-                    if(player.hp + canSaveCards.length > 0) {
-                        const selectedCards = cardsJ.slice(0, chooseNum)
-                        values.push(...selectedCards);
-                    } else {
-                        for (const card of cards) {
-                            const type = get.type(card);
-                            if (!types.includes(type)) types.push(type);
-                        };
-                        if (types.length <= 1) {
-                            const selectedCards = cardsJ.slice(0, chooseNum)
-                            values.push(...selectedCards);
-                        } else {
-                            const bool = player.hp + canSaveCards.length + 1 > 0;
-                            const otherCards1 = cards.filter(card => !canSaveCards.includes(card) && !cardsJ.includes(card));
-                            const otherCards2 = cards.filter(card => !cardsJ.includes(card));
-                            if(bool) {
-                                const findValues = findValueCards(otherCards1, 2);
-                                if(findValues.length >= 2) {
-                                    values.push(...findValues);
-                                } else {
-                                    const findValues = findValueCards(otherCards2, 2);
-                                    if(findValues.length >= 2) {
-                                        values.push(...findValues);
-                                    }
-                                }
-                            } else {
-                                const findValues = findValueCards(otherCards1, 3);
-                                if(findValues.length >= 3) {
-                                    values.push(...findValues);
-                                } else {
-                                    const findValues = findValueCards(otherCards2, 3);
-                                    if(findValues.length >= 3) {
-                                        values.push(...findValues);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    return values;
-                };
-                const prompt = setColor('〖凤鸣〗：是否弃置区域内至多三张牌：若总类别存在「三种丨两种」均不同，你将体力值「调整至一点丨回复一点」？');
-                const chooseButton = await player.chooseCardButton(cards, prompt, [1, chooseNum]).set("filterButton", (button) => {
-                    return true;
-                }).set("ai", (button) => {
-                    if(getValueCards().includes(button.link)) return 1;
-                    else return 0;
-                }).forResult();
-                if (chooseButton.bool) {
-                    await player.discard(chooseButton.links);
-                    let types = new Set();
-                    chooseButton.links.forEach(card => types.add(get.type(card,player)));
-                    if (types.size === 2) {
-                        player.recover();
-                    } else if (types.size === 3) {
-                        player.recover(1 - player.hp);
-                    }
-                }
-            }
-            const isPhase = _status.currentPhase === player;
-            if (isPhase) {
-                player.firefengming.inPhase--;
+        selectTarget:1,
+        prompt:(event, player)=>{
+            const bool = player.storage[`firedichou`];
+            const start = `〖涤仇〗：是否要弃一张手牌并横置一名角色，将此技能状态切换至`;
+            if(!bool) {
+                return setColor(start + `阴：对处于横置状态的角色使用♦牌，无次数限制且无视目标防具。`);
             } else {
-                player.firefengming.outPhase--;
+                return setColor(start + `阳：对处于横置状态的角色使用♥牌，无距离限制且可额外指定任意名处于此状态的角色为目标。`);
             }
-            player.markSkill("firefengming");
-            player.when({ global:["phaseBegin","phaseEnd"] }).filter((event2, player2, name2) => {
-                return true;
-            }).step(async (event2, trigger2, player2) => {
-                if (!player2.firefengming) player2.firefengming = {inPhase : 2, outPhase : 1};
-                player2.firefengming.inPhase = 2;
-                player2.firefengming.outPhase = 1;
-                player2.markSkill("firefengming");
-                await player2.removeSkill(event2.name);
-            });
+        },
+        multitarget: true,
+        multiline: true,
+        line: "fire",
+        async content(event, trigger, player) {
+            await player.discard(event.cards);
+            const target = event.targets[0];
+            await target.link(true);
+            player.changeZhuanhuanji(`firedichou`);
         },
         ai:{
-            maixie:true,
-            "maixie_hp":true,
-            threaten: 1.5,
+            unequip: true,
+            unequip_ai: true,
             skillTagFilter: function (player, tag, arg) {
-                /**@param {Player} target @returns {number}*/
-                const getUseFengming = (target) => {
-                    let num = 0;
-                    if(!target.firefengming) return num;
-                    const isPhase = _status.currentPhase === target;
-                    return isPhase? target.firefengming.inPhase : target.firefengming.outPhase;
-                };
-                switch (tag) {
-                    case "maixie": 
-                    case "maixie_hp": 
-                        return getUseFengming(player) > 0;
-                    default: return false;
+                if (tag === "unequip") {
+                    const bool = player.storage[`firedichou`];
+                    if(!bool) return false;
+                    if(!arg.card || !arg.target) return false;
+                    if(!arg.target.isLinked()) return false;
+                    const suit = get.suit(arg.card, player);
+                    return typeof suit === 'string' && suit === 'diamond';
+                } else if (tag === "unequip_ai") {
+                    return player.storage[`firedichou`];
                 }
             },
-            effect:{
-                target:function (card, player, target) {
-                    /**@param {Player} target @returns {number}*/
-                    const getUseFengming = (target) => {
-                        let num = 0;
-                        if(!target.firefengming) return num;
-                        const isPhase = _status.currentPhase === target;
-                        return isPhase? target.firefengming.inPhase : target.firefengming.outPhase;
-                    };
-                    if(get.name(card, player) === "tiesuo" && getUseFengming(target) > 0 && !target.isLinked() && get.skillCount('firexuehen', target) > 0) {
-                        return [1, 0.5];
-                    } else if(getUseFengming(target) > 0 && (get.tag(card, "fireDamage") || get.tag(card, "thunderDamage") || get.tag(card, "iceDamage"))) {
-                        const alltargets = game.players.filter(o => o != target);
-                        const friends = alltargets.filter(o => get.attitude(target, o) >= 2);
-                        const enemies = alltargets.filter(o => !friends.includes(o));
-                        const EhasLink = enemies.some(enemy => enemy.isLinked());
-                        const FeveryisUnLink = friends.every(friend => !friend.isLinked());
-                        if(target.isLinked() && EhasLink && FeveryisUnLink) {
-                            return [1, 10];
+            order:100,
+            result:{
+                player:(player, target)=>{
+                    const bool = player.storage[`firedichou`];
+                    const att = get.attitude(player, target);
+                    if(!bool) {//阳，对处于横置状态的角色使用♥牌，无距离限制且可额外指定任意名处于此状态的角色为目标
+                        const thisValue = game.hasPlayer(t => {
+                            if(t === player || !t.isLinked()) return false;
+                            const isFriend = get.attitude(player, t) >= 2;
+                            if(isFriend) {
+                                if(player.isDamaged() && t.isDamaged()) {
+                                    return player.hasCards('h', card => {
+                                        if(get.suit(card, player) !== 'heart') return false;
+                                        const info = get.info(card, player);
+                                        if (info.allowMultiple === false) return false;
+                                        if (info.multitarget === false) return false;
+                                        return player.canSaveCard(card, t) && player.canSaveCard(card, player);
+                                    });
+                                }
+                                return player.hasCards('h', card => {
+                                    if(get.suit(card, player) !== 'heart') return false;
+                                    const info = get.info(card, player);
+                                    if (info.allowMultiple === false) return false;
+                                    if (info.multitarget === false) return false;
+                                    return get.tag(card,"draw");
+                                });
+                            } else {
+                                return player.hasCards('h', card => {
+                                    if(get.suit(card, player) !== 'heart') return false;
+                                    const info = get.info(card, player);
+                                    if (info.allowMultiple === false) return false;
+                                    if (info.multitarget === false) return false;
+                                    const tags = ["gain","discard","damage"];
+                                    return tags.some(tag => get.tag(card, tag) && player.canUse(card,t));
+                                });
+                            }
+                        });
+                        if(thisValue) return 0;
+                        if(att < 2) {
+                            if(!target.isLinked()) return 3;
+                            else return 1;
+                        } else {
+                            if(!target.isLinked()) {
+                                if(player === target) return 2;
+                                else return 0.5;
+                            }
+                            return 0;
+                        }
+                    } else {//阴，对处于横置状态的角色使用♦牌，无次数限制且无视目标防具。
+                        const thisValue = game.hasPlayer(t => {
+                            if(!t.isLinked() || get.attitude(player, t) >= 2) return false;
+                            return player.hasCards('h', card => {
+                                if(get.suit(card, player) !== 'diamond') return false;
+                                const tags = ["gain","discard","damage"];
+                                return tags.some(tag => get.tag(card, tag) && player.canUse(card,t));
+                            });
+                        });
+                        if(thisValue) return 0;
+                        if(att < 2) {
+                            if(!target.isLinked()) return 3;
+                            else return 1;
+                        } else {
+                            if(!target.isLinked()) {
+                                if(player === target) return 2;
+                                else return 0.5;
+                            }
+                            return 0;
                         }
                     }
                 },
             },
         },
-        "_priority":0,
+        group:[`firedichou_useCard`],
+        subSkill:{
+            useCard:{
+                audio:`firedichou`,
+                trigger: {
+                    player: ["useCard2"],
+                },
+                filter:(event, player) => {
+                    const bool = player.storage[`firedichou`];
+                    if(!bool) return false;
+                    const suit = get.suit(event.card, player);
+                    if(!suit || typeof suit !== 'string' || suit !== 'heart') return false;
+                    const info = get.info(event.card, player);
+                    if (info.allowMultiple === false) return false;
+                    if (info.multitarget === false) return false;
+                    const targets = event.targets || [];
+                    if(!targets.some(target => target.isLinked())) return false;
+                    return game.hasPlayer((target) => {
+                        if(targets.includes(target)) return false;
+                        if(!target.isLinked()) return false;
+                        return lib.filter.targetEnabled2(event.card, player, target);
+                    });
+                },
+                async cost(event, trigger, player) {
+                    const targets = trigger.targets || [];
+                    const getTargets = game.filterPlayer(target => {
+                        if(targets.includes(target)) return false;
+                        if(!target.isLinked()) return false;
+                        return lib.filter.targetEnabled2(trigger.card, player, target);
+                    });
+                    const chooseNum = Math.max(1, getTargets.length);
+                    const prompt = setColor(`〖涤仇〗：是否为${get.translation(trigger.card)}额外指定至多${get.cnNumber(chooseNum)}个目标？`);
+                    event.result = await player.chooseTarget(prompt, [1, chooseNum], (card, player, target) => {
+                        return getTargets.includes(target);
+                    }).set("ai", (target) => {
+                        return get.effect(target, trigger.card, player, player);
+                    }).forResult();
+                },
+                line: "fire",
+                async content(event, trigger, player) {
+                    trigger.targets.addArray(event.targets);
+                    game.log(event.targets, "成为了", trigger.card, "的额外目标。");
+                },
+                sub: true,
+                sourceSkill: "firedichou",
+                "_priority": 0,
+            },
+        },
+        "_priority": 0,
     },
     //张星彩
     fireshenxian:{

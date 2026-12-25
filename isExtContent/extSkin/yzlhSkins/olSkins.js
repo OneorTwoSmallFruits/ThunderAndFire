@@ -466,24 +466,20 @@ export const 期期离火 = {
         },
     },
     fire_guanyinping: {//关银屏
-        skills: ["firexuehen", "firehuxiao", "firefengming"],
+        skills: ["fireshaowei","firedichou"],
         voice: {
             skill: {
-                firexuehen: [
-                    "久恨难消，此仇必报。",
-                    "就用汝命，为父亲报仇！",
+                fireshaowei: [
+                    "打得平兴索，拳下不饶人！",
+                    "咳咳，这天下英雄，唯我关氏父女尔！",
                 ],
-                firehuxiao: [
-                    "虎啸之威，凤鸣啸引。",
-                    "战场虎女的名号，可不是白叫的。",
-                ],
-                firefengming: [
-                    "血债累累，你，算得清吗！",
-                    "还没有结束呢！",
+                firedichou: [
+                    "不绣鸳鸯绣露布，一刀明月一刀秋！",
+                    "枪作钗，甲为裳，何须对镜贴花黄！",
                 ],
             },
             die: [
-                "这仗已败，是我武艺不精。",
+                "不听不听我就不听！",
             ],
         },
     },

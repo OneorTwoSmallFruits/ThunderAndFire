@@ -29,7 +29,7 @@ const 惊世银竹 = {
 const 期期离火 = {
     fire_jiangwei: "钟姜何为",
     fire_zhaoxiang: "凤魄龙魂",
-    fire_guanyinping: "虎啸凤鸣",
+    fire_guanyinping: "片羽威凤",
     fire_zhangxingcai: "敬哀皇后",
     fire_baosanniang: "平南之巾帼",
 };

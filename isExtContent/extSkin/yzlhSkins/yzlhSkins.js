@@ -425,6 +425,28 @@ export const 期期离火 = {
             ],
         },
     },
+    fire_guanyinping1: {//关银屏
+        level: '限定',
+        translation: '片羽威凤',
+        painter: '未知',
+        order: 1, 
+        skills: ["fireshaowei","firedichou"],
+        voice: {
+            skill: {
+                fireshaowei: [
+                    "青锋照月轮，且看刀光映父魂！",
+                    "长刀承父志，巾帼何曾让须眉！",
+                ],
+                firedichou: [
+                    "荆襄旧仇，当需新血祭!",
+                    "铁铸女儿心，此身敢教天地倾！",
+                ],
+            },
+            die: [
+                "父仇未报，我何瞑目！",
+            ],
+        },
+    },
     fire_zhaoxiang1: {//赵襄
         level: '限定',
         translation: '月痕芳影',
