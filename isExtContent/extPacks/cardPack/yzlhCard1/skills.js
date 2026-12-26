@@ -933,7 +933,7 @@ const equipSkills = {
                 '我是真心实意，讨厌你的伪善！',
                 '逆天而行，便是绝路！',
             ];
-            await player.tryYJCardAudio('TAF_sanjianliangrendao_skill', chatlist);
+            await player.tryYJCardAudio(chatlist);
             player.when("useCard").assign({ firstDo: true }).filter((event2, player2, name2) => {
                 return event2.getParent() == event.getParent();
             }).step(async (event2, trigger2, player2) => {
@@ -981,8 +981,7 @@ const equipSkills = {
                             '躲不过这刀，还不如再来过！',
                             '你得谢我，没有对花果山赶尽杀绝。',
                         ];
-                        const str = srts[Math.floor(Math.random() * srts.length)];
-                        await player2.tryYJCardAudio(str,str);
+                        await player2.tryYJCardAudio(srts);
                         const next = player2.useCard(trigger2.card, result.targets, "noai").set('cards', trigger2.cards);
                         player2.when("useCardToPlayered").assign({ lastDo: true }).filter((event3, player3, name3) => {
                             return event3.getParent() === next;
@@ -1143,7 +1142,7 @@ const equipSkills = {
         },
         precontent: async function (event, trigger, player) {
             const chatlist = ['风起影动！','念起觉迟！',];
-            await player.tryYJCardAudio('TAF_zhanyaojian_skill', chatlist);
+            await player.tryYJCardAudio(chatlist);
             player.when("useCard").assign({ firstDo: true }).filter((event2, player2, name2) => {
                 return event2.getParent() == event.getParent();
             }).step(async (event2, trigger2, player2) => {
@@ -1259,8 +1258,7 @@ const equipSkills = {
                                         '弄刀玩火的小妖，不配在我眼前跳！',
                                         '我说谁是妖怪，谁就是妖怪！',
                                     ];
-                                    const str = srts[Math.floor(Math.random() * srts.length)];
-                                    await player2.tryYJCardAudio(str,str);
+                                    await player2.tryYJCardAudio(srts);
                                     const bool = chooseCard.cards.some(card => extGame.checkCardHasSha(card, target));
                                     if(bool) {
                                         const stat = player2.getStat("card"), name = trigger2.card.name;
@@ -1393,9 +1391,8 @@ const equipSkills = {
                         }
                     }
                     if(gainableCards.length > 0) {
-                        player.line(logs,'thunder');
                         const chatlist = ['我身后有十万天威，你身后有什么？','人心一念，天地皆知！',];
-                        await player.tryYJCardAudio('TAF_kaishanfu_skill', chatlist);
+                        await player.tryYJCardAudio(chatlist,logs);
                         await player.gain(gainableCards,'gain2');
                     }
                     break;
@@ -1443,7 +1440,7 @@ const equipSkills = {
                     }).forResult();
                     if (result.control !== 'cancel2') {
                         const chatlist = ['身覆雷霆，内有霹雳！','人心一念，天地皆知！',];
-                        await player.tryYJCardAudio('TAF_kaishanfu_skill', chatlist);
+                        await player.tryYJCardAudio(chatlist,target);
                         await target.disableEquip([result.control]);
                         if(!target.storage.kaishanfu_disableEquip) target.storage.kaishanfu_disableEquip = [];
                         target.storage.kaishanfu_disableEquip.push(result.control);
@@ -2342,7 +2339,7 @@ const otherSkills = {
         precontent: async function (event, trigger, player) {
             const result = event.result;
             if(!result.bool) return;
-            extFunction.extPlayCardAudio("TAF_suijiyingbian", player);
+            await player.playYzlhCardAudio("TAF_suijiyingbian");
             /**@type {{card:Card, cards:Card[]}}*/
             const { card, cards } = result;
             extGame.addUsedYingBianCard(card);

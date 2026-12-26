@@ -6,7 +6,7 @@ const {
     setColor, delay, randomGet, randomGets,
     compareValue, compareOrder, compareUseful, 
     getCardSuitNum, getCardNameNum, setjudgesResult, getAliveNum, 
-    getFriends, getEnemies, extPlayCardAudio
+    getFriends, getEnemies
 } = extFunction;//银竹离火部分辅助函数
 /** @type {Object<string, extSkill}*/
 export const 基本牌 = {
@@ -571,7 +571,7 @@ export const 锦囊牌 = {
                         }).forResult();
                         if (result.bool) {
                             thisPlayer.line(target,'fire');
-                            await extPlayCardAudio('TAF_jinghuashuiyue', thisPlayer);
+                            await thisPlayer.playYzlhCardAudio('TAF_jinghuashuiyue');
                             game.log(thisPlayer,'对',target,'发动了〖镜花水月〗。')
                             const changeFirst = async () => {
                                 if(map.maxHp !== target.maxHp) {
@@ -868,9 +868,7 @@ export const 锦囊牌 = {
         },
     },
     thundertenwintenlose: {//十胜十败
-        audio: false,
-        setAudio: true,
-        diyCardAudio: true,
+        audio: "ext:银竹离火/audio/cards/diyCards",
         fullskin: true,
         derivation: "moon_guojia",
         type: "delay",
@@ -939,11 +937,6 @@ export const 锦囊牌 = {
                     }).forResult();
                     if(result.bool && result.targets && result.targets.length) {
                         const target = result.targets[0];
-                        const list = [`有此十胜，败绍非难事尔。`,`嘉窃料之，绍有十败，公有十胜。`];
-                        const str = extFunction.randomGet(list);
-                        player.chat(str);
-                        const index = list.indexOf(str) + 1;
-                        game.playAudio('..', 'extension', '银竹离火/audio/card/skills', 'tenwintenlose' + index.toString());
                         player.line(target, 'fire');
                         const compare = getResult(target);
                         const wins = [
@@ -959,6 +952,11 @@ export const 锦囊牌 = {
                             case 1:
                             case 2:
                             case 3:
+                                const sex = player.sex;
+                                if(typeof sex === 'string' && [`male`,`female`].includes(sex)) {
+                                    game.playAudio('..', 'extension', '银竹离火/audio/cards/diyCards/effect', `thundertenwintenlose_${sex}`);
+                                    player.chat(sex === `male` ? `吾窃料之，绍有十败，公有十胜。` : `公有此十胜，败绍非难事尔。`);
+                                }
                                 for (const fn of wins.slice(0, compare)) await fn();
                                 break;
                             default:
@@ -4371,9 +4369,7 @@ export const 功法牌 = {
         },
     },
     TAF_wanjianjue: {//万剑诀
-        audio: false,
-        setAudio: true,
-        diyCardAudio: true,
+        audio: "ext:银竹离火/audio/cards/diyCards",
         fullskin: true,
         type: "TAF_Card_gongfa",
         cardnature: "thunder",
@@ -4391,6 +4387,7 @@ export const 功法牌 = {
         selectTarget() {
             return [1, 3];
         },
+        line:`thunder`,
         async content(event, trigger, player) {
             /**@type {Player} */
             const target = event.target;
@@ -4497,9 +4494,7 @@ export const 功法牌 = {
                                 '黄眉可真是……什么都收得下！',
                                 '你救不了他，也救不了牛魔王！',
                             ];
-                            const str = srts[Math.floor(Math.random() * srts.length)];
-                            await player.tryYJCardAudio(str,target,str);
-                            player.line(target, "thunder");
+                            await player.tryYJCardAudio(srts,target);
                             game.broadcastAll(function (target1, target2) {
                                 if(!target1.storage.TAF_wanjianjue) target1.storage.TAF_wanjianjue = true;
                                 target1.line(target2, "fire");
@@ -4533,12 +4528,10 @@ export const 功法牌 = {
                             }
                         }
                     } else {
-                        let str = "不中要害，便是穷忙。";
-                        await player.tryYJCardAudio(str,str);
+                        await player.tryYJCardAudio(`不中要害，便是穷忙。`);
                     }
                 } else {
-                    let str = "不中要害，便是穷忙。";
-                    await player.tryYJCardAudio(str,str);
+                    await player.tryYJCardAudio(`不中要害，便是穷忙。`);
                 }
             }
         },
@@ -4665,9 +4658,7 @@ export const 功法牌 = {
         },
     },
     TAF_wuleijue: {//五雷诀
-        audio: false,
-        setAudio: true,
-        diyCardAudio: true,
+        audio: "ext:银竹离火/audio/cards/diyCards",
         fullskin: true,
         type: "TAF_Card_gongfa",
         cardnature: "thunder",
@@ -4685,6 +4676,7 @@ export const 功法牌 = {
         selectTarget() {
             return [1, 5];
         },
+        line:`thunder`,
         async content(event, trigger, player) {
             /**@type {Player} */
             const target = event.target;
@@ -4764,16 +4756,14 @@ export const 功法牌 = {
                 }
                 if (!result?.bool && event.baseDamage > 0) {
                     const list = ["老天一再给你机会，你这般不识抬举，算不算背恩忘情？", "你私自走脱，罪名不轻。如今抗旨不从，罪加一等！"];
-                    const str = randomGet(list);
-                    await player.tryYJCardAudio(str, target , str);
+                    await player.tryYJCardAudio(list, target);
                     await target.damage(event.baseDamage, event.card, event.cards, player, "thunder");
                     break;
                 } else {
                     const cards = result?.cards;
                     if(cards && Array.isArray(cards) && cards.length) {
                         const list = ["不错，别得意。", "你这猴子真令我欢喜！"];
-                        const str = randomGet(list);
-                        await player.tryYJCardAudio(str, target , str);
+                        await player.tryYJCardAudio(list, target);
                         const hasThunder = cards.some(card => extGame.checkCardHasThunder(card, target));
                         if(hasThunder) await target.draw(1);
                     }
@@ -4801,19 +4791,14 @@ export const 功法牌 = {
                         return acc + cur.num;
                     }, 0);
                     if(typeof damage === "number" && damage > 0) {
-                        const str = "清源妙道，显圣威灵！";
-                        await Promise.all([
-                            player.tryYJCardAudio(str, str),
-                            player.recover(damage),
-                            player.draw(damage)
-                        ]);
+                        await player.tryYJCardAudio(`清源妙道，显圣威灵！`),
+                        await player.recover(damage),
+                        await player.draw(damage)
                     } else {
-                        let str = "不中要害，便是穷忙。";
-                        await player.tryYJCardAudio(str,str);
+                        await player.tryYJCardAudio(`不中要害，便是穷忙。`);
                     }
                 } else {
-                    let str = "不中要害，便是穷忙。";
-                    await player.tryYJCardAudio(str,str);
+                    await player.tryYJCardAudio(`不中要害，便是穷忙。`);
                 }
             }
         },

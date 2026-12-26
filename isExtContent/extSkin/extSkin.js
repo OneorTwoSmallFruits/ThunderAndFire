@@ -210,6 +210,92 @@ class yzlhSkin {
         }, name, chatList, evt, basePath, player);
         return name;
     };
+    /**
+     * 玩家直接播放本扩展的卡牌语音
+     * @param {GameEvent|VCard|string|Card} evt 
+     * @example
+     * game.me.playYzlhCardAudio('thundertenwintenlose');
+     */
+    playYzlhCardAudio(evt, nature = `fire`, isEffect = false){
+        const player = this.player;
+        if(get.itemtype(player) !== "player") return;
+        let playCard;
+        if(typeof evt === 'string' && lib.card[evt]) {
+            playCard = { name: evt, isCard: true };
+        } else {
+            const type = get.itemtype(evt);
+            switch(type) {
+                case 'card': 
+                case 'vcard':
+                    playCard = evt;
+                    break;
+                case 'event': 
+                    if(evt.card) playCard = evt.card;
+                    break;
+                default: 
+                    return;
+            }
+        }
+        if(!playCard) return;
+        const name = get.name(playCard, player);
+        const cards = extGet.yzlhCards();
+        if(!cards.includes(name)) return;
+        let sex = player.sex;
+        if(!sex || typeof sex !== 'string') {
+           sex = `male`;
+        } else {
+            sex = [`male`, `female`].includes(sex) ? sex : `male`;
+        }
+        const audioName = `${name}_${sex}`;
+        let basePath = ['..', 'extension', '银竹离火/audio/cards/diyCards'];
+        if(isEffect) {
+            basePath = ['..', 'extension', '银竹离火/audio/cards/diyCards/effect'];
+        }
+        game.broadcastAll((audioName, basePath, name, nature, player)=> {
+            try {
+                player.$fullscreenpop(get.translation(name), nature);
+                game.playAudio(...basePath, audioName);
+            } catch (error) {
+                console.error(`Failed to play audio for ${audioName}:`, error);
+            }
+        }, audioName, basePath, name, nature, player);
+        return audioName;
+    };
+    /**
+     * 杨戬特殊台词播报
+     * @param {string|string[]} str 
+     * @param {Player} [target] 
+     * @param {string} [nature] - 指示线
+     */
+    tryYJCardAudio(str, target, nature = `thunder`){
+        let chatList = [];
+        if(typeof str === 'string') {
+            chatList.push(str);
+        } else if(Array.isArray(str)) {
+            chatList = str.filter(item => typeof item === 'string');
+        }
+        if(!chatList.length) return;
+        const player = this.player;
+        if(get.itemtype(player) !== "player") return;
+        const audioName = extFunction.randomGet(chatList);
+        const basePath = ['..', 'extension', '银竹离火/audio/cards/yangjianCards'];
+        game.broadcastAll((audioName, basePath, player, target, nature)=> {
+            try {
+                if(target) {
+                    const type = get.itemtype(target);
+                    if(type === "player" || type === "players") {
+                        player.line(target, nature);
+                    }
+                }
+                player.chat(audioName);
+                game.playAudio(...basePath, audioName);
+
+            } catch (error) {
+                console.error(`Failed to play audio for ${audioName}:`, error);
+            }
+        }, audioName, basePath, player, target, nature);
+        return audioName;
+    };
     #getYzlhSkinPath(player){
         const paths = [];
         if(get.itemtype(player) !== "player") return paths;
