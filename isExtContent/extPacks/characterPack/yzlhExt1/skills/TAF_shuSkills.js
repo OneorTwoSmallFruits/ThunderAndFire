@@ -155,12 +155,12 @@ export const TAF_shuSkills = {
             while(true) {
                 const prompt1 = setColor("〖镇武〗：请选择要使用的牌。");
                 const prompt2 = setColor("〖镇武〗：请选择要获得的牌。");
-                const unUseBool = cards.some(card => {
-                    const bool1 = player.isHealthy() &&  player.canSaveCard(card, player) && get.name(card,player) === 'tao';
-                    const bool2 = ["TAF_leishan", "TAF_huoshan", "TAF_bingshan", "caochuan"].includes(get.name(card,player));
-                    return bool1 || bool2;
-                });
-                const useRresult = await player.chooseCardsToUse(cards, prompt1, 'nocount').set('ai',(card,player,targets,cards) => {
+                const useRresult = await player.chooseCardsToUse(cards, prompt1, 'nocount').set('ai', (card, player, targets, cards) => {
+                    const unUseBool = cards.some(card => {
+                        const bool1 = player.hp <= player.getSmaxHpFraction(2) &&  player.canSaveCard(card, player) && get.name(card,player) === 'tao';
+                        const bool2 = ["TAF_leishan", "TAF_huoshan", "TAF_bingshan", "caochuan"].includes(get.name(card,player));
+                        return bool1 || bool2;
+                    });
                     if(unUseBool) return false;
                     const sorted = cards.sort((a, b) => player.getUseValue(b, true, false) - player.getUseValue(a, true, false));
                     const valueCard = sorted[0];

@@ -210,14 +210,19 @@ const yzlhContent =  {
                         const hasAi = Boolean(ai && typeof ai === 'function');
                         const aiChoose = () =>{
                             let valueCards = [];
+                            let hasAiBool = false;
                             for(const card of sortCards) {
                                 if(!hasAi) break;
                                 const bool = ai(card, player, chooseCardsToUseList[card.chooseCardsToUseIndex][1], copyList);
-                                if(typeof bool == 'boolean' && bool === true) {
-                                    valueCards.push(card);
-                                    break;
+                                if(typeof bool == 'boolean') {
+                                    hasAiBool = true;
+                                    if(bool === true) {
+                                        valueCards.push(card);
+                                        break;
+                                    }
                                 }
                             }
+                            if(hasAiBool) return valueCards;
                             if(valueCards.length) return valueCards;
                             for(const card of sortCards) {
                                 const chooseNum = getCardSelect(card);
