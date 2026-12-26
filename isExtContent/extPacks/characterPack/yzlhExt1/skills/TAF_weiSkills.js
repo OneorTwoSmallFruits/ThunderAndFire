@@ -1883,7 +1883,7 @@ export const TAF_weiSkills = {
     },
     //钟会
     thunderyulei:{
-        audio:"ext:银竹离火/audio/character/skill:4",
+        audio:"ext:银竹离火/audio/character/skill:2",
         mark:true,
         marktext:"⚡",
         intro:{
@@ -2006,7 +2006,7 @@ export const TAF_weiSkills = {
         "_priority":0,
     },
     thunderfulong:{
-        audio:"ext:银竹离火/audio/character/skill:4",
+        audio:"ext:银竹离火/audio/character/skill:2",
         mark:true,
         marktext:"<font color= #0088CC>缚龙</font>",
         intro:{
@@ -2154,7 +2154,7 @@ export const TAF_weiSkills = {
         "_priority":0,
     },
     thunderyujun:{
-        audio:"ext:银竹离火/audio/character/skill:6",
+        audio:"ext:银竹离火/audio/character/skill:2",
         trigger:{
             global:["dying"],
         },
