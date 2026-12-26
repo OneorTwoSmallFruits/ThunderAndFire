@@ -992,7 +992,7 @@ export const TAF_shuSkills = {
                 },
                 filter:(event, player) => {
                     const bool = player.storage[`firedichou`];
-                    if(!bool) return false;
+                    if(bool) return false;
                     const suit = get.suit(event.card, player);
                     if(!suit || typeof suit !== 'string' || suit !== 'heart') return false;
                     const info = get.info(event.card, player);
