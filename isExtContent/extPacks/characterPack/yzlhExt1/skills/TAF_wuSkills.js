@@ -1581,6 +1581,7 @@ export const TAF_wuSkills = {
             if (restore) {
                 if (player.getStat("skill")[event.name]) {
                     delete player.getStat("skill")[event.name];
+                    game.log(player, `重置了`, '#g【淑任】','的使用次数。')
                 }
                 await player.recover(1);
             }
@@ -1669,11 +1670,17 @@ export const TAF_wuSkills = {
                     return list[0];
                 }});
             }
-            const equipCards = extGet.specifyCards('equip', (card) => player.canEquip(card,true));
-            if(equipCards.length) {
-                await player.chooseUseTarget(equipCards[0], true);
+            const emptySlots = Array.from({ length: 5 }, (_, i) => i + 1).filter((i) => player.hasEmptySlot(i)).map((i) => `equip${i}`);
+            if(emptySlots.length) {
+                const sortEd = extFunction.fyShuffle(emptySlots);
+                for(const slot of sortEd) {
+                    const cards = extGet.specifyCards(slot, (card) => player.canEquip(card,true) && player.hasUseTarget(card));
+                    if(cards.length) {
+                        await player.chooseUseTarget(cards[0], true);
+                        break;
+                    }
+                }
             }
-            await get.info("watershuren").changeSkins(player);
         },
         ai: {
             effect: {
