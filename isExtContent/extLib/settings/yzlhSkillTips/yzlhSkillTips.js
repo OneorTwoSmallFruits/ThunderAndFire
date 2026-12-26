@@ -431,10 +431,6 @@ class yzlhSkillTips {
                     }
                 }
                 const poptips2 = extSkillTips.getPoptipIds(id, player);
-                if(id === 'TAF_Character_xiaotianquan') {
-                    console.log(poptips2);
-                    debugger
-                }
                 for(const id2 of poptips2) {
                     addTipId(id2);
                 }
