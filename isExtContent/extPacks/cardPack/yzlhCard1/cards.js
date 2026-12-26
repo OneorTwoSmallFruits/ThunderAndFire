@@ -6,14 +6,12 @@ const {
     setColor, delay, randomGet, randomGets,
     compareValue, compareOrder, compareUseful, 
     getCardSuitNum, getCardNameNum, setjudgesResult, getAliveNum, 
-    getFriends, getEnemies, excCardsAudio, diyCardsAudio, extPlayCardAudio
+    getFriends, getEnemies, extPlayCardAudio
 } = extFunction;//银竹离火部分辅助函数
 /** @type {Object<string, extSkill}*/
 export const 基本牌 = {
     TAF_leishan: {//雷闪
-        audio: false,
-        setAudio: true,
-        diyCardAudio: true,
+        audio: "ext:银竹离火/audio/cards/diyCards",
         fullskin: true,
         type: "basic",
         cardnature: "thunder",
@@ -134,9 +132,7 @@ export const 基本牌 = {
         },
     },
     TAF_huoshan: {//火闪
-        audio: false,
-        setAudio: true,
-        diyCardAudio: true,
+        audio: "ext:银竹离火/audio/cards/diyCards",
         fullskin: true,
         type: "basic",
         cardnature: "fire",
@@ -280,9 +276,7 @@ export const 基本牌 = {
         },
     },
     TAF_bingshan: {//冰闪
-        audio: false,
-        setAudio: true,
-        diyCardAudio: true,
+        audio: "ext:银竹离火/audio/cards/diyCards",
         fullskin: true,
         type: "basic",
         cardnature: "ice",
@@ -373,9 +367,7 @@ export const 基本牌 = {
 /** @type {Object<string, extSkill}*/
 export const 锦囊牌 = {
     TAF_jinghuashuiyue: {//镜花水月
-        audio: false,
-        setAudio: true,
-        diyCardAudio: true,
+        audio: "ext:银竹离火/audio/cards/diyCards",
         fullskin: true,
         type: "trick",
         enable: function(card, player) {
@@ -810,9 +802,7 @@ export const 锦囊牌 = {
         },
     },
     TAF_pofuchenzhou: {//破釜沉舟
-        audio: false,
-        setAudio: true,
-        diyCardAudio: true,
+        audio: "ext:银竹离火/audio/cards/diyCards",
         fullskin: true,
         type: "trick",
         enable: function(card, player) {
@@ -1053,7 +1043,7 @@ export const 锦囊牌 = {
         }
     },
     TAF_shandian: {//闪电
-        audio: false,
+        audio: "ext:银竹离火/audio/cards/diyCards",
         setAudio: true,
         diyCardAudio: true,
         fullskin: true,
@@ -1172,9 +1162,7 @@ export const 锦囊牌 = {
         }
     },
     TAF_suijiyingbian: {//随机应变
-        audio: false,
-        setAudio: true,
-        diyCardAudio: true,
+        audio: "ext:银竹离火/audio/cards/diyCards",
         derivation: "sun_simazhao",
         global: ["TAF_suijiyingbian_viewAs"],
         image: "ext:银竹离火/image/card/TAF_suijiyingbian.png",
@@ -1243,9 +1231,7 @@ export const 锦囊牌 = {
         },
     },
     TAF_chuqibuyi: {//出其不意
-        audio: false,
-        setAudio: true,
-        diyCardAudio: true,
+        audio: "ext:银竹离火/audio/cards/diyCards",
         derivation: "sun_simashi",
         fullskin: true,
         type: "trick",
@@ -2927,9 +2913,7 @@ export const 装备牌 = {
 /** @type {Object<string, extSkill}*/
 export const 阵法牌 = {
     TAF_daozhuanqiankun: {//倒转乾坤
-        audio: false,
-        setAudio: true,
-        diyCardAudio: true,
+        audio: "ext:银竹离火/audio/cards/diyCards",
         fullskin: true,
         type: "TAF_Card_zhenfa",
         image: "ext:银竹离火/image/card/TAF_daozhuanqiankun.png",
@@ -3069,9 +3053,7 @@ export const 阵法牌 = {
         },
     },
     TAF_bamenjinsuo: {//八门金锁
-        audio: false,
-        setAudio: true,
-        diyCardAudio: true,
+        audio: "ext:银竹离火/audio/cards/diyCards",
         fullskin: true,
         type: "TAF_Card_zhenfa",
         enable: true,
@@ -4244,9 +4226,7 @@ export const 阵法牌 = {
 /** @type {Object<string, extSkill}*/
 export const 功法牌 = {
     TAF_lunhuizhiyao: {//轮回之钥
-        audio: false,
-        setAudio: true,
-        diyCardAudio: true,
+        audio: "ext:银竹离火/audio/cards/diyCards",
         fullskin: true,
         type: "TAF_Card_gongfa",
         derivation: "yj_baiyuekui",

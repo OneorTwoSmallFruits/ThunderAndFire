@@ -132,6 +132,12 @@ const ruleSkills = {
             const dyingNum = player.getDyingNum();
             if(dyingNum && typeof dyingNum === "number" && dyingNum !== 0) {
                 player.markSkill('_ThunderAndFire_updateDyingNumMark');
+                const hp = player.hp;
+                if(hp > 0) {
+                    await player.changeSkins(0);
+                } else {
+                    await player.changeSkins(1);
+                }
             } else {
                 player.unmarkSkill('_ThunderAndFire_updateDyingNumMark');
             }
@@ -1270,7 +1276,7 @@ const ruleSkills = {
             return true;
         },
         async content(event, trigger, player) {
-            await extFunction.extPlayCardAudio(trigger.card, player, trigger);
+            player.playCharacterCardAudio(trigger);
         }
     },
     _ThunderAndFire_szn_addjiangling:{//添加将灵协战

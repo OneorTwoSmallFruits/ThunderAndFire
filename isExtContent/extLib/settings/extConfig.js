@@ -561,6 +561,7 @@ import { Button, Card, Character, Client, Content,Control, Dialog, GameEvent, No
  * @typedef {Object} VoiceData
  * @property {Object<string, string[]>} skill - 各技能对应的语音数组，键为技能名（如 "一技能"），值为该技能的语音文件路径数组
  * @property {string[]} die - 阵亡语音文件路径数组
+ * @property {Object<string, string[]>} card - 卡牌id和对应的语音列表。
  */
 /**
  * 提供修改本扩展技能语音播报的参数

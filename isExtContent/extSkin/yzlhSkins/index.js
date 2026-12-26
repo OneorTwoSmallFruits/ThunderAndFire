@@ -37,7 +37,7 @@ for (const funcName of funcNames) {
                 const derivation = yzlhGet[`derivation`](id, map);
                 const allSkills = [...new Set([...skills, ...derivation])];
                 if(typeof result !== `object` || result === null) {
-                    map[id].voice = { skill:{}, die:[] };
+                    map[id].voice = { skill:{}, die:[], card:{}  };
                     for(let i = 0; i < allSkills.length; i++){
                         map[id].voice.skill[allSkills[i]] = [];
                     }
@@ -66,6 +66,9 @@ for (const funcName of funcNames) {
                     }
                     if(!(`die` in result)){
                         map[id].voice.die = [];
+                    }
+                    if(!(`card` in result)){
+                        map[id].voice.card = {};
                     }
                     return map[id].voice;
                 }

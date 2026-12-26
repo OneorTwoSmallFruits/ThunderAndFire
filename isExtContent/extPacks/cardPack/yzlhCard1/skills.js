@@ -6,7 +6,7 @@ const {
     setColor, delay, fyShuffle, randomGet, randomGets,
     compareValue, compareOrder, compareUseful, 
     getCardSuitNum, getCardNameNum, setjudgesResult, getAliveNum, 
-    getFriends, getEnemies, excCardsAudio, diyCardsAudio,
+    getFriends, getEnemies,
 } = extFunction;//银竹离火部分辅助函数
 /** @type {Object<string, extSkill}*/
 const equipSkills = {

@@ -133,7 +133,7 @@ class yzlhSkin {
         return extFunction.randomGet(list);
     };
     /**
-     * 获取玩家阵亡语音播报路径列表及对应的台词列表
+     * 获取玩家阵亡语音播报路径列表及对应的台词列表，仅限播报主将阵亡语音
      * @param {string} skill 
      * @example
      * game.me.getYzlhDieAudio();
@@ -148,6 +148,67 @@ class yzlhSkin {
         if(!skin) return result;
         if(!skin.audio) return result;
         return skin.audio.die;
+    };
+    /**
+     * 本扩展播报武将的专属卡牌语音
+     * @param {GameEvent|VCard|string|Card} evt 
+     * @example
+     * game.me.playCharacterCardAudio('juedou');//用临泽孙策
+     */
+    playCharacterCardAudio(evt){
+        const player = this.player;
+        if(get.itemtype(player) !== "player") return;
+        const skinIDs = player.getSkinID_new();
+        const firstid = skinIDs[0];
+        const skin = this.#getYzlhSkin(player.name, firstid);
+        if(!skin) return;
+        if(!skin.voice) return;
+        const { card } = skin.voice;
+        if(!card || typeof card !== 'object' || card === null) return;
+        let playCard;
+        if(typeof evt === 'string' && lib.card[evt]) {
+            playCard = { name: evt, isCard: true };
+        } else {
+            const type = get.itemtype(evt);
+            switch(type) {
+                case 'card': 
+                case 'vcard':
+                    playCard = evt;
+                    break;
+                case 'event': 
+                    if(evt.card) playCard = evt.card;
+                    break;
+                default: 
+                    return;
+            }
+        }
+        if(!playCard) return;
+        if(typeof playCard !== 'object' || playCard === null || !(`name` in playCard) || typeof playCard.name !== 'string') return;
+        if(!lib.card[playCard.name]) return;
+        let name = get.name(playCard, player);
+        if(name === `sha`) {
+            const nature = get.nature(playCard, player);
+            if(typeof nature === 'string') name = `${name}_${nature}`;
+        }
+        if(!(name in card)) return;
+        const chatList = card[name] || [];
+        const basePath = ['..', 'extension', '银竹离火/audio/cards/characters', player.name];
+        game.broadcastAll((name, chatList, evt, basePath, player)=> {
+            if(evt && get.itemtype(evt) === "event") evt.audio = false;
+            try {
+                if(Array.isArray(chatList) && chatList.length) {
+                    const chat = chatList[0];
+                    if(typeof chat === 'string' && chat.length) {
+                        player.chat(chatList[0]);
+                    }
+                }
+                game.playAudio(...basePath, name);
+
+            } catch (error) {
+                console.error(`Failed to play audio for ${name}:`, error);
+            }
+        }, name, chatList, evt, basePath, player);
+        return name;
     };
     #getYzlhSkinPath(player){
         const paths = [];

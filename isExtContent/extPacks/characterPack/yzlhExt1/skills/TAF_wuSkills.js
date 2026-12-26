@@ -1101,6 +1101,7 @@ export const TAF_wuSkills = {
                         game.deleteFakeCards(tagCards);
                         const newCards = game.createFakeCards(getCards);
                         player.directgains(newCards, null, "waterhunzi_tag");
+                        player.logSkill(skill);
                         const edTops = topCards.slice();
                         const edBottoms = getCards.filter(card => !edTops.includes(card));
                         const nowTagCards = player.getCards("s", card => card.hasGaintag("waterhunzi_tag"));
