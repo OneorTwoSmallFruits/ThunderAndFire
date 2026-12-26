@@ -81,7 +81,7 @@ export const 期期离火 = {
     },
     fire_guanyinping: {//关银屏
         comment: '暂无',
-        score: [4.5, 4.5, 2.5, 1, 1, 1],
+        score: [3.5, 2, 3.5, 2, 3.5, 4.5],
     },
     fire_zhangxingcai: {//张星彩
         comment: '暂无',
@@ -103,7 +103,7 @@ export const 欲雨临泽 = {
     },
     water_luxun: {//陆逊
         comment: '暂无',
-        score: [3.5, 2.5, 4.5, 3.5, 1.5, 4.5],
+        score: [3, 2.5, 4.5, 3.5, 1.5, 4.5],
     },
     water_sunce: {//孙策
         comment: '暂无',
