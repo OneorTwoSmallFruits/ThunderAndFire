@@ -2920,28 +2920,50 @@ class yzlhPlayer {
         return [...new Set(disphaseList)];
     };
     /**
-     * 简化固定最大生命值设定
+     * 简化固定最大生命值/或体力值无法超过某个数值的设定
      * @example
      * game.me.getPlayerSetMaxHpResult();
      */
     getPlayerSetMaxHpResult(){
         const player = this.player;
-        const result = { bool: false, skill: undefined, num: 0 };
+        const result = { bool: false, setMaxHp: { skill: undefined, num: Infinity }, setHp: { skill: undefined, num: Infinity } };
         /**@type {string[]} */
         const allSkills = game.expandSkills(player.getSkills(null));
         for(const skill of allSkills) {
             const info = get.info(skill);
-            if(!info || !info.ai || !info.ai.setMaxHp) continue;
-            const item = info.ai.setMaxHp;
-            let maxHp = item;
-            if(typeof maxHp === 'function') {
-                maxHp = item(skill, player);
+            if(info?.ai?.setHp) {
+                let hp = info.ai.setHp;
+                if(typeof hp === 'function') {
+                    hp = info.ai.setHp(skill, player);
+                }
+                if(hp !== void 0 && typeof hp === 'number' && Math.round(hp) < result.setHp.num) {
+                    result.bool = true;
+                    result.setHp.skill = skill;
+                    result.setHp.num = Math.round(hp);
+                }
             }
-            if(typeof maxHp !== 'number' || Math.round(maxHp) <= 0) continue;
-            if(Math.round(maxHp) > result.num) {
-                result.bool = true;
-                result.skill = skill;
-                result.num = Math.round(maxHp);
+            if(info?.ai?.setMaxHp) {
+                let maxHp = info.ai.setMaxHp;
+                if(typeof maxHp === 'function') {
+                    maxHp = info.ai.setMaxHp(skill, player);
+                }
+                if(maxHp !== void 0 && typeof maxHp === 'number' && Math.round(maxHp) > 0 && Math.round(maxHp) < result.setMaxHp.num) {
+                    result.bool = true;
+                    result.setMaxHp.skill = skill;
+                    result.setMaxHp.num = Math.round(maxHp);
+                }
+            }
+        }
+        if(result.bool && typeof result.setHp.skill === 'string') {
+            if(typeof result.setMaxHp.skill === 'string') {
+                if(result.setHp.num > result.setMaxHp.num) {
+                    result.setHp.num = result.setMaxHp.num;
+                }
+            } else {
+                const maxHp = typeof player.maxHp == 'number' ? Math.round(player.maxHp) : 0;
+                if(result.setHp.num > maxHp) {
+                    result.setHp.num = maxHp;
+                }
             }
         }
         return result;

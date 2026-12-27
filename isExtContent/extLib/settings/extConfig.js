@@ -319,6 +319,7 @@ import { Button, Card, Character, Client, Content,Control, Dialog, GameEvent, No
  * @property {(skill: string, event: GameEvent, player: Player)=>void} [updateCards] ；(更新手牌)
  * @property {(skill: string, event: GameEvent, player: Player, result: {card: Card, fakeCard: Card, tags: string[], target: Player|undefined})=>void} [useFakeCard] ；(使用或打出拷贝牌的回调，必须有updateCards属性才执行)
  * @property {number|(skill: string, player: Player)=>number} [setMaxHp] - ；(简化固定最大生命值设定)
+ * @property {number|(skill: string, player: Player)=>number} [setHp] - ；(简化体力值无法超过谋个数值)
  * @property {boolean} [noTurnover] - 不能被翻面 - 银竹离火扩展已添加对应功能。
  * @property {boolean} [noLink] - 不能被横置，有全局AI策略不用在技能上重复写 - 银竹离火扩展已添加对应功能。
  * @property {boolean|string[]|string|(skill: string, player: Player)=> boolean|string[]|string} [skipList] - 令玩家某些阶段无法被跳过，有全局AI策略不用在技能上重复写。phaseList = ['phaseZhunbei', 'phaseJudge', 'phaseDraw', 'phaseUse', 'phaseDiscard', 'phaseJieshu'];

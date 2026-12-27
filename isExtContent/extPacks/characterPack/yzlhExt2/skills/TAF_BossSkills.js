@@ -1125,15 +1125,13 @@ const TAF_boss_shenguigaoda = {//神鬼高达
     TAF_boss_juejing:{
         audio:"ext:银竹离火/audio/character/skill:2",
         trigger:{
-            player: ["enterGame", "changeHpBegin", "phaseAfter"],
+            player: ["enterGame", "phaseAfter"],
             global: ["phaseBefore"],
         },
         forced:true,
         smallfruitSkill:true,
         filter:function(event, player, name){
-            if(name === "changeHpBegin") {
-                return player.hp + event.num > 1;
-            } else if(name === "phaseAfter") {
+            if(name === "phaseAfter") {
                 if(player.hasDisabledSlot(1) || !player.canEquip('qinggang',true)) return false;
                 const card = player.getEquip(1);
                 if(card || get.itemtype(card) === 'card') return false;
@@ -1145,12 +1143,10 @@ const TAF_boss_shenguigaoda = {//神鬼高达
         },
         async content(event, trigger, player) {
             const name = event.triggername;
-            if(name === "changeHpBegin") {
-                trigger.num = 1 - player.hp;
-                game.log(player, "的体力值无法超过一点。");
-            } else if(name === "phaseAfter") {
+            if(name === "phaseAfter") {
                 const cards = extGet.specifyCards('qinggang', ...['allPile', 'hesjx', 1], (card)=> player.canEquip(card,true));
                 if(cards.length > 0) {
+                    await player.gain(cards,`gain2`);
                     await player.equip(cards[0]);
                 }
             } else {
@@ -1188,6 +1184,7 @@ const TAF_boss_shenguigaoda = {//神鬼高达
             threaten: 3,
             disPhase: (skill, player) => "phaseDraw",
             setMaxHp: (skill, player) => 2,
+            setHp: (skill, player) => 1,
             changeCards: {
                 filter: (event, player, name) => {
                     return player.countCards('h') !== 4 && extGet.cardsForm().length > 0;

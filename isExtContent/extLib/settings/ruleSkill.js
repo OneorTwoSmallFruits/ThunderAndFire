@@ -568,47 +568,109 @@ const ruleSkills = {
         },
         "_priority": - Infinity,
     },
-    _ThunderAndFire_setMaxHp:{//(简化固定最大生命值设定)
+    _ThunderAndFire_setMaxHp:{//(简化固定最大生命值/或体力值无法超过某个数值的设定)
         trigger: {
             global: ["phaseBefore"],
-            player: ["gainMaxHpBegin","loseMaxHpBegin"],
+            player: ["gainMaxHpBegin","loseMaxHpBegin","changeHpBegin"],
         },
         ruleSkill: true,
         forced: true,
         lastDo: true,
         filter:(event, player, name) => {
             const result = player.getPlayerSetMaxHpResult();
-            if(result === void 0 || result.bool === void 0 || typeof result.bool !== 'boolean') return false;
-            if(event.name === 'phase') return game.phaseNumber == 0 && result.bool && result.num !== player.maxHp;
-            return result.bool;
+            if(result === void 0) return false;
+            if(result.bool === void 0) return false;
+            if(typeof result.bool !== 'boolean') return false;
+            if(!result.bool) return false;
+            if(event.name === 'phase' && game.phaseNumber == 0) {
+                if(result.setHp !== void 0 && typeof result.setHp.skill === 'string' && typeof result.setHp.num === 'number') {
+                    return player.hp !== result.setHp.num;
+                }
+                if(result.setMaxHp !== void 0 && typeof result.setMaxHp.skill === 'string' && typeof result.setMaxHp.num === 'number') {
+                    return player.maxHp !== result.setMaxHp.num;
+                }
+                return false;
+            } else if(["gainMaxHp", "loseMaxHp"].includes(event.name)) {
+                return result.setMaxHp !== void 0 && typeof result.setMaxHp.skill === 'string' && typeof result.setMaxHp.num === 'number';
+            } else if(event.name === "changeHp") {
+                if(!event.num || typeof event.num !== 'number' || event.num === 0) return false;
+                if(result.setHp === void 0 || typeof result.setHp.skill !== 'string' || typeof result.setHp.num !== 'number') return false;
+                return player.hp + event.num > result.setHp.num;
+            }
+            return false;
         },
         async content(event, trigger, player) {
             const result = player.getPlayerSetMaxHpResult();
-            if (["gainMaxHp", "loseMaxHp"].includes(trigger.name)) {
-                let next = game.createEvent(result.skill);
+            if(trigger.name === 'phase' && game.phaseNumber == 0) {
+                const boolMaxHp = result.setMaxHp !== void 0 && typeof result.setMaxHp.skill === 'string' && typeof result.setMaxHp.num === 'number';
+                const boolHp = result.setHp !== void 0 && typeof result.setHp.skill === 'string' && typeof result.setHp.num === 'number';
+                if(boolMaxHp && boolHp && result.setMaxHp.skill === result.setHp.skill) {
+                    let next = game.createEvent(result.setMaxHp.skill);
+                    next.player = player;
+                    next.skill = result.setMaxHp.skill;
+                    next.setMaxHp = result.setMaxHp.num;
+                    next.setHp = result.setHp.num;
+                    next.setContent(async (event2, trigger2, player2) => {
+                        player2.logSkill(get.sourceSkillFor(event2.skill));
+                        player2.maxHp = event2.setMaxHp;
+                        player2.hp = event2.setHp;
+                        game.log(player2, '的体力值上限固定为', event2.setMaxHp, '点；且体力值无法超过', event2.setHp, '点。');
+                        player2.update();
+                    });
+                } else {
+                    if(boolMaxHp) {
+                        let next = game.createEvent(result.setMaxHp.skill);
+                        next.player = player;
+                        next.skill = result.setMaxHp.skill;
+                        next.setMaxHp = result.setMaxHp.num;
+                        next.setHp = undefined;
+                        next.setContent(async (event2, trigger2, player2) => {
+                            player2.logSkill(get.sourceSkillFor(event2.skill));
+                            player2.maxHp = event2.setMaxHp;
+                            game.log(player2, '的体力值上限固定为', event2.setMaxHp, '点。');
+                            player2.update();
+                        });
+                    }
+                    if(boolHp) {
+                        let next = game.createEvent(result.setHp.skill);
+                        next.player = player;
+                        next.skill = result.setHp.skill;
+                        next.setMaxHp = undefined;
+                        next.setHp = result.setHp.num;
+                        next.setContent(async (event2, trigger2, player2) => {
+                            player2.logSkill(get.sourceSkillFor(event2.skill));
+                            player2.hp = event2.setHp;
+                            game.log(player2, '的体力值无法超过', event2.setHp, '点。');
+                        });
+                    }
+                }
+            } else if(["gainMaxHp", "loseMaxHp"].includes(trigger.name)) {
+                let next = game.createEvent(result.setMaxHp.skill);
                 next.player = player;
-                next.skill = result.skill;
-                next.setMaxHp = result.num;
+                next.skill = result.setMaxHp.skill;
+                next.setMaxHp = result.setMaxHp.num;
+                next.setHp = undefined;
                 next.goonTrigger = trigger;
                 next.setContent(async (event2, trigger2, player2) => {
                     player2.logSkill(get.sourceSkillFor(event2.skill));
                     event2.goonTrigger.cancel();
                     const text = event2.goonTrigger.name === "gainMaxHp" ? '取消了体力值上限的增加' : '取消了体力值上限的减少';
-                    game.log(player2, text, '，当前体力值上限为：', player2.maxHp, '。');
+                    if(player2.maxHp !== event2.setMaxHp) player2.maxHp = event2.setMaxHp;
+                    player2.update();
+                    game.log(player2, text, '，当前体力值上限为', player2.maxHp, '点。');
                 });
-            } else {
-                if(player.maxHp !== result.num) {
-                    let next = game.createEvent(result.skill);
-                    next.player = player;
-                    next.skill = result.skill;
-                    next.setMaxHp = result.num;
-                    next.setContent(async (event2, trigger2, player2) => {
-                        player2.logSkill(get.sourceSkillFor(event2.skill));
-                        player2.maxHp = event2.setMaxHp;
-                        game.log(player2, '的体力值上限固定为：', event2.setMaxHp, '。');
-                        player2.update();
-                    });
-                }
+            } else if(trigger.name === "changeHp") {
+                let next = game.createEvent(result.setHp.skill);
+                next.player = player;
+                next.skill = result.setHp.skill;
+                next.setMaxHp = undefined;
+                next.setHp = result.setHp.num;
+                next.goonTrigger = trigger;
+                next.setContent(async (event2, trigger2, player2) => {
+                    player2.logSkill(get.sourceSkillFor(event2.skill));
+                    event2.goonTrigger.num = event2.setHp - player2.hp;
+                    game.log(player2, '的体力值无法超过', event2.setHp, '点。');
+                });
             }
         },
         "_priority": - Infinity,
