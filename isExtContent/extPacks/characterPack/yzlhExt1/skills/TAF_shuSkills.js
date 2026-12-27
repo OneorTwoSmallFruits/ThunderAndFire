@@ -869,8 +869,12 @@ export const TAF_shuSkills = {
             else player.changeSkins(1);
         },
         locked:false,
+        filter:(event, player) => {
+            if(player.countDiscardableCards(player, `h`) === 0) return false;
+            return game.hasPlayer(o => get.info(`firedichou`).filterTarget(null, player, o));
+        },
         filterCard:(card, player, event) => {
-            return game.hasPlayer(o => get.info(`firedichou`).filterTarget(null, player, o));;
+            return player.getDiscardableCards(player, `h`).includes(card);
         },
         selectCard: 1,
         position: "h",
@@ -1034,6 +1038,14 @@ export const TAF_shuSkills = {
         "_priority": 0,
     },
     //张星彩
+    firehuangnu: {
+        audio:"ext:银竹离火/audio/character/skill:2",
+        "_priority": 0,
+    },
+    firexiankuang: {
+        audio:"ext:银竹离火/audio/character/skill:2",
+        "_priority": 0,
+    },
     fireshenxian:{
         audio:"ext:银竹离火/audio/character/skill:2",
         marktext:"<font color= #FF2400>甚贤</font>",
@@ -2589,8 +2601,16 @@ export const TAF_shuSkills = {
             threaten: 1.5,
         },
     },
+    firejuemou: {
+        audio:"ext:银竹离火/audio/character/skill:2",
+        "_priority": 0,
+    },
+    firefuzhan: {
+        audio:"ext:银竹离火/audio/character/skill:2",
+        "_priority": 0,
+    },
     fireyujun:{
-        audio:"ext:银竹离火/audio/character/skill:6",
+        audio:"ext:银竹离火/audio/character/skill:2",
         trigger:{
             global:["dyingAfter"],
         },

@@ -770,246 +770,220 @@ export const TAF_weiSkills = {
     //曹纯
     thundershanjia:{
         audio:"ext:银竹离火/audio/character/skill:2",
-        mark:true,
-        marktext:"☯",
-        zhuanhuanji:true,
+        mark: true,
+        marktext: "☯",
         intro:{
-            content:function(storage, player){
+            name:"<font color= #0088CC>缮甲</font>",
+            onunmark: true,
+            content:(storage, player) => {
                 const bool = player.isTurnedOver();
                 if (!bool) {
-                    return setColor('阳：解除横置获得〖攻伐〗，每轮限两次，立即进入你的回合');
+                    return setColor(`阳：解除横置并视为拥有${get.poptip('shanjia_gongfa')}，每轮限两次，立即进入你的回合。`);
                 } else {
-                    return setColor('阴：进入横置获得〖御守〗，每轮限两次，受到一点无来源的⚡伤害');
+                    return setColor(`阴：横置自身并视为拥有${get.poptip('shanjia_yushou')}，每轮限两次，立即受到一点无来源的⚡伤害。`);
                 }
             },
         },
-        trigger:{
-            player:["turnOverEnd"],
+        init: async function (player, skill) {
+            const keys = [`${skill}_yang`,`${skill}_yin`];
+            for(const key of keys) {
+                if(!(key in player.storage) || typeof player.storage[key] != "number") player.storage[key] = 2;
+            }
+        },
+        onremove: async function (player, skill) {
+            player.unmarkSkill(skill);
+            const keys = [`${skill}_yang`,`${skill}_yin`];
+            for(const key of keys) delete player.storage[key];
+        },
+        trigger: {
+            player: ["enterGame","phaseEnd","turnOverAfter"],
+            global: ["phaseBefore"],
         },
         forced:true,
-        locked:true,
-        async init(player, skill) {
-            if(!player.thundershanjia_yang) player.thundershanjia_yang = 2;
-            if(!player.thundershanjia_yin) player.thundershanjia_yin = 2;
-            if (game.phaseNumber > 0 || game.roundNumber > 0) {//中途切换角色加入曹纯
-                if(!player.isTurnedOver()) await player.turnOver(true);
-            };
-        },
-        async onremove(player, skill) {
-
-        },
-        changeSkins: async function (player) {
-            const names = ["thunder_caochun", "thunder_caochun1"];
-            if (!game.getExtensionConfig('银竹离火', "TAFset_skinschange")) return;
-            const skinsID = player.getSkinID();
-            if (!names.includes(skinsID)) return;
-            if (skinsID === "thunder_caochun") {
-                player.changeSkins(1);
-            } else if (skinsID === "thunder_caochun1") {
-                player.changeSkins(0);
+        zhuanhuanji: async (player, skill) => {
+            const keys = [`${skill}_yang`,`${skill}_yin`];
+            for(const key of keys) {
+                if(!(key in player.storage) || typeof player.storage[key] != "number") player.storage[key] = 2;
             }
-        },
-        filter(event, player, name) {
-            const bool = player.isTurnedOver();
-            if (!bool) {
-                return player.thundershanjia_yang > 0;
-            } else {
-                return player.thundershanjia_yin > 0;
-            }
-        },
-        //derivation: ["thundershanjia_gongfa", "thundershanjia_yushou"],
-        async content(event, trigger, player) {
-            const changeSkins = get.info(event.name).changeSkins;
-            player.changeZhuanhuanji(event.name);
             const bool = player.isTurnedOver();
             if (!bool) {//阳
-                const phaseuse = player.thundershanjia_yang;
-                if (phaseuse > 0) {
-                    player.thundershanjia_yang --;
-                    await changeSkins(player);
-                    await player.link(false);
-                    await player.addTempSkill("thundershanjia_gongfa", { player: 'turnOverEnd' });
-                    let evtU = trigger.getParent("phaseUse");
-                    let evtP = trigger.getParent("phase");
-                    if (evtU && evtU.name == "phaseUse") {
-                        evtU.skipped = true;
-                        player.insertPhase(event.name);
-                        return;
-                    } else if (evtP && evtP.name == "phase") {
-                        evtP.finish();
-                        player.insertPhase(event.name);
-                        return;
-                    }
-                }
+                player.changeSkins(1);
             } else {//阴
-                const phaseuse = player.thundershanjia_yin;
-                if (phaseuse > 0) {
-                    player.thundershanjia_yin --;
-                    await player.link(true);
-                    await changeSkins(player);
-                    await player.addTempSkill("thundershanjia_yushou", { player: 'turnOverEnd' });
-                    await player.damage(1, "thunder", "nosource");
-                }
+                player.changeSkins(0);
             }
-            player.when({ global:["roundStart"] }).filter((event2, player2, name2) => {
+            player.when({ global:["roundEnd"] }).assign({ firstDo: true }).filter((event2, player2, name2) => {
                 return true;
             }).step(async (event2, trigger2, player2) => {
-                player2.thundershanjia_yang = 2;
-                player2.thundershanjia_yin = 2;
-                player2.yushou_ThunderDamage = 2;
-                player2.yushou_notThunderDamage = 2;
-                await player2.removeSkill(event2.name);
+                const keys = [`${skill}_yang`,`${skill}_yin`];
+                for(const key of keys) player2.storage[key] = 2;
             });
         },
-        group:["thundershanjia_turnOver"],
-        subSkill:{
-            turnOver:{
-                audio: false,
-                trigger: {
-                    player: ["enterGame","phaseEnd"],
-                    global: ["phaseBefore"],
-                },
-                firstDo: true,
-                charlotte: true,
-                popup: false,
-                nopop: true,
-                silent: true,
-                forced:true,
-                filter(event, player, name) {
-                    if(name == "enterGame" || name == "phaseBefore") {
-                        return (event.name != "phase" || game.phaseNumber == 0) && !player.isTurnedOver();
-                    } else {
-                        return !player.isTurnedOver();
-                    }
-                },
-                async content(event, trigger, player) {
-                    player.turnOver(true);
-                },
-                sub: true,
-                sourceSkill: "thundershanjia",
-                "_priority": Infinity,
-            },
+        filter:(event, player, name) => {
+            if(name == "turnOverAfter") {
+                return true;
+            } else {
+                if(name == "enterGame" || name == "phaseBefore") {
+                    return (event.name != "phase" || game.phaseNumber == 0) && !player.isTurnedOver();
+                } else {
+                    return !player.isTurnedOver();
+                }
+            }
         },
-        ai:{
-            threaten:3,
+        derivation: ["shanjia_gongfa", "shanjia_yushou"],
+        async content(event, trigger, player) {
+            if(trigger.name == "turnOver") {
+                player.changeZhuanhuanji(event.name);
+                const bool = player.isTurnedOver();
+                if (!bool) {//阳
+                    await player.link(false);
+                    await player.addTempSkill("shanjia_gongfa", { player: 'turnOverAfter' });
+                    const item = `${event.name}_yang`;
+                    const roundUse = player.storage[item];
+                    if(roundUse > 0) {
+                        player.storage[item] --;
+                        let evtU = trigger.getParent("phaseUse");
+                        let evtP = trigger.getParent("phase");
+                        if (evtU && evtU.name == "phaseUse") {
+                            evtU.skipped = true;
+                            player.insertPhase(event.name);
+                        } else if (evtP && evtP.name == "phase") {
+                            evtP.finish();
+                            player.insertPhase(event.name);
+                        }
+                    }
+                } else {//阴
+                    const item = `${event.name}_yin`;
+                    await player.link(true);
+                    await player.addTempSkill("shanjia_yushou", { player: 'turnOverAfter' });
+                    const roundUse = player.storage[item];
+                    if(roundUse > 0) {
+                        player.storage[item] --;
+                        await player.damage(1, "thunder", "nosource");
+                    }
+                }
+            } else {
+                await player.turnOver(true);
+            }
         },
         "_priority":0,
     },
-    thundershanjia_gongfa:{
+    shanjia_gongfa:{
         audio:"ext:银竹离火/audio/character/skill:2",
         trigger:{
             player: ["phaseJudgeBefore"],
         },
-        charlotte:true,
-        nopop: true,
         locked:false,
-        skillInfo: '判定阶段开始时，可获得不同花色各一张并弃置其中一张牌，若以此法弃置了：基本牌：可视为使用一张不计入次数限制的「雷杀」；装备牌：若场上存在可移动的牌则可移动一张；锦囊牌：本回合使用锦囊牌时无距离限制且摸一张牌。',
-        async init(player, skill) {
-
-        },
         filter(event, player, name) {
-            return player.hasSkill('thundershanjia',null,null,false);
+            return extGet.specifyCards(`suit`, 4).length > 0;
         },
         async cost(event, trigger, player) {
-            const prompt = setColor("〖攻伐〗：是否要获得不同花色各一张并弃置其中一张牌？若以此法弃置了：基本牌：可视为使用一张不计入次数限制的「雷杀」；装备牌：若场上存在可移动的牌则可移动一张；锦囊牌：本回合使用锦囊牌时无距离限制且摸一张牌。");
+            const prompt = setColor("〖攻伐〗：是否要获得不同花色至多各一张并弃置其中一张牌？");
             const result = await player.chooseBool(prompt).set('ai', () => {
                 return true;
             }).forResult();
-            if (result.bool) {
-                const cards = await player.gainCardsSuits(4);
-                if (cards.length > 0) {
-                    const Disresult = await player.chooseToDiscard("he", true, 1, (card) => {
-                        return cards.includes(card);
-                    }).set('ai', (card) => {
-                        const hasEquip = cards.some(card => get.info(card)?.type === 'equip');
-                        const hasTrick = cards.some(card => ['trick', 'delay'].includes(get.info(card)?.type));
-                        const sortedCards = cards.sort((a, b) => get.value(a, player) - get.value(b, player));
-                        const friends = game.filterPlayer(o => get.attitude(player, o) >= 2);
-                        if (hasEquip && player.canMoveCard()) {
-                            const equips = sortedCards.filter(card => get.info(card)?.type === 'equip');
-                            const setKey = {
-                                hasBadjCards(){
-                                    let badJudges = player.getbadJudges();
-                                    return badJudges.length > 0;
-                                },
-                                hasValueEquip(){
-                                    const enemies = game.filterPlayer(current => get.attitude(player, current) < 2);
-                                    const friends = game.filterPlayer(current => get.attitude(player, current) >= 2);
-                                    const emptyEquipSlots = {
-                                        equip1: { enemies: [], friends: [] },
-                                        equip2: { enemies: [], friends: [] },
-                                        equip3: { enemies: [], friends: [] },
-                                        equip4: { enemies: [], friends: [] },
-                                        equip5: { enemies: [], friends: [] }
-                                    };
-                                    for (const type of Object.keys(emptyEquipSlots)) {
-                                        for (const enemy of enemies) {
-                                            if (enemy.countEmptySlot(type) === 0) {
-                                                emptyEquipSlots[type].enemies.push(enemy);
-                                            }
-                                        }
-                                        for (const friend of friends) {
-                                            if (friend.countEmptySlot(type) > 0) {
-                                                emptyEquipSlots[type].friends.push(friend);
-                                            }
-                                        }
-                                    }
-                                    const hasMatch = Object.values(emptyEquipSlots).some(slot => {
-                                        return slot.enemies.length > 0 && slot.friends.length > 0;
-                                    });
-                                    return hasMatch;
-                                },
-                            }
-                            if (setKey.hasBadjCards() || setKey.hasValueEquip()) {
-                                return card === equips[0];
-                            }
-                        }
-                        if (hasTrick) {
-                            const tricks = sortedCards.filter(card => ['trick', 'delay'].includes(get.info(card)?.type));
-                            const canUsetrick = player.getCards('hes').filter(card => {
-                                return player.getUseValue(card) > 0 && (get.type(card) === "trick" || get.type(card) === "delay");
+            if(!result.bool) return;
+            const cards = extGet.specifyCards(`suit`, 4);
+            if(!cards.length) return;
+            event.result = { 
+                bool:true, 
+                cards:cards,
+                cost_data: [],
+            };
+            await player.gain(cards, `gain2`);
+            const canDisCards = player.getDiscardableCards(player, `he`, card => cards.includes(card));
+            if(canDisCards.length) {
+                const chooseAICards = () => {
+                    const sortFunc = (a, b) => get.value(a, player) - get.value(b, player);
+                    const sortFunc2 = (a, b) => player.getUseValue(a) - player.getUseValue(b);
+                    if(player.canMoveCard() && canDisCards.some(card => get.type2(card, false) == 'equip')) {
+                        const sortEd = canDisCards.filter(card => get.type2(card, false) == 'equip').sort(sortFunc);
+                        const badJudges = player.getbadJudges();
+                        if(badJudges.some(judge => {
+                            return game.hasPlayer(t => {
+                                return lib.filter.judge(judge, player, t) && get.effect(t, judge, player, player) > 0;
                             });
-                            if (canUsetrick.length > 2) {
-                                return card === tricks[0];
-                            }
+                        })) {
+                            return sortEd.slice(0, 1);
                         }
-                        return card === sortedCards[0];
-                    }).forResult();
-                    if (Disresult.bool && Disresult.cards.length > 0) {
-                        event.result = {
-                            bool: true,
-                            cost_data: get.type(Disresult.cards[0]),
+                        if(game.hasPlayer(t =>{
+                            if(get.attitude(player, t) >= 2) return false;
+                            /**@type {Card[]} es */
+                            const es = t.getDiscardableCards(player,`e`);
+                            if(!es.length) return false;
+                            return es.some(cardx => {
+                                return game.hasPlayer(f => {
+                                    if(get.attitude(player, f) < 2) return false;
+                                    const subtype = get.subtype(cardx, false);
+                                    if(f.hasDisabledSlot(subtype)) return false;
+                                    return f.canEquip(cardx, true) && get.effect(f,cardx, player, player) > 0;
+                                });
+                            });
+                        })) {
+                            return sortEd.slice(0, 1);
                         }
                     }
+                    if(canDisCards.some(card => get.type2(card, player) == "trick")) {
+                        const tricks = player.getUseValueCards('trick');
+                        const delays = player.getUseValueCards('delay');
+                        if(tricks.length + delays.length > 2) {
+                            const sortEd = canDisCards.filter(card => get.type2(card, player) == "trick").sort(sortFunc2);
+                            const allTricks = [... new Set(tricks.concat(delays))].filter(card => !sortEd.slice(0,1).includes(card));
+                            const tricks2 = player.getUseValueCards('trick', allTricks);
+                            const delays2 = player.getUseValueCards('delay', allTricks);
+                            if(tricks2.length + delays2.length > 2) {
+                                return sortEd.slice(0,1);
+                            }
+                        }
+                    }
+                    if(canDisCards.some(card => get.type2(card, false) == "basic")) {
+                        const sha = { name: "sha", nature: "thunder", isCard: true, shanjia_gongfa: true};
+                        if(player.hasValueTarget(sha)) {
+                            const sortEd = canDisCards.filter(card => get.type2(card, false) == "basic").sort(sortFunc);
+                            return sortEd.slice(0, 1);
+                        }
+                    }
+                    return canDisCards.sort(sortFunc).slice(0, 1);
+                };
+                const valueCards = chooseAICards();
+                const prompt = setColor("〖攻伐〗：请弃置一张牌：若以此法弃置了：基本牌：可视为使用一张不计入次数限制的「雷杀」；装备牌：若场上存在可移动的牌则可移动一张；锦囊牌：本回合使用锦囊牌时无距离限制且摸一张牌。");
+                const disResult = await player.chooseCard(prompt, 'he', 1, true, (card) => {
+                    return canDisCards.includes(card);
+                }).set('ai', (card) => {
+                    return valueCards.includes(card) ? 1 : 0;
+                }).forResult();
+                if(disResult.bool && disResult.cards && disResult.cards.length > 0) {
+                    event.result.cost_data.push(...disResult.cards);
                 }
             }
         },
         async content(event, trigger, player) {
-            const type = event.cost_data;
+            const cards = event.cost_data;
+            await player.discard(cards);
+            const type = get.type2(cards[0], false);
             if (type) {
                 switch (type) {
                     case "basic":
-                        const Vcard = {name: "sha", nature: "thunder", isCard: true, thundershanjia_gongfa: true};
-                        const prompt = setColor("是否视为使用一张无视距离的「雷杀」？");
-                        await player.chooseUseTarget( Vcard, prompt, false, 'nodistance');
+                        const sha = { name: "sha", nature: "thunder", isCard: true, shanjia_gongfa: true};
+                        const prompt = setColor("是否视为使用一张不计入次数限制的「雷杀」？");
+                        await player.chooseUseTarget( sha, prompt, false);
                         break;
                     case "equip":
                         if (player.canMoveCard()) await player.moveCard();
                         break;
                     case "trick":
                     case "delay":
-                        await player.addTempSkill("thundershanjia_gongfa_trick");
+                        await player.addTempSkill("shanjia_gongfa_trick");
                         break;
                 }
             }
         },
         subSkill:{
             trick:{
-                audio:"thundershanjia_gongfa",
+                audio:"shanjia_gongfa",
                 mark:true,
                 marktext:"⚡",
                 intro:{
-                    content:"此阶段使用锦囊牌时，无距离限制且摸1张牌。",
+                    content:"使用锦囊牌时，无距离限制且摸1张牌。",
                     name:"<font color= #0088CC>攻伐·锦囊</font>",
                 },
                 mod:{
@@ -1048,142 +1022,216 @@ export const TAF_weiSkills = {
                     },
                 },
                 sub: true,
-                sourceSkill: "thundershanjia_gongfa",
+                sourceSkill: "shanjia_gongfa",
                 "_priority": Infinity,
             },
         },
         "_priority": Infinity,
     },
-    thundershanjia_yushou:{
+    shanjia_yushou:{
         audio:"ext:银竹离火/audio/character/skill:2",
+        init: async function (player, skill) {
+            const keys = [`${skill}_thunder`,`${skill}_noThunder`];
+            for(const key of keys) {
+                if(!(key in player.storage) || typeof player.storage[key] != "number") player.storage[key] = 2;
+            }
+        },
+        onremove: async function (player, skill) {
+            const keys = [`${skill}_thunder`,`${skill}_noThunder`];
+            for(const key of keys) delete player.storage[key];
+        },
         trigger:{
-            player: ["damageBegin4"],
+            player: ["damageBegin3"],
         },
-        charlotte:true,
-        nopop: true,
         locked:false,
-        skillInfo: '受到伤害时：①若为⚡伤害，每轮限两次，可取消此伤害，改为回复等量点体力并弃置等量张牌；②若为非⚡伤害，每轮限两次，可将手牌调整为不同牌名且不同点数的七张牌。',
-        async init(player, skill) {
-            if(!player.yushou_ThunderDamage) player.yushou_ThunderDamage = 2;
-            if(!player.yushou_notThunderDamage) player.yushou_notThunderDamage = 2;
+        filter(event, player, name) {
+            if (!event.num || typeof event.num != "number" || event.num <= 0) return false;
+            if (event.nature && typeof event.nature == "string" && event.nature == "thunder") {
+                return player.storage[`shanjia_yushou_thunder`] > 0;
+            } else {
+                return player.storage[`shanjia_yushou_noThunder`] > 0;
+            }
         },
-        async changeCards(player, changeTo = 7) {
-            const change = {
-                async one() {
-                    const selectedCards = [];
-                    const cards_h = player.getCards('h').slice();
-                    function shuffle(array) {
-                        for (let i = array.length - 1; i > 0; i--) {
-                            const j = Math.floor(Math.random() * (i + 1));
-                            [array[i], array[j]] = [array[j], array[i]];
-                        }
-                    }
-                    shuffle(cards_h);
-                    for (const card of cards_h) {
-                        const info1 = get.name(card);
-                        const info2 = get.number(card);
-                        if (info1 && info2) {
-                            if (!selectedCards.some(c => get.name(c) === info1 || get.number(c) === info2)) {
-                                selectedCards.push(card);
-                            }
-                        }
-                    }
-                    const otherCards = player.getCards('h').filter(card =>!selectedCards.includes(card));
-                    await player.discard(otherCards);
-                },
-                async two() {
-                    const cards_h2 = player.getCards('h').slice();
-                    if (cards_h2.length > changeTo) {
-                        await player.chooseToDiscard(cards_h2.length - changeTo, 'h', true);
-                    } else if (cards_h2.length < changeTo) {
-                        const uniqueNames = [...new Set(cards_h2.map(card => get.name(card)))];
-                        const uniqueNumbers = [...new Set(cards_h2.map(card => get.number(card)))];
-                        const drawnum = changeTo - cards_h2.length;
-                        const selectedCards = [];
-                        for (const card of player.getCardsform_new()) {
-                            const info1 = get.name(card);
-                            const info2 = get.number(card);
-                            if (info1 && info2) {
-                                if (selectedCards.length >= drawnum) break;
-                                if (!uniqueNames.includes(info1) && !uniqueNumbers.includes(info2)) {
-                                    if (!selectedCards.some(c => get.name(c) === info1 || get.number(c) === info2)) {
-                                        selectedCards.push(card);
+        async cost(event, trigger, player) {
+            let prompt;
+            if (trigger.nature && typeof trigger.nature == "string" && trigger.nature == "thunder") {
+                const getNum = trigger.num;
+                const num = player.storage[`shanjia_yushou_thunder`];
+                prompt = setColor(`〖御守〗：是否取消此伤害，改为回复${get.cnNumber(getNum)}点体力并弃置${get.cnNumber(getNum)}张牌？剩余使用次数：${get.cnNumber(num)}次。`);
+            } else {
+                const num = player.storage[`shanjia_yushou_noThunder`];
+                prompt = setColor(`〖御守〗：是否将手牌调整为不同牌名且不同点数的至多七张牌？剩余使用次数：${get.cnNumber(num)}次。`);
+            }
+            event.result = await player.chooseBool(prompt).set('ai', () => {
+                if (trigger.nature && typeof trigger.nature == "string" && trigger.nature == "thunder") {
+                    if(player.isLinked() && player.getAliveBool(trigger.num)) {
+                        /**@type {Player[]} */
+                        const allPlayer = game.filterPlayer(()=>true);
+                        let eff = 0;
+                        for(const target of allPlayer) {
+                            if(!target.isLinked() || target === player) continue;
+                            const tags = ["nothunder","nodamage"];
+                            if(tags.some(tag => target.hasSkillTag(tag, null, { player: target , target:  player}))) continue;
+                            const isFriend = player.getTargetIsFriend(target);
+                            if(isFriend) {
+                                if(get.damageEffect(target, player, target, `thunder`) > 0) {
+                                    eff ++;
+                                } else {
+                                    if(target.getAliveBool(trigger.num)) {
+                                        eff --;
+                                    } else {
+                                        eff -= 10;
+                                    }
+                                }
+                            } else {
+                                if(get.damageEffect(target, player, target, `thunder`) > 0) {
+                                    eff --;
+                                } else {
+                                    if(target.getAliveBool(trigger.num)) {
+                                        eff ++;
+                                    } else {
+                                        eff += 9;
                                     }
                                 }
                             }
                         }
-                        if (selectedCards.length > 0) {
-                            await player.gain(selectedCards);
-                        }
+                        if(eff > 0) return false;
                     }
-                },
-            }
-            await change.one();
-            await change.two();
-        },
-        filter(event, player, name) {
-            if(!player.hasSkill('thundershanjia',null,null,false)) return false;
-            if (!event.num || event.num <= 0) return false;
-            if (event.hasNature("thunder")) {
-                return player.yushou_ThunderDamage > 0;
-            } else {
-                return player.yushou_notThunderDamage > 0;
-            }
-        },
-        async cost(event, trigger, player) {
-            const prompt1 = setColor("〖御守〗：每轮限两次，是否取消此伤害，改为回复等量点体力并弃置等量张牌？");
-            const prompt2 = setColor("〖御守〗：每轮限两次，是否将手牌调整为不同牌名且不同点数的七张牌？");
-            const prompt = trigger.hasNature("thunder") ? prompt1 : prompt2;
-            const result = await player.chooseBool(prompt).set('ai', () => {
-                const cards = player.getCards('h');
-                if (trigger.hasNature("thunder")) {
                     return player.isDamaged() && get.recoverEffect(player,player,player) > 0;
                 } else {
-                    const compareValueNum = Math.min(compareValue(player,'tao'), compareValue(player,'shan'), compareValue(player,'jiu'));
-                    const values = cards.every(card => get.value(card,player) < compareValueNum);
-                    return cards.length < 7 ? true : values;
+                    const keepCards = [], storage = new Set();
+                    const sortEds = extFunction.fyShuffle(player.getCards('h'));
+                    for(const card of sortEds) {
+                        const name = get.name(card,player);
+                        const nature = get.nature(card,player) || "";
+                        let number = get.number(card,player);
+                        if(!number || typeof number != "number") number = 0;
+                        const Key = `${name}-${nature}-${number.toString()}`;
+                        if(storage.has(Key)) continue;
+                        storage.add(Key);
+                        keepCards.push(card);
+                    }
+                    const toDisCards = player.getCards('h', card => !keepCards.includes(card));
+                    if (keepCards.length >= 7) {
+                        return false;
+                    } else {
+                        const toGainCards = [];
+                        for(const card of extGet.cardsForm()) {
+                            const name = get.name(card,player);
+                            const nature = get.nature(card,player) || "";
+                            let number = get.number(card,player);
+                            if(!number || typeof number != "number") number = 0;
+                            const Key = `${name}-${nature}-${number.toString()}`;
+                            if(storage.has(Key)) continue;
+                            storage.add(Key);
+                            toGainCards.push(card);
+                            if (toGainCards.length + keepCards.length >= 7) break;
+                        }
+                        return toGainCards.length >= toDisCards.length;
+                    }
                 }
             }).forResult();
-            if (result.bool) {
-                if (trigger.hasNature("thunder")) {
-                    player.yushou_ThunderDamage --;
-                } else {
-                    player.yushou_notThunderDamage --;
-                }
-                event.result = {
-                    bool: true,
-                    cost_data: trigger.hasNature("thunder") ? "thunder" : "notThunder",
-                }
-            }
         },
         async content(event, trigger, player) {
-            const damagetype = event.cost_data;
-            if (damagetype) {
-                switch (damagetype) {
-                    case "thunder":
-                        trigger.cancel();
-                        const num = trigger.num;
-                        await player.recover(num);
-                        await player.chooseToDiscard("he", true, num);
-                        break;
-                    case "notThunder":
-                        await get.info("thundershanjia_yushou").changeCards(player);
-                        break;
+            if (trigger.nature && typeof trigger.nature == "string" && trigger.nature == "thunder") {
+                trigger.cancel();
+                const num = trigger.num;
+                await player.recover(num);
+                await player.chooseToDiscard("he", true, num);
+                player.storage[`shanjia_yushou_thunder`] --;
+            } else {
+                const keepCards = [], storage = new Set();
+                const sortEds = extFunction.fyShuffle(player.getCards('h'));
+                for(const card of sortEds) {
+                    const name = get.name(card,player);
+                    const nature = get.nature(card,player) || "";
+                    let number = get.number(card,player);
+                    if(!number || typeof number != "number") number = 0;
+                    const Key = `${name}-${nature}-${number.toString()}`;
+                    if(storage.has(Key)) continue;
+                    storage.add(Key);
+                    keepCards.push(card);
                 }
+                const toDisCards = player.getCards('h', card => !keepCards.includes(card));
+                if (keepCards.length > 7) {
+                    const addToDisCards = extFunction.randomGets(keepCards, keepCards.length -7);
+                    toDisCards.push(...addToDisCards);
+                    if(toDisCards.length > 0) await player.discard(toDisCards);
+                } else if (keepCards.length === 7) {
+                    if(toDisCards.length > 0) await player.discard(toDisCards);
+                } else if (keepCards.length < 7) {
+                    if(toDisCards.length > 0) await player.discard(toDisCards);
+                    const toGainCards = [];
+                    for(const card of extGet.cardsForm()) {
+                        const name = get.name(card,player);
+                        const nature = get.nature(card,player) || "";
+                        let number = get.number(card,player);
+                        if(!number || typeof number != "number") number = 0;
+                        const Key = `${name}-${nature}-${number.toString()}`;
+                        if(storage.has(Key)) continue;
+                        storage.add(Key);
+                        toGainCards.push(card);
+                        if (toGainCards.length + keepCards.length >= 7) break;
+                    }
+                    if (toGainCards.length > 0) await player.gain(toGainCards,`gain2`);
+                }
+                player.storage[`shanjia_yushou_noThunder`] --;
             }
+            player.when({ global:["roundEnd"] }).assign({ firstDo: true }).filter((event2, player2, name2) => {
+                return true;
+            }).step(async (event2, trigger2, player2) => {
+                const keys = [`shanjia_yushou_thunder`,`shanjia_yushou_noThunder`];
+                for(const key of keys) player2.storage[key] = 2;
+            });
         },
         ai:{
             effect:{
-                target:function(card,player,target){
-                    if (get.tag(card, "damage") && getAliveNum(target, get.tag(card, "damage")) > 1){
+                target:(card, player, target) =>{
+                    if (get.tag(card, "damage")){
                         if (player.hasSkillTag("jueqing", false, target)) return [1, -2];
                         if (!target.hasFriend()) return;
-                        if (get.attitude(player, target) <= 0) {
-                            const cards = target.getCards('h');
-                            if (get.tag(card,'thunderDamage')) {
-                                if (target.yushou_ThunderDamage > 0) return [0, -1];
-                            } else {
-                                if (target.yushou_notThunderDamage > 0) return [1, 7 - cards.length];
+                        if (get.attitude(player, target) < 2) {
+                            if (get.tag(card,'thunderDamage') && target.storage[`shanjia_yushou_thunder`] && typeof target.storage[`shanjia_yushou_thunder`] === `number`) {
+                                if (target.storage[`shanjia_yushou_thunder`] > 0 && target.isDamaged()) {
+                                    return [0, 0];
+                                }
+                            } else if(!get.tag(card,'thunderDamage') && target.storage[`shanjia_yushou_noThunder`] && typeof target.storage[`shanjia_yushou_noThunder`] === `number`){
+                                if (target.storage[`shanjia_yushou_noThunder`] > 0 && target.getAliveBool(get.tag(card, "damage"),true)) {
+                                    const keepCards = [], storage = new Set();
+                                    const sortEds = extFunction.fyShuffle(target.getCards('h'));
+                                    for(const card of sortEds) {
+                                        const name = get.name(card,target);
+                                        const nature = get.nature(card,target) || "";
+                                        let number = get.number(card,target);
+                                        if(!number || typeof number != "number") number = 0;
+                                        const Key = `${name}-${nature}-${number.toString()}`;
+                                        if(storage.has(Key)) continue;
+                                        storage.add(Key);
+                                        keepCards.push(card);
+                                    }
+                                    const toDisCards = target.getCards('h', card => !keepCards.includes(card));
+                                    if (keepCards.length > 7) {
+                                        const addToDisCards = extFunction.randomGets(keepCards, keepCards.length -7);
+                                        toDisCards.push(...addToDisCards);
+                                        if(toDisCards.length > 0) return [1, -toDisCards.length];
+                                    } else if (keepCards.length === 7) {
+                                        if(toDisCards.length > 0) return [1, -toDisCards.length];
+                                    } else if (keepCards.length < 7) {
+                                        const toGainCards = [];
+                                        for(const card of extGet.cardsForm()) {
+                                            const name = get.name(card,target);
+                                            const nature = get.nature(card,target) || "";
+                                            let number = get.number(card,target);
+                                            if(!number || typeof number != "number") number = 0;
+                                            const Key = `${name}-${nature}-${number.toString()}`;
+                                            if(storage.has(Key)) continue;
+                                            storage.add(Key);
+                                            toGainCards.push(card);
+                                            if (toGainCards.length + keepCards.length >= 7) break;
+                                        }
+                                        return [1, toGainCards.length - toDisCards.length];
+                                    }
+                                }
                             }
                         }
                     }
@@ -1293,161 +1341,263 @@ export const TAF_weiSkills = {
         mark:true,
         marktext:"<font color= #0088CC>奇制</font>",
         intro:{
-            content:function (storage, player) {
-                const nummark = player.countMark('thunderqizhi');
-                return '<font color= #0088CC>当前已使用次数=　</font>' + nummark;
-            },
             name:"<font color= #0088CC>奇制</font>",
+            onunmark: true,
+            content:(storage = [], player) => {
+                const usedSuits = player.storage[`thunderqizhi`] || [];
+                return `已记录的花色：${usedSuits.map(suit => get.translation(suit)).join('、')}`;
+            },
+            markcount:function(storage, player) {
+                const usedSuits = player.storage[`thunderqizhi`] || [];
+                if(usedSuits.length >= 4) return usedSuits.length;
+                return `${usedSuits.map(suit => get.translation(suit))}`;
+            },
+        },
+        init: async function (player, skill) {
+            if(!player.storage[skill]) player.storage[skill] = [];
+            if(!player.storage[skill + `_sameSuit`]) player.storage[skill + `_sameSuit`] = false;
+        },
+        onremove: async function (player, skill) {
+            delete player.storage[skill];
+            delete player.storage[skill + `_sameSuit`];
         },
         mod: {
-            cardUsable: function(card, player, num) {
-                if (card.name === 'sha') {
-                    const addnum = typeof player.thunderqizhi_sha === 'number' ? player.thunderqizhi_sha : 0;
-                    return num + addnum;
-                }
-                return num;
-            },
             aiOrder:function (player, card, num) {
-                if ( _status.currentPhase === player) {
-                    const type = get.type(card);
-                    if (type == "delay") {
-                        const damagecards = player.getCards('hes').filter(card => {
-                            return get.tag(card, 'damage') >= 1;
-                        });
-                        const enemies = game.filterPlayer(o => get.attitude(player, o) < 2);
-                        let canUseCards = false;
-                        for (const card of damagecards) {
-                            for (const enemy of enemies) {
-                                const canUseKey = player.canUse(card, enemy, true, true);
-                                const effect = get.effect(enemy, card, player, player);
-                                if (canUseKey && effect > 0) {
-                                    canUseCards = true;
-                                    break;
-                                }
-                            }
-                        }
-                        if (canUseCards) {
-                            return num + compareOrder(player, 'sha') + 0.5;
-                        }
-                    }
-                }
+
             },
         },
         trigger:{
             player:["useCardAfter","respondAfter"],
         },
         locked:false,
-        direct:true,
-        async init(player, skill) {
-            if(!player.thunderqizhi_sha) player.thunderqizhi_sha = 0;
+        filter:(event, player) => {
+            const setSuits = ["spade", "heart", "club", "diamond"];
+            const suit = get.suit(event.card, player);
+            if(!setSuits.includes(suit)) return false;
+            if(!(`thunderqizhi` in player.storage) || !Array.isArray(player.storage[`thunderqizhi`])) player.storage[`thunderqizhi`] = [];
+            const usedSuits = player.storage[`thunderqizhi`];
+            return !usedSuits.includes(suit);
         },
-        async onremove(player, skill) {
-
-        },
-        filter:function (event, player, name) {
-            const targets = game.filterPlayer(function(current) {
-                return current.countCards("hej") > 0 && current.countDiscardableCards(player, 'hej') > 0;
+        async cost(event, trigger, player) {
+            if(!(`thunderqizhi` in player.storage) || !Array.isArray(player.storage[`thunderqizhi`])) player.storage[`thunderqizhi`] = [];
+            const suit = get.suit(trigger.card, player);
+            player.storage[`thunderqizhi`].push(suit);
+            player.when({global:['phaseAfter']}).assign({ firstDo: true }).filter((event2, player2, name2) => {
+                return true;
+            }).step(async (event2, trigger2, player2) => {
+                player2.storage[`thunderqizhi`] = [];
+                if(player2.hasSkill('thunderqizhi', null, null, false)) {
+                    player2.markSkill('thunderqizhi');
+                }
             });
-            return targets.length > 0;
-        },
-        async content(event, trigger, player) {
-            const result = await player.chooseTarget(get.prompt("thunderqizhi"), "弃置一名角色的区域内一张牌", (card, player, target) => {
-                return target.countCards("hej") > 0 && target.countDiscardableCards(player, 'hej') > 0;
-            }).set('ai', target => {
-                const targets = game.filterPlayer(function(current) {
-                    return current.countCards("hej") > 0 && current.countDiscardableCards(player, 'hej') > 0;
-                });
-                const friends = targets.filter(o => get.attitude(player, o) >= 2);
-                const enemies = targets.filter(o => get.attitude(player, o) < 2);
-                let hasBadjCards = [];
-                for (const friend of friends) {
-                    const jcards = friend.getCards('j').filter(card => {
-                        const effect = get.effect(friend, card, friend, friend);
-                        return effect && effect < 0;
+            const canRecasts = player.getCards('he', card => player.canRecast(card));
+            if(!canRecasts.length) return;
+            const targets = game.filterPlayer(o => o != player && o.hasCards(`he`, card => o.canRecast(card)));
+            if(!targets.length) return;
+            const usedSuits = player.storage[`thunderqizhi`] || [];
+            const chooseTargetAI = () => {
+                const result = { bool: false, me:{ cards:[] }, other: { cards:[], targets:[] , isValue: false }};
+                const friends = getFriends(player, targets, false, true);
+                const playerDamaged = player.isDamaged();
+                if(!player.storage[`thunderqizhi_sameSuit`]) {
+                    const cards = [...canRecasts].sort((a,b)=>{
+                        if(player.isPhaseUsing()) return player.getUseValue(a) - player.getUseValue(b);
+                        return get.value(a,player) - get.value(b,player);
                     });
-                    if (jcards.length > 0 && !hasBadjCards.includes(friend)) {
-                        hasBadjCards.push(friend);
+                    const myCardsBySuit = new Map();
+                    for(const card of cards) {
+                        if(playerDamaged && player.canSaveCard(card, player)) continue;
+                        const suit = get.suit(card, false);
+                        let arr = myCardsBySuit.get(suit);
+                        if(!arr) {
+                            arr = [];
+                            myCardsBySuit.set(suit, arr);
+                        }
+                        arr.push(card);
                     }
-                }
-                const marks = player.countMark(event.name);
-                if (marks >= 6) {
-                    if(getAliveNum(player, 1) < 0) return false;
-                }
-                if (hasBadjCards.length > 0) return target === hasBadjCards[0];//优先帮助友方解决判定区卡牌。
-                if (targets.includes(player)) {//针对自己
-                    const cards = player.getDiscardableCards(player, "hej");
-                    const sortCards = cards.sort((a, b) => {
-                        return get.value(a, player) - get.value(b, player);
-                    });
-                    if ( _status.currentPhase === player) {//回合内偏向于进攻的同时，次要注重防御
-                        const enemies = game.filterPlayer(o => get.attitude(player, o) < 2);
-                        const compareValueNum = (compareValue(player,'tao') + compareValue(player,'shan') + compareValue(player,'jiu') + compareValue(player,'wuxie')) / 4;
-                        if (sortCards[0] <= compareValueNum) {
-                            let canUseCards = [];
-                            const damagecards = player.getCards('hes').filter(card => {
-                                return get.tag(card, 'damage') >= 1;
+                    if(myCardsBySuit.size) {
+                        outer:
+                        for(const friend of friends) {
+                            const friendDamaged = friend.isDamaged();
+                            const friendEquipCards = friend.getCards('e');
+                            const knownToPlayer = friend.getKnownCards(player);
+                            const knownCards = friend.getCards('he', card => {
+                                if(!friend.canRecast(card)) return false;
+                                if(friendEquipCards.includes(card)) return true;
+                                return get.is.shownCard(card) || knownToPlayer.includes(card);
+                            }).sort((a,b)=>{
+                                if(friend.isPhaseUsing()) return friend.getUseValue(a) - friend.getUseValue(b);
+                                return get.value(a,friend) - get.value(b,friend);
                             });
-                            for (const card of damagecards) {
-                                for (const enemy of enemies) {
-                                    const canUseKey = player.canUse(card, enemy);
-                                    const effect = get.effect(enemy, card, player, player);
-                                    if (canUseKey && effect > 0 && !canUseCards.includes(card)) {
-                                        canUseCards.push(card);
-                                    }
+                            let fallbackKnown = null, fallbackMe = null;
+                            for(const knownCard of knownCards) {
+                                if(friendDamaged && friend.canSaveCard(knownCard, friend)) continue;
+                                const suit = get.suit(knownCard, false);
+                                const matching = myCardsBySuit.get(suit);
+                                if(!matching || !matching.length) continue;
+                                const meCard = matching[0];
+                                if(usedSuits.includes(suit)) {
+                                    result.other.cards = [knownCard];
+                                    result.other.targets = [friend];
+                                    result.other.isValue = true;
+                                    result.me.cards = [meCard];
+                                    break outer;
+                                } else if(fallbackKnown == null) {
+                                    fallbackKnown = knownCard;
+                                    fallbackMe = meCard;
                                 }
                             }
-                            if (canUseCards.length === 0) return target === player;
+                            if(fallbackKnown != null) {
+                                result.other.cards = [fallbackKnown];
+                                result.other.targets = [friend];
+                                result.other.isValue = true;
+                                result.me.cards = [fallbackMe];
+                                break;
+                            }
                         }
-                    } else {//回合外偏向于防御
-                        const compareValueNum = Math.min(compareValue(player,'tao'), compareValue(player,'shan'), compareValue(player,'jiu'));
-                        if (sortCards[0] <= compareValueNum) return target === player;
+                    }
+                    if(result.other.isValue) {
+                        result.bool = true;
+                        return result;
                     }
                 }
-                if (enemies.length > 0) {
-                    const sortenemies = enemies.sort((a, b) => {
-                        if (a.countCards('h') !== b.countCards('h')) return a.countCards('h') - b.countCards('h');
-                        return a.hp - b.hp;
+                /**@param {Player} target */
+                const chooseCardsAI = (target) => {
+                    const canRecasts = target.getCards('he', card => target.canRecast(card)).sort((a,b)=>{
+                        if(target.isPhaseUsing()) return target.getUseValue(a) - target.getUseValue(b);
+                        return get.value(a,target) - get.value(b,target);
                     });
-                    return target === sortenemies[0];
-                }
-                return false;
-            }).forResult();
-            if (result.bool) {
-                const target = result.targets[0];
-                const chooseCard = await player.discardPlayerCard(target, 1, 'hej', true).forResult();
-                if (chooseCard.bool) {
-                    player.logSkill(event.name, target);
-                    player.line(target, 'thunder');
-                    player.addMark(event.name, 1);
-                    if (chooseCard.cards[0].original == "e" || chooseCard.cards[0].original == "h") {
-                        if (target === player) {
-                            await player.draw();
+                    const targetDamaged = target.isDamaged();
+                    const values = [], values2 = [];
+                    for(const card of canRecasts) {
+                        if(targetDamaged && target.canSaveCard(card, target)) continue;
+                        if(target == player) {
+                            const suit = get.suit(card, false);
+                            if(usedSuits.includes(suit)) {
+                                values2.push(card);
+                                break
+                            }
+                            values.push(card);
                         } else {
-                            await player.draw();
-                            await target.draw();
+                            values.push(card);
+                            break;
                         }
-                    } else if (chooseCard.cards[0].original == "j") {
-                        player.thunderqizhi_sha ++;
-                        await target.link(false);
-                        await target.turnOver(false);
-                        await target.recover();
-                        target.removeSkillBlockers();
                     }
-                    if (player.countMark(event.name) >= 7) {
-                        await player.tempDisSkills(event.name);
+                    if(values2.length) return values2;
+                    if(values.length) return values.slice(0,1);
+                    return canRecasts.slice(0,1);
+                };
+                result.me.cards = chooseCardsAI(player);
+                const enemies = getEnemies(player, targets);
+                const target = enemies.length ? extFunction.randomGet(enemies.slice(0,2)) : friends[0];
+                if(!target) return result;
+                result.other.cards = chooseCardsAI(target);
+                result.other.targets = [target];
+                result.bool = true;
+                return result;
+            };
+            const resultAI = chooseTargetAI();
+            const prompt = setColor(`〖奇制〗：是否选择一名其他角色令其与你分别重铸区域内一张牌，并声明以此法获得的牌的花色？`);
+            const result = await player.chooseTarget(setColor(prompt), 1, (card, player, target) => {
+                return targets.includes(target);
+            }).set('ai', (target) => {
+                return resultAI.other.targets.includes(target) ? 1 : 0;
+            }).forResult();
+            if (!result.bool || !result.targets || !result.targets.length) return;
+            const target = result.targets[0];
+            const recastCards = [];
+            /**@param {Player} target */
+            const chooseCards = async (target) => {
+                const prompt = setColor(`〖奇制〗：请选择要重铸的牌。`);
+                const canRecasts = target.getCards('he', card => target.canRecast(card));
+                const result = await target.chooseCard(prompt, 'he', 1, true, (card) => {
+                    return canRecasts.includes(card);
+                }).set('ai', (card) => {
+                    if(target == player) {
+                        return resultAI.me.cards.includes(card) ? 1 : 0;
+                    } else {
+                        return resultAI.other.cards.includes(card) ? 1 : 0;
                     }
-                    player.when({ global:["phaseBegin","phaseEnd"] }).filter((event2, player2, name2) => {
-                        return true;
-                    }).step(async (event2, trigger2, player2) => {
-                        player2.clearMark('thunderqizhi');
-                        await player2.removeSkill(event2.name);
-                    });
+                }).forResult();
+                if(result.bool && result.cards && result.cards.length) {
+                    target.addGaintag(result.cards, target.name);
+                    recastCards.push(result.cards[0]);
                 }
+            };
+            const skillTargets = [...new Set([player, target])];
+            await Promise.all(skillTargets.map(async target => await chooseCards(target)));
+            if(recastCards.length) {
+                event.result = {bool: true, cards: recastCards, targets: skillTargets}
+            }
+        },
+        line:`thunder`,
+        async content(event, trigger, player) {
+            player.getHistory("custom").push({ [event.name]: true });
+            await player.showCards(event.cards, `${get.translation(player)}发动了〖奇制〗`);
+            const suit = get.suit(event.cards[0], false);
+            const isSameSuit = event.cards.every(card => get.suit(card, false) == suit);
+            let meSuit = undefined;
+            if(isSameSuit && !player.storage[`thunderqizhi_sameSuit`]) {
+                const log = setColor(`选择的花色均相同：${get.translation(suit)}。`)
+                game.log(event.targets, log);
+                player.storage[`thunderqizhi_sameSuit`] = true;
+                player.when({global:['phaseAfter']}).assign({ firstDo: true }).filter((event2, player2, name2) => {
+                    return true;
+                }).step(async (event2, trigger2, player2) => {
+                    player2.storage[`thunderqizhi_sameSuit`] = false;
+                });
+                meSuit = suit;
+            } else {
+                const meCard = event.cards.find(card => get.owner(card) === player);
+                if(meCard) {
+                    const suit = get.suit(meCard, false);
+                    game.log(player, `选择的花色：${get.translation(suit)}。`);
+                    meSuit = suit;
+                }
+            }
+            for(const card of event.cards) {
+                const owner = get.owner(card);
+                if(!owner || get.itemtype(owner) != "player") continue;
+                await owner.recast(card, undefined, async (target) => {
+                    if(player === target && target.storage[`thunderqizhi_sameSuit`]) {
+                        const cards = await player.specifyCards('color', 2);
+                        if(cards && cards.length) {
+                            if(cards.some(card => get.suit(card, false) == meSuit)) {
+                                target.popup(get.translation(meSuit));
+                                target.chat(`有${get.translation(meSuit)}牌。`);
+                                const log = setColor(`获得的牌中含有：${get.translation(meSuit)}牌。`)
+                                game.log(target, log);
+                                if(player.storage[`thunderqizhi`].includes(meSuit)) {
+                                    player.storage[`thunderqizhi`] = player.storage[`thunderqizhi`].filter(s => s != meSuit);
+                                    const log2 = setColor(`视为未使用或打出过${get.translation(meSuit)}牌。`)
+                                    game.log(player, log2);
+                                    player.markSkill(event.name);
+                                }
+                            }
+                        }
+                        
+                    } else {
+                        const drawResult = await target.draw().forResult();
+                        if(drawResult.bool && drawResult.cards && drawResult.cards.length) {
+                            if(drawResult.cards.some(card => get.suit(card, false) == meSuit)) {
+                                target.popup(get.translation(meSuit));
+                                target.chat(`有${get.translation(meSuit)}牌。`);
+                                const log = setColor(`获得的牌中含有：${get.translation(meSuit)}牌。`)
+                                game.log(target, log);
+                                if(player.storage[`thunderqizhi`].includes(meSuit)) {
+                                    player.storage[`thunderqizhi`] = player.storage[`thunderqizhi`].filter(s => s != meSuit);
+                                    const log2 = setColor(`视为未使用或打出过${get.translation(meSuit)}牌。`)
+                                    game.log(player, log2);
+                                    player.markSkill(event.name);
+                                }
+                            }
+                        }
+                    }
+
+                });
             }
         },
         ai:{
-            expose:0.5,
-            threaten:1.5,
             unequip_ai: true,
             skillTagFilter: function (player, tag, arg) {
                 switch (tag) {
@@ -1456,33 +1606,8 @@ export const TAF_weiSkills = {
                 }
             },
             effect: {
-                target: function(card, player, target) {
-                    //无
-                },
                 player:function (card, player, target) {
-                    if ( _status.currentPhase === player) {
-                        const type = get.type(card);
-                        if (type == "delay") {
-                            const damagecards = player.getCards('hes').filter(card => {
-                                return get.tag(card, 'damage') >= 1;
-                            });
-                            const enemies = game.filterPlayer(o => get.attitude(player, o) < 2);
-                            let canUseCards = false;
-                            for (const card of damagecards) {
-                                for (const enemy of enemies) {
-                                    const canUseKey = player.canUse(card, enemy, true, true);
-                                    const effect = get.effect(enemy, card, player, player);
-                                    if (canUseKey && effect > 0) {
-                                        canUseCards = true;
-                                        break;
-                                    }
-                                }
-                            }
-                            if (canUseCards) {
-                                return [1, 3];
-                            }
-                        }
-                    }
+
                 },
             },
         },
@@ -1490,79 +1615,89 @@ export const TAF_weiSkills = {
     },
     thunderjinqu: {
         audio: "ext:银竹离火/audio/character/skill:2",
-        mod: {
-            maxHandcard: function (player, num) {
-                if (player.thunderjinqu_used) {
-                    return player.thunderjinqu_count;
-                } else {
-                    return num;
-                }
-            },
-        },
         trigger: {
-            global: ["phaseUseEnd",'phaseAfter'],
+            global: ['phaseEnd'],
         },
         locked:false,
-        direct:true,
-        async init(player, skill) {
-            player.thunderjinqu_count = 0;
-            player.thunderjinqu_used = false;
+        filter:(event, player) => {
+            const num = player.getHistory("custom", (evt) => evt.thunderqizhi == true).length;
+            return num > 0;
         },
-        filter: function (event, player, name) {
-            if (name == "phaseAfter") {
-                player.thunderjinqu_count = 0;
-                player.thunderjinqu_used = false;
-                return;
-            } else {
-                return player.countMark('thunderqizhi') > 0;
-            }
-        },
-        async content(event, trigger, player) {
-            if (event.triggername === "phaseAfter") return;
-            /**
-             * 一名角色出牌阶段结束时，可从牌堆或弃牌堆随机检索并获取「该回合〖奇制〗使用次数」张「点数不同且牌名不同」的牌，若如此做：
-             * 该回合手牌上限改为以此法获得的牌数，且此数值为七时，横置并受到一点无来源的⚡伤害。
-             * */
-            let txt = setColor('〖进趋〗：是否要摸');
-            const numdraws = player.countMark('thunderqizhi');
-            if (numdraws > 0 && numdraws < 7) {
-                txt += get.cnNumber(numdraws) + '张「点数不同且牌名不同」的牌，并令你的手牌上限改为'+ get.cnNumber(numdraws) + '？';
-            } else if (numdraws >= 7) {
-                txt += get.cnNumber(numdraws) + '张「点数不同且牌名不同」的牌，并令你的手牌上限改为'+ get.cnNumber(numdraws) + ',横置并受到一点无来源的⚡伤害？'; 
-            }
-            let result = await player.chooseBool(txt).set('ai', function() {
-                if (_status.currentPhase === player) {
-                    const maxHandnum = player.getHandcardLimit();
-                    const cards = player.getCards('h');
-                    //cards + numdraws >= maxHandnum
-                    if (cards.length + numdraws >= maxHandnum) {
-                        return true;
-                    } else {
-                        return false;
-                    }
+        async cost(event, trigger, player) {
+            const num = player.getHistory("custom", (evt) => evt.thunderqizhi == true).length;
+            const getNum = Math.min(num, 7);
+            const prompt = setColor(`〖进趋〗：是否将手牌调整为至多${get.cnNumber(getNum)}张不同牌名且不同点数的牌？`);
+            event.result = await player.chooseBool(prompt).set('ai', () => {
+                const keepCards = [], storage = new Set();
+                const sortEds = extFunction.fyShuffle(player.getCards('h'));
+                for(const card of sortEds) {
+                    const name = get.name(card,player);
+                    const nature = get.nature(card,player) || "";
+                    let number = get.number(card,player);
+                    if(!number || typeof number != "number") number = 0;
+                    const Key = `${name}-${nature}-${number.toString()}`;
+                    if(storage.has(Key)) continue;
+                    storage.add(Key);
+                    keepCards.push(card);
+                }
+                const toDisCards = player.getCards('h', card => !keepCards.includes(card));
+                if (keepCards.length >= getNum) {
+                    return false;
                 } else {
-                    return true;
+                    const toGainCards = [];
+                    for(const card of extGet.cardsForm()) {
+                        const name = get.name(card,player);
+                        const nature = get.nature(card,player) || "";
+                        let number = get.number(card,player);
+                        if(!number || typeof number != "number") number = 0;
+                        const Key = `${name}-${nature}-${number.toString()}`;
+                        if(storage.has(Key)) continue;
+                        storage.add(Key);
+                        toGainCards.push(card);
+                        if (toGainCards.length + keepCards.length >= getNum) break;
+                    }
+                    return toGainCards.length >= toDisCards.length;
                 }
             }).forResult();
-            if (result.bool) {
-                await player.gainCardsNumbersAndNames(numdraws);
-                player.thunderjinqu_used = true;
-                if (numdraws >= 7) {
-                    player.link(true);
-                    player.damage(1, "thunder", "nosource");
-                }
-            } else {
-                player.thunderjinqu_used = false;
-            }
-            /*******分界线 */
-            if (player.thunderjinqu_used) {
-                player.thunderjinqu_count = numdraws;
-            } else {
-                player.thunderjinqu_count = 0;
-            }
         },
-        ai: {
-            threaten: 3,
+        async content(event, trigger, player) {
+            const num = player.getHistory("custom", (evt) => evt.thunderqizhi == true).length;
+            const getNum = Math.min(num, 7);
+            const keepCards = [], storage = new Set();
+            const sortEds = extFunction.fyShuffle(player.getCards('h'));
+            for(const card of sortEds) {
+                const name = get.name(card,player);
+                const nature = get.nature(card,player) || "";
+                let number = get.number(card,player);
+                if(!number || typeof number != "number") number = 0;
+                const Key = `${name}-${nature}-${number.toString()}`;
+                if(storage.has(Key)) continue;
+                storage.add(Key);
+                keepCards.push(card);
+            }
+            const toDisCards = player.getCards('h', card => !keepCards.includes(card));
+            if (keepCards.length > getNum) {
+                const addToDisCards = extFunction.randomGets(keepCards, keepCards.length - getNum);
+                toDisCards.push(...addToDisCards);
+                if(toDisCards.length > 0) await player.discard(toDisCards);
+            } else if (keepCards.length === getNum) {
+                if(toDisCards.length > 0) await player.discard(toDisCards);
+            } else if (keepCards.length < getNum) {
+                if(toDisCards.length > 0) await player.discard(toDisCards);
+                const toGainCards = [];
+                for(const card of extGet.cardsForm()) {
+                    const name = get.name(card,player);
+                    const nature = get.nature(card,player) || "";
+                    let number = get.number(card,player);
+                    if(!number || typeof number != "number") number = 0;
+                    const Key = `${name}-${nature}-${number.toString()}`;
+                    if(storage.has(Key)) continue;
+                    storage.add(Key);
+                    toGainCards.push(card);
+                    if (toGainCards.length + keepCards.length >= getNum) break;
+                }
+                if (toGainCards.length > 0) await player.gain(toGainCards,`gain2`);
+            }
         },
         "_priority": 0,
     },    

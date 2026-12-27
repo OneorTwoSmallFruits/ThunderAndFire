@@ -2007,6 +2007,7 @@ export const TAF_wuSkills = {
             },
             markcount:function(storage, player) {
                 const usedSuits = player.storage[`watertaji`] || [];
+                if(usedSuits.length >= 4) return usedSuits.length;
                 return `${usedSuits.map(suit => get.translation(suit))}`;
             },
         },

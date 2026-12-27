@@ -377,24 +377,24 @@ export const 惊世银竹 = {
         painter: '凡果_Make',
         order: 1, 
         skills: ["thundershanjia", "thunderxiaorui"],
-        derivation: ["thundershanjia_gongfa", "thundershanjia_yushou"],
+        derivation: ["shanjia_gongfa", "shanjia_yushou"],
         voice: {
             skill: {
                 thundershanjia: [
                     "兵法之道，有武且要晓人心。",
                     "纲纪督御，不失其理。",
                 ],
-                thundershanjia_gongfa: [
-                    "百锤锻甲，披之可陷靡阵、断神兵、破坚城！",
-                    "千炼成兵，邀天下群雄引颈，且试我剑利否！",
-                ],
-                thundershanjia_yushou: [
-                    "激水漂石，鸷鸟毁折，势如曠弩，勇而不乱。",
-                    "破军罢马，丢盔失甲，疲兵残阵，何以御我？",
-                ],
                 thunderxiaorui: [
                     "虎豹骑，皆天下骁锐!",
                     "缮取治军之道，安抚众军之心。",
+                ],
+                shanjia_gongfa: [
+                    "百锤锻甲，披之可陷靡阵、断神兵、破坚城！",
+                    "千炼成兵，邀天下群雄引颈，且试我剑利否！",
+                ],
+                shanjia_yushou: [
+                    "激水漂石，鸷鸟毁折，势如曠弩，勇而不乱。",
+                    "破军罢马，丢盔失甲，疲兵残阵，何以御我？",
                 ],
             },
             die: [
@@ -453,6 +453,54 @@ export const 期期离火 = {
             ],
         },
     },
+    fire_jiangwei1: {//姜维
+        level: '限定',
+        translation: '锲谋昭汉',
+        painter: '鬼画府',
+        order: 1, 
+        skills: ["firejuemou", "firefuzhan", "fireyujun"],
+        voice: {
+            skill: {
+                firejuemou: [
+                    "晋道克昌，皆君之功，艾何窃之？",
+                    "一山难容二虎，二士争桃，唯一人饱腹。",
+                ],
+                firefuzhan: [
+                    "维才疏智短，拼得一死也要保住先帝基业！",
+                    "愿陛下忍数日之辱，臣欲使社稷危而复安，日月幽而复明。",
+                ],
+                fireyujun: [
+                    "国破家亡，君乃最后一线之生机。",
+                    "君才胜司马氏十倍，何故居于人下？",
+                ],
+            },
+            die: [
+                "国亡之日，当有忠士随赴黄泉。",
+            ],
+        },
+    },
+    fire_zhangxingcai1: {//张星彩
+        level: '限定',
+        translation: '帼姿凤舞',
+        painter: '未知',
+        order: 1, 
+        skills: ["firehuangnu", "firexiankuang"],
+        voice: {
+            skill: {
+                firehuangnu: [
+                    "父啸当阳声未绝，我亦可退百万兵！",
+                    "今江山有恙，我虽女流，亦当披坚执锐！",
+                ],
+                firexiankuang: [
+                    "常侍之祸未远，陛下欲效灵帝寻阿父阿母？",
+                    "这等谄媚小人，处之久矣，必同鱼肆之臭！",
+                ],
+            },
+            die: [
+                "此生缘尽，来世再续连理枝。",
+            ],
+        },
+    },
     fire_zhaoxiang1: {//赵襄
         level: '限定',
         translation: '月痕芳影',
@@ -485,48 +533,6 @@ export const 期期离火 = {
             },
             die: [
                 "大厦将倾，空余泪两行。",
-            ],
-        },
-    },
-    fire_jiangwei1: {//姜维
-        level: '限定',
-        translation: '守毅无疆',
-        painter: '未知',
-        order: 1, 
-        skills: ["firelinyan", "firebazhen", "fireyujun"],
-        derivation: ["fireranji"],
-        voice: {
-            skill: {
-                firelinyan: [
-                    "红日未落，炎汉犹存，此正志士用武之时。",
-                    "维既抱逐日之远志，不在念当归之遐思。",
-                    "怀麒麟之志，负柱国之托，奔天涯海角！",
-                    "炎阳在悬，岂因乌云障日，而弃金光于野？",
-                    "三尺台上释千古，一曲谱半生，影随光而行。",
-                    "影绎当年蹉跎，戏如人生，几声锣鼓惊春风。",
-                ],
-                fireranji: [
-                    "国恩浩荡，此身食禄而长，亦当报于家国。",
-                    "天下齐喑，我辈秉身为烛，当照四海九州。",
-                    "孤鸿鸣于野，其以身为凤，引春风入汉关。",
-                    "古来圣贤卫道而死，道之存焉何惜深入九渊？",
-                    "秉笔客书江湖事，执灯叟照当年人。",
-                    "皮影话峥嵘，千古兴亡事，一杯浊酒中。",
-                ],
-                firebazhen: [
-                    "……",
-                ],
-                fireyujun: [
-                    "你我虽各为其主，然不乏相惜之谊。",
-                    "浮生路长，若得遇知己，何其幸哉。",
-                    "九州齐喑，我辈燃己长明，君欲同否？",
-                    "英才救世，从者皆众，请君拨乱反正。",
-                    "国破家亡，君乃最后一线之生机。",
-                    "君才胜司马氏十倍，何故居于人下？",
-                ],
-            },
-            die: [
-                "姜维姜维，又将何为？",
             ],
         },
     },

@@ -216,14 +216,14 @@ const yzlhdynamicTranslate_one = {
     },
     thundershanjia(player) {//缮甲
         const bool = player.isTurnedOver();
-        let yang = "解除横置获得〖攻伐〗，每轮限两次，立即进入你的回合",
-            yin = "进入横置获得〖御守〗，每轮限两次，受到一点无来源的⚡伤害";
+        let yang = `解除横置并视为拥有${get.poptip('shanjia_gongfa')}，每轮限两次，立即进入你的回合`,
+            yin = `横置自身并视为拥有${get.poptip('shanjia_yushou')}，每轮限两次，立即受到一点无来源的⚡伤害`;
         if (!bool) {
             yang = `<span class=firetext>${yang}</span>`;
         } else {
             yin = `<span class=bluetext>${yin}</span>`;
         }
-        const start = setColor("锁定技、转换技：<br>　　游戏登场/回合结束时，武将牌翻面(正为阳/反为阴)，"),
+        const start = setColor("转换技，游戏登场/回合结束时，武将牌翻至背面，"),
             end = "。";
         return `${start}阳：${yang}；阴：${yin}${end}`;
     },
@@ -236,7 +236,7 @@ const yzlhdynamicTranslate_one = {
         } else {
             yin = `<span class=bluetext>${yin}</span>`;
         }
-        const start = setColor("锁定技：<br>　　武将牌无摸牌阶段、无坐骑栏；处于为正/反面时："),
+        const start = setColor("锁定技，武将牌无摸牌阶段、无坐骑栏；武将牌处于为正/反面时："),
             end = "；以此法使用的牌无距离限制与次数限制。";
         return `${start}${yang}；${yin}${end}`;
     },

@@ -397,7 +397,7 @@ export const 星河皓月 = {
 export const 惊世银竹 = {
     thunder_caochun: {//曹纯
         skills: ["thundershanjia", "thunderxiaorui"],
-        derivation: ["thundershanjia_gongfa", "thundershanjia_yushou"],
+        derivation: ["shanjia_gongfa", "shanjia_yushou"],
         voice: {
             skill: {
                 thundershanjia: [
@@ -408,11 +408,11 @@ export const 惊世银竹 = {
                     "虎豹骑，皆天下骁锐!",
                     "缮取治军之道，安抚众军之心。",
                 ],
-                thundershanjia_gongfa: [
+                shanjia_gongfa: [
                     "百锤锻甲，披之可陷靡阵、断神兵、破坚城！",
                     "千炼成兵，邀天下群雄引颈，且试我剑利否！",
                 ],
-                thundershanjia_yushou: [
+                shanjia_yushou: [
                     "激水漂石，鸷鸟毁折，势如曠弩，勇而不乱。",
                     "破军罢马，丢盔失甲，疲兵残阵，何以御我？",
                 ],
@@ -616,24 +616,20 @@ export const 期期离火 = {
         },
     },
     fire_zhangxingcai: {//张星彩
-        skills: ["fireshenxian", "fireqiangwu", "fireyuzhui"],
+        skills: ["firehuangnu", "firexiankuang"],
         voice: {
             skill: {
-                fireshenxian: [
-                    "克娴内则，花柔外刚。",
-                    "能为夫君分忧，臣妾之责。",
+                firehuangnu: [
+                    "豺狼叩关，我辈岂有退让之理！",
+                    "我大汉山河，不容沦丧半分！",
                 ],
-                fireqiangwu: [
-                    "日暮云沙起，花枪英秀扬。",
-                    "柔彩星动，舞耀蜀汉。",
-                ],
-                fireyuzhui: [
-                    "凭父忠勇，斩尽贼寇!",
-                    "舍我之力，剿魏国刀枪入库，马放南山，永不进犯我大汉!",
+                firexiankuang: [
+                    "陛下夜嬉到明，明嬉到夜，能乐死曹叡否？",
+                    "相父字字珠玑，奈何汝看在眼里、忘之脑后！",
                 ],
             },
             die: [
-                "战骨黄沙埋，空见归乡魂。",
+                "陛下良善，请诸公容之辅之。",
             ],
         },
     },
@@ -669,40 +665,24 @@ export const 期期离火 = {
         },
     },
     fire_jiangwei: {//姜维
-        skills: ["firelinyan", "firebazhen", "fireyujun"],
-        derivation: ["fireranji"],
+        skills: ["firejuemou", "firefuzhan", "fireyujun"],
         voice: {
             skill: {
-                firelinyan: [
-                    "红日未落，炎汉犹存，此正志士用武之时。",
-                    "维既抱逐日之远志，不在念当归之遐思。",
-                    "怀麒麟之志，负柱国之托，奔天涯海角！",
-                    "炎阳在悬，岂因乌云障日，而弃金光于野？",
-                    "三尺台上释千古，一曲谱半生，影随光而行。",
-                    "影绎当年蹉跎，戏如人生，几声锣鼓惊春风。",
+                firejuemou: [
+                    "我若束手待缚，四百年来英雄血，岂不枉流！",
+                    "武侯遗志，绝不可成泡影！",
                 ],
-                firebazhen: [
-                    "……",
+                firefuzhan: [
+                    "丞相！五丈原的那盏灯，没有灭！",
+                    "汉贼不两立，王业不偏安！",
                 ],
                 fireyujun: [
-                    "你我虽各为其主，然不乏相惜之谊。",
-                    "浮生路长，若得遇知己，何其幸哉。",
                     "九州齐喑，我辈燃己长明，君欲同否？",
                     "英才救世，从者皆众，请君拨乱反正。",
-                    "国破家亡，君乃最后一线之生机。",
-                    "君才胜司马氏十倍，何故居于人下？",
-                ],
-                fireranji: [
-                    "国恩浩荡，此身食禄而长，亦当报于家国。",
-                    "天下齐喑，我辈秉身为烛，当照四海九州。",
-                    "孤鸿鸣于野，其以身为凤，引春风入汉关。",
-                    "古来圣贤卫道而死，道之存焉何惜深入九渊？",
-                    "秉笔客书江湖事，执灯叟照当年人。",
-                    "皮影话峥嵘，千古兴亡事，一杯浊酒中。",
                 ],
             },
             die: [
-                "姜维姜维，又将何为？",
+                "天地君师在上，维尽力了。",
             ],
         },
     },
