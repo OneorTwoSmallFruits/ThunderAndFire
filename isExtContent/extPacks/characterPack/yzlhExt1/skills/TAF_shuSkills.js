@@ -758,7 +758,6 @@ export const TAF_shuSkills = {
                     player.getStat("skill")[`firedichou`] = 0;
                     game.log(player, `重置了`, '#g【涤仇】','的使用次数。')
                 }
-
             }
         },
         ai:{
@@ -2603,12 +2602,356 @@ export const TAF_shuSkills = {
     },
     firejuemou: {
         audio:"ext:银竹离火/audio/character/skill:2",
+        mark: true,
+        marktext: "☯",
+        intro:{
+            name:"<font color= #FF2400>绝谋</font>",
+            onunmark: true,
+            content:(storage, player) => {
+                const bool = player.storage[`firejuemou`];
+                let yang = "阳，选择一张手牌，翻至背面。";
+                let yin = "阴，选择一张手牌，翻至正面。。";
+                return !bool? yang : yin;
+            },
+        },
+        enable: "phaseUse",
+        usable:1,
+        zhuanhuanji:(player, skill) => {
+            player.storage[skill] = !player.storage[skill];
+            const bool = player.storage[skill];
+            if(!bool) player.changeSkins(0);
+            else player.changeSkins(1);
+        },
+        locked:false,
+        filter:(event, player) => {
+            const bool = player.storage[`firejuemou`];
+            const getCards = player.getCards(`h`, card => {
+                return get.itemtype(card) == "card" && (!bool ? !card.isTurnedOver() : card.isTurnedOver());
+            });
+            return getCards.length > 0;
+        },
+        filterCard:(card, player, event) => {
+            const bool = player.storage[`firejuemou`];
+            const getCards = player.getCards(`h`, card => {
+                return get.itemtype(card) == "card" && (!bool ? !card.isTurnedOver() : card.isTurnedOver());
+            });
+            return getCards.includes(card);
+        },
+        selectCard: 1,
+        discard: false,
+        lose: false,
+        position: "h",
+        prompt:(event, player)=>{
+            const bool = player.storage[`firejuemou`];
+            const start = `〖绝谋〗：选择一张手牌，并将此牌翻至`;
+            const end = !bool ? `背面。` : `正面。`;
+            return setColor(start + end );
+        },
+        async content(event, trigger, player) {
+            const cards = event.cards;
+            const bool = player.storage[`firejuemou`];
+            for(const card of cards) {
+                if(!bool && !card.isTurnedOver()) {
+                    await card.turnOver(player);
+                } else if(bool && card.isTurnedOver()) {
+                    await card.turnOver(player);
+                }
+            }
+            const getCards = player.getCards(`h`, card => get.itemtype(card) == "card");
+            const vCard = {name: 'shunshou', nature: undefined, isCard: true,  firejuemou: true};
+            if(bool) vCard.name = `guohe`;
+            const toUseCards = getCards.filter(card => !bool ? !card.isTurnedOver(): card.isTurnedOver());
+            if(toUseCards.length) {
+                await player.viewAsToUse(vCard, toUseCards);
+            }
+            player.changeZhuanhuanji(`firejuemou`);
+  
+            if(getCards.length) {
+                const bool1 = getCards.every(card => card.isTurnedOver());
+                const bool2 = getCards.every(card => !card.isTurnedOver());
+                if(bool1 || bool2) {
+                    const useNum = get.skillCount(`firejuemou`, player);
+                    if(useNum > 0) {
+                        player.getStat("skill")[`firejuemou`] = 0;
+                        game.log(player, `的技能`, '#g【绝谋】','视为未发动过。')
+                    }
+
+                }
+            }
+        },
         "_priority": 0,
     },
     firefuzhan: {
         audio:"ext:银竹离火/audio/character/skill:2",
+        init: async function (player, skill) {
+            if(!player.storage[skill]) player.storage[skill] = 0;
+        },
+        onremove: async function (player, skill) {
+            delete player.storage[skill];
+        },
+        trigger: {
+            player: ["gainEnd","drawEnd"],
+            global: ["gameDrawEnd","loseAsyncEnd","equipAfter","addJudgeAfter","loseAfter","gainAfter","loseAsyncAfter","addToExpansionAfter"],
+        },
+        locked: true,
+        filter:(event, player, name) => {
+            if(["gameDrawEnd", "gainEnd", "loseAsyncEnd", "drawEnd"].includes(name)) {
+                return true;
+            } else {
+                const evt = event.getl(player);
+                if(evt && evt.hs && evt.hs.length) {
+                    const getCards = player.getCards(`h`, card => get.itemtype(card) == "card");
+                    if(!getCards || getCards.length == 0) return false;
+                    const bool1 = getCards.every(card => card.isTurnedOver());
+                    const bool2 = getCards.every(card => !card.isTurnedOver());
+                    return bool1 || bool2;
+                }
+                return false;
+            }
+        },
+        async cost(event, trigger, player) {
+            let toTurnedOver = [];
+            const name = event.triggername;
+            if(name === "gameDrawEnd"){
+                const getCards = player.getCards(`h`, card => get.itemtype(card) == "card");
+                player.storage[`firefuzhan`] = getCards.length;
+                const evenCards = getCards.filter((card, index) => index % 2 === 0);
+                if(evenCards.length > 0) toTurnedOver = evenCards.filter(card => !card.isTurnedOver());
+                if(toTurnedOver.length) {
+                    event.result = { bool: true, cards: toTurnedOver };
+                }
+            } else if(["gainEnd", "loseAsyncEnd", "drawEnd"].includes(name)) {
+                if(name === "drawEnd") {
+                    const cards = trigger?.result?.cards || [];
+                    const getCards = cards.filter(card => get.itemtype(card) == "card");
+                    for(const card of getCards) {
+                        player.storage[`firefuzhan`] ++;
+                        if(player.storage[`firefuzhan`] % 2 === 0 && !card.isTurnedOver()) {
+                            toTurnedOver.push(card);
+                        }
+                    }
+                } else {
+                    const parent = trigger.getParent();
+                    if(parent && parent.name === "draw") return;
+                    const cards = trigger.getg(player);
+                    if(!cards || cards.length == 0) return;
+                    const getCards = cards.filter(card => get.itemtype(card) == "card");
+                    if(!getCards || getCards.length == 0) return;
+                    for(const card of getCards) {
+                        player.storage[`firefuzhan`] ++;
+                        if(player.storage[`firefuzhan`] % 2 === 0 && !card.isTurnedOver()) {
+                            toTurnedOver.push(card);
+                        }
+                    }
+                }
+                if(toTurnedOver.length) {
+                    event.result = { bool: true, cards: toTurnedOver };
+                }
+            } else {
+                event.result = { bool: true, cards: toTurnedOver };
+            }
+        },
+        async content(event, trigger, player) {
+            const name = event.triggername;
+            if(["gameDrawEnd", "gainEnd", "loseAsyncEnd", "drawEnd"].includes(name)) {
+                await Promise.all(event.cards.map(async card => await card.turnOver().set(`log`, false)));
+            } else {
+                await player.draw();
+            }
+        },
         "_priority": 0,
     },
+    firejuemou: {
+        audio:"ext:银竹离火/audio/character/skill:2",
+        mark: true,
+        marktext: "☯",
+        intro:{
+            name:"<font color= #FF2400>绝谋</font>",
+            onunmark: true,
+            content:(storage, player) => {
+                const bool = player.storage[`firejuemou`];
+                let yang = `阳，选择一张手牌，翻至背面，并可将一张正面的手牌当作${get.poptip('shunshou')}使用。`;
+                let yin = `阴，选择一张手牌，翻至正面，并可将一张背面的手牌当作${get.poptip('guohe')}使用。`;
+                return !bool? yang : yin;
+            },
+        },
+        enable: "phaseUse",
+        usable:1,
+        zhuanhuanji:(player, skill) => {
+            player.storage[skill] = !player.storage[skill];
+            const bool = player.storage[skill];
+            if(!bool) player.changeSkins(0);
+            else player.changeSkins(1);
+        },
+        locked:false,
+        filter:(event, player) => {
+            const bool = player.storage[`firejuemou`];
+            const getCards = player.getCards(`h`, card => {
+                return get.itemtype(card) == "card" && (!bool ? !card.isTurnedOver() : card.isTurnedOver());
+            });
+            return getCards.length > 0;
+        },
+        filterCard:(card, player, event) => {
+            const bool = player.storage[`firejuemou`];
+            const getCards = player.getCards(`h`, card => {
+                return get.itemtype(card) == "card" && (!bool ? !card.isTurnedOver() : card.isTurnedOver());
+            });
+            return getCards.includes(card);
+        },
+        selectCard: 1,
+        discard: false,
+        lose: false,
+        position: "h",
+        prompt:(event, player)=>{
+            const bool = player.storage[`firejuemou`];
+            const start = `〖绝谋〗：选择一张手牌，并将此牌翻至`;
+            const end = !bool ? `背面，并可将一张正面的手牌当作${get.poptip('shunshou')}使用。` : `正面，并可将一张背面的手牌当作${get.poptip('guohe')}使用。`;
+            return setColor(start + end );
+        },
+        async content(event, trigger, player) {
+            const cards = event.cards;
+            const bool = player.storage[`firejuemou`];
+            for(const card of cards) {
+                if(!bool && !card.isTurnedOver()) {
+                    await card.turnOver(player);
+                } else if(bool && card.isTurnedOver()) {
+                    await card.turnOver(player);
+                }
+            }
+            const getCards = player.getCards(`h`, card => get.itemtype(card) == "card");
+            const vCard = {name: 'shunshou', nature: undefined, isCard: true,  firejuemou: true};
+            if(bool) vCard.name = `guohe`;
+            const toUseCards = getCards.filter(card => !bool ? !card.isTurnedOver(): card.isTurnedOver());
+            if(toUseCards.length) {
+                await player.viewAsToUse(vCard, toUseCards);
+            }
+            player.changeZhuanhuanji(`firejuemou`);
+        },
+        "_priority": 0,
+    },
+    firefuzhan: {
+        audio:"ext:银竹离火/audio/character/skill:2",
+        init: async function (player, skill) {
+            if(!player.storage[skill]) player.storage[skill] = 0;
+        },
+        onremove: async function (player, skill) {
+            delete player.storage[skill];
+        },
+        trigger: {
+            player: ["gainEnd","drawEnd"],
+            global: ["gameDrawEnd","loseAsyncEnd","equipAfter","addJudgeAfter","loseAfter","gainAfter","loseAsyncAfter","addToExpansionAfter"],
+        },
+        locked: true,
+        filter:(event, player, name) => {
+            if(["gameDrawEnd", "gainEnd", "loseAsyncEnd", "drawEnd"].includes(name)) {
+                return true;
+            } else {
+                const evt = event.getl(player);
+                if(evt && evt.hs && evt.hs.length) {
+                    const getCards = player.getCards(`h`, card => get.itemtype(card) == "card");
+                    if(!getCards || getCards.length == 0) return false;
+                    const bool1 = getCards.every(card => card.isTurnedOver());
+                    const bool2 = getCards.every(card => !card.isTurnedOver());
+                    return bool1 || bool2;
+                }
+                return false;
+            }
+        },
+        async cost(event, trigger, player) {
+            let toTurnedOver = [];
+            const name = event.triggername;
+            if(name === "gameDrawEnd"){
+                const getCards = player.getCards(`h`, card => get.itemtype(card) == "card");
+                player.storage[`firefuzhan`] = getCards.length;
+                const evenCards = getCards.filter((card, index) => index % 2 === 0);
+                if(evenCards.length > 0) toTurnedOver = evenCards.filter(card => !card.isTurnedOver());
+                if(toTurnedOver.length) {
+                    event.result = { bool: true, cards: toTurnedOver };
+                }
+            } else if(["gainEnd", "loseAsyncEnd", "drawEnd"].includes(name)) {
+                if(name === "drawEnd") {
+                    const cards = trigger?.result?.cards || [];
+                    const getCards = cards.filter(card => get.itemtype(card) == "card");
+                    for(const card of getCards) {
+                        player.storage[`firefuzhan`] ++;
+                        if(player.storage[`firefuzhan`] % 2 === 0 && !card.isTurnedOver()) {
+                            toTurnedOver.push(card);
+                        }
+                    }
+                } else {
+                    const parent = trigger.getParent();
+                    if(parent && parent.name === "draw") return;
+                    const cards = trigger.getg(player);
+                    if(!cards || cards.length == 0) return;
+                    const getCards = cards.filter(card => get.itemtype(card) == "card");
+                    if(!getCards || getCards.length == 0) return;
+                    for(const card of getCards) {
+                        player.storage[`firefuzhan`] ++;
+                        if(player.storage[`firefuzhan`] % 2 === 0 && !card.isTurnedOver()) {
+                            toTurnedOver.push(card);
+                        }
+                    }
+                }
+                if(toTurnedOver.length) {
+                    event.result = { bool: true, cards: toTurnedOver };
+                }
+            } else {
+                event.result = { bool: true, cards: [] };
+                /*
+                const prompt = setColor(`〖绝谋〗：请重铸一张手牌。`);
+                const getCards = player.getCards(`h`, card => get.itemtype(card) == "card");
+                const bool1 = getCards.every(card => card.isTurnedOver());
+                const bool2 = getCards.every(card => !card.isTurnedOver());
+                const canRecasts = getCards.filter(card => player.canRecast(card));
+                if(canRecasts.length) {
+                    const chooseAI = () => {
+                        if(bool1) return canRecasts;
+                        const getCanAliveCards = player.getCanAliveCards('h');
+                        const toRecast = canRecasts.filter(card => {
+                            if(getCanAliveCards.includes(card)) return false;
+                            if(player.isPhaseUsing()) return player.getUseValue(card) < 0;
+                            return true;
+                        });
+                        if(toRecast.length) return toRecast;
+                        return canRecasts;
+                    };
+                    const valueCards = chooseAI();
+                    const result = await player.chooseCard(prompt, 'h', 1 ,true, (card) => {
+                        return canRecasts.includes(card);
+                    }).set('ai', (card) => {
+                        return valueCards.includes(card) ? 1 : 0;
+                    }).forResult();
+                    if(result.bool && result.cards && result.cards.length) {
+                        event.result.cards = result.cards;
+                    }
+                }
+                    */
+            }
+        },
+        async content(event, trigger, player) {
+            const name = event.triggername;
+            if(["gameDrawEnd", "gainEnd", "loseAsyncEnd", "drawEnd"].includes(name)) {
+                await Promise.all(event.cards.map(async card => await card.turnOver().set(`log`, false)));
+            } else {
+                /*
+                const cards = event.cards;
+                if(cards.length) await player.recast(cards);
+                */
+               await player.draw(2)
+                if(player.hasSkill(`firejuemou`, null, null ,false)) {
+                    const useNum = get.skillCount(`firejuemou`, player);
+                    if(useNum > 0) {
+                        player.getStat("skill")[`firejuemou`] = 0;
+                        game.log(player, `重置了`, '#g【绝谋】','的使用次数。')
+                    }
+                }
+
+            }
+        },
+        "_priority": 0,
+    },
+
+
     fireyujun:{
         audio:"ext:银竹离火/audio/character/skill:2",
         trigger:{
@@ -2619,140 +2962,71 @@ export const TAF_shuSkills = {
         categories(skill, player) {
             return extGet.checkFettersSkill(skill, player) ? ["羁绊技"] : [];
         },
-        async init(player, skill) {
-            if (!player.fireyujun_used) player.fireyujun_used = false;
-        },
-        async onremove(player, skill) {
-
-        },
-        filter:function(event, player, name) {
-            if (!player.hasSkill('firelinyan',null,null,false)) return;
-            if (player.fireyujun_used) return false;
-            if (event.player == player) return false;
-            if (!player.firelinyan_countlists || !player.firelinyan_countChoosed) return;
-            const Vcards = player.firelinyan_countlists;
-            const getCanChooseVcards = Vcards.filter(card => !player.firelinyan_countChoosed.some(used => {
-                return used.name === card.name && used.nature === card.nature;
-            }));
-            return getCanChooseVcards.length > 0  && event.player.isAlive() && !player.fireyujun_used;
+        round: 1,
+        filter:(event, player, name) => {
+            return event.player != player && event.player.isIn();
         },
         async cost(event, trigger, player) {
-            const Vcards = player.firelinyan_countlists;
-            const getCanChooseVcards = Vcards.filter(card => !player.firelinyan_countChoosed.some(used => {
-                return used.name === card.name && used.nature === card.nature;
-            }));
-            let lists = [];
-            for (const Vcard of getCanChooseVcards) {
-                const name = Vcard.name;
-                const nature = Vcard.nature;
-                const type = get.type(name);
-                lists.push([type, '', name, nature]);
-            }
-            if (lists && lists.length > 0) {
-                const prompt = setColor("〖与君〗：每回合限一次，是否要从〖麟焱〗记录中选择一个未选择过的记录牌名并横置，然后令" + get.translation(trigger.player) + "获得一张同名牌并展示之？");
-                const chooseButton = await player.chooseButton([
-                    prompt, [lists, "vcard"]
-                ]).set("ai", function (button) {
-                    const target = trigger.player;
-                    const sortedVcards = getCanChooseVcards.sort((a,b) => {
-                        const aValue = get.value(a, target);
-                        const bValue = get.value(b, target);
-                        if (bValue && aValue && aValue !== bValue) return bValue - aValue;
-                    });
-                    function useSkill() {
-                        if (player.identity == "zhong" && target.identity == "zhu") {
-                            return getAliveNum(player, 1) > 0 && get.recoverEffect(target,player,player) > 0;
-                        }
-                        const att = get.attitude (player, target);
-                        if (att < 2) return false;//仅限友方
-                        return getAliveNum(player, 1) > 1 && get.recoverEffect(target,player,player) > 0;
-                    }
-                    if (useSkill()) {
-                        return button.link[2] === sortedVcards[0].name && button.link[3] === sortedVcards[0].nature;
-                    } else {
-                        return false;
-                    }
+            const target = trigger.player;
+            const prompt = setColor("〖与君〗：是否要摸两张并交予" + get.translation(target) + "一张牌，然后令其将获得的牌展示之？");
+            const result = await player.chooseBool(prompt).set('ai', () => {
+                if (player.identity == "zhong" && target.identity == "zhu") return get.recoverEffect(target,player,player) > 0;
+                const att = get.attitude (player, target);
+                if (att < 2) return false;
+                return get.recoverEffect(target, player, player) > 0;
+            }).forResult();
+            if (!result.bool) return;
+            /**@type {Player[]} */
+            const fetters = player.getFettersCharacters('fireyujun');
+            const goonTargets = [...new Set([trigger.player, ...fetters])];
+            player.when({ global:["roundEnd"] }).filter((event2, player2, name2) => {
+                return true;
+            }).step(async (event2, trigger2, player2) => {
+                game.log(player2, '因本轮使用技能', '#g【与君】', '，现即将横置并受到一点无来源的⚡伤害！');
+                const logPS = goonTargets.filter(o => o.isIn());
+                if(logPS.length > 0) {
+                    player2.logSkill('fireyujun',logPS,"thunder");
+                } else {
+                    player2.logSkill('fireyujun');
+                }
+                await player2.link(true);
+                await player2.damage(1, "thunder", "nosource");
+            });
+            const drawResult = await player.draw(2).forResult();
+            if(drawResult.bool && drawResult.cards && drawResult.cards.length) {
+                const canSaveCards = drawResult.cards.filter(card => target.canSaveCard(card,target));
+                const others = drawResult.cards.filter(card => !canSaveCards.includes(card)).sort((a, b) => getCardNameNum(b) - getCardNameNum(a));
+                const valueCards = canSaveCards.concat(others).slice(0, 1);
+                const getResult = await player.chooseCard(prompt, 'hes', 1, true, (card) => {
+                    return drawResult.cards.includes(card);
+                }).set('ai', (card) => {
+                    return valueCards.includes(card) ? 1 : 0;
                 }).forResult();
-                if (chooseButton.bool) {
-                    player.fireyujun_used = true;
-                    player.$fullscreenpop("与君", "thunder");
-                    player.link(true);
-                    const cardName = chooseButton.links[0][2];
-                    const cardNature = chooseButton.links[0][3];
-                    const Vcard = { name: cardName, nature: cardNature, isCard: true };
-                    const NameNum = getCardNameNum(Vcard) || 0;
-                    if (!player.firelinyan_countChoosed.some(used => {
-                        return used.name === Vcard.name && used.nature === Vcard.nature;
-                    })){
-                        player.firelinyan_countChoosed.push(Vcard);
-                    }
-                    let getshowCards = [], fanyi = get.translation(Vcard);
-                    const conditions = [cardName];
-                    if (cardNature !== '') conditions.push(cardNature);
-                    const gaincards = await trigger.player.specifyCards_new(conditions,1);
-                    if(gaincards && gaincards.length > 0) {
-                        await trigger.player.gain(gaincards,'gain2');
-                        getshowCards.push(gaincards[0]);
-                    }
-                    /**@type {Player[]} */
-                    const fetters = player.getFettersCharacters('fireyujun');
-                    const goonTargets = [...new Set([trigger.player, ...fetters])];
-                    player.when({ global:["phaseAfter"] }).filter((event2, player2, name2) => {
-                        return player2.fireyujun_used;
-                    }).step(async (event2, trigger2, player2) => {
-                        game.log(player2, '因本回合使用了技能', '#g【与君】', '，现即将横置并受到一点无来源的⚡伤害！');
-                        const logPS = goonTargets.filter(o => o.isIn());
-                        if(logPS.length > 0) {
-                            player2.logSkill('fireyujun',logPS,"thunder");
-                        } else {
-                            player2.logSkill('fireyujun');
-                        }
-                        player2.fireyujun_used = false;
-                        player2.link(true);
-                        player2.damage(1, "thunder", "nosource");
-                        await player2.removeSkill(event2.name);
-                    });
-                    event.result = {
-                        bool: true,
-                        targets: goonTargets,//log日志
-                        cost_data: {
-                            cards: getshowCards,
-                            numdraw: NameNum,
-                            name: fanyi,
-                            targets: goonTargets,
-                        },
-                    };
-                    
+                if(getResult.bool && getResult.cards && getResult.cards.length) {
+                    event.result = { bool: true, cards: getResult.cards, targets: goonTargets };
                 }
             }
-
         },
         async content(event, trigger, player) {
-            const { cards, targets, numdraw, name} = event.cost_data;
-            let num = 0;
-            if (cards && cards.length > 0) {
+            const { cards, targets } = event;
+            if(cards && cards.length > 0) {
                 const NameNum = getCardNameNum(cards[0]) || 0;
                 const prompt = setColor("〖与君〗：展示牌的牌名字数为：" + NameNum + "。");
-                await trigger.player.showCards(cards[0], prompt);
-                num = NameNum;
-            } else if(numdraw > 0) {
-                const prompt = setColor("〖与君〗：选择的牌名为" + name+ "，牌名字数为：" + numdraw + "。");
-                game.log(player, prompt);
-                num = numdraw;
-            }
-            const fettersSkill = async (target) => {
-                await target.recover();
-                if (num > 0) await target.draw(num);
-            };
-            if(targets && targets.length > 0) {
-                for (const target of targets) {
-                    await fettersSkill(target);
+                await player.give(cards, trigger.player);
+                await trigger.player.showCards(cards, prompt);
+                const fettersSkill = async (target) => {
+                    await target.recover();
+                    if (NameNum > 0) await target.draw(NameNum);
+                };
+                if(targets && targets.length > 0) {
+                    for (const target of targets) {
+                        await fettersSkill(target);
+                    }
                 }
             }
         },
         ai:{
             expose:1,
-            threaten: 1.5,
         },
         "_priority":Infinity,
     },

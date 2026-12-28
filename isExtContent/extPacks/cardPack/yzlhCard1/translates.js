@@ -177,6 +177,7 @@ const 虚拟牌 = {
     TAF_lunhuizhiyao_phaseUse:"出牌阶段",
     TAF_lunhuizhiyao_phaseDiscard:"弃牌阶段",
     TAF_lunhuizhiyao_phaseJieshu:"结束阶段",
+    turnedover:"背置",
     yzlh_turnedover:"背置牌",
     yzlh_turnedover_info:"此牌已翻面，不可查看。",
 };

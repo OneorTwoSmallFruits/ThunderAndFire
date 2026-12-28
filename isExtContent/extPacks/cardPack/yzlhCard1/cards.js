@@ -5139,7 +5139,7 @@ export const 虚拟牌 = {
         fullskin: true,
         enable: false,
         notarget: true,
-        type: "basic",
+        type: "turnedover",
         ai: {
             basic: {
                 order: 0,

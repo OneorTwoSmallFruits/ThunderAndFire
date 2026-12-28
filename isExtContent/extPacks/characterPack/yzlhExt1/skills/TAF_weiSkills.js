@@ -2287,82 +2287,61 @@ export const TAF_weiSkills = {
         categories(skill, player) {
             return extGet.checkFettersSkill(skill, player) ? ["羁绊技"] : [];
         },
-        async init (player, skill) {
-            if (!player.thunderyujun_used) player.thunderyujun_used = false;
-        },
-        async onremove(player, skill) {
-            
-        },
-        filter:function(event, player, name) {
-            if (player.thunderyujun_used) return false;
+        round: 1,
+        filter:(event, player, name) => {
             return player.getExpansions('thunderyulei').length > 0 && event.player != player;
         },
         async cost(event, trigger, player) {
             const cards = player.getExpansions('thunderyulei');
             if(!cards || cards.length == 0) return;
             const target = trigger.player;
-            const prompt = setColor("〖与君〗：每轮游戏限一次，是否要选择一张⚡标记并横置，然后令" + get.translation(target) + "获得此牌并展示之？");
-            const chooseButton = await player.chooseCardButton(cards,prompt, 1).set("ai", function (button) {
-                const sorted = cards.sort((a, b) => {
-                    const aValue = get.value(a, target);
-                    const bValue = get.value(b, target);
-                    if (bValue && aValue && aValue !== bValue) return bValue - aValue;
-                    else return getCardNameNum(b) - getCardNameNum(a);
-                });
+            const prompt = setColor("〖与君〗：是否要选择一张⚡标记并横置，然后令" + get.translation(target) + "获得此牌并展示之？");
+            const chooseAI = () => {
                 function useSkill() {
                     if (player.identity == "zhong" && target.identity == "zhu") return get.recoverEffect(target,player,player) > 0;
                     const att = get.attitude (player, target);
                     if (att < 2) return false;
-                    return get.recoverEffect(target,player,player) > 0;
+                    return get.recoverEffect(target, player, player) > 0;
                 }
-                if (useSkill()) {
-                    const top2 = sorted.slice(0, 2);
-                    if(top2.includes(button.link)) return 1;
-                    else return 0;
-                } else {
-                    return false;
-                }
+                if(!useSkill()) return [];
+                const canSaveCards = cards.filter(card => target.canSaveCard(card,target));
+                const others = cards.filter(card => !canSaveCards.includes(card)).sort((a, b) => getCardNameNum(b) - getCardNameNum(a));
+                return canSaveCards.concat(others).slice(0, 1);
+            };
+            const valueCards = chooseAI();
+            const chooseButton = await player.chooseCardButton(cards,prompt, 1).set("ai", (button) => {
+                return valueCards.includes(button.link) ? 1 : 0;
             }).forResult();
             if (chooseButton.bool) {
-                player.thunderyujun_used = true;
                 player.$fullscreenpop("与君", "fire");
-                player.link(true);
+                await player.link(true);
                 const cards = chooseButton.links;
-                await target.gain(cards,player,'giveAuto','bySelf');
                 /**@type {Player[]} */
                 const fetters = player.getFettersCharacters('thunderyujun');
                 const goonTargets = [...new Set([trigger.player, ...fetters])];
-                player.when({ global:["roundStart"] }).filter((event2, player2, name2) => {
-                    return player2.thunderyujun_used;
+                player.when({ global:["roundEnd"] }).filter((event2, player2, name2) => {
+                    return true;
                 }).step(async (event2, trigger2, player2) => {
-                    game.log(player2, '因上轮使用技能', '#g【与君】', '，现即将横置并受到一点无来源的🔥伤害！');
+                    game.log(player2, '因本轮使用技能', '#g【与君】', '，现即将横置并受到一点无来源的🔥伤害！');
                     const logPS = goonTargets.filter(o => o.isIn());
                     if(logPS.length > 0) {
-                        player2.logSkill('thunderyujun',logPS,"fire");
+                        player2.logSkill('thunderyujun', logPS, "fire");
                     } else {
                         player2.logSkill('thunderyujun');
                     }
-                    player2.thunderyujun_used = false;
-                    player2.link(true);
-                    player2.damage(1, "fire", "nosource");
-                    await player2.removeSkill(event2.name);
+                    await player2.link(true);
+                    await player2.damage(1, "fire", "nosource");
                 });
-                event.result = {
-                    bool: true,
-                    targets: goonTargets,//log日志
-                    cost_data: {
-                        cards: cards,
-                        targets: goonTargets,
-                    },
-                };
+                event.result = { bool: true, cards: cards, targets: goonTargets };
             }
         },
         async content(event, trigger, player) {
-            const { cards, targets } = event.cost_data;
+            const { cards, targets } = event;
             if(cards && cards.length > 0) {
                 const NameNum = getCardNameNum(cards[0]) || 0;
                 const prompt = setColor("〖与君〗：展示牌的牌名字数为：" + NameNum + "。");
-                await trigger.player.showCards(cards[0], prompt);
+                await player.give(cards, trigger.player);
+                await trigger.player.showCards(cards, prompt);
                 const fettersSkill = async (target) => {
                     await target.recover();
                     if (NameNum > 0) await target.draw(NameNum);
@@ -2376,7 +2355,6 @@ export const TAF_weiSkills = {
         },
         ai:{
             expose:1,
-            threaten: 1.5,
         },
         "_priority":Infinity,
     },
