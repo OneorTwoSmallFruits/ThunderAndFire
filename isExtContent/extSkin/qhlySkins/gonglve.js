@@ -62,8 +62,8 @@ export const 惊世银竹 = {
         score: [1, 1.5, 2.5, 5, 4.5, 4.5],
     },
     thunder_wangji: {//王基
-        comment: '暂无',
-        score: [3, 1.5, 4.5, 4.5, 3.5, 1.5],
+        comment: '只能说2V2模式很强。',
+        score: [3, 1.5, 4.5, 4.5, 3.5, 4.5],
     },
     thunder_wenyang: {//文鸯
         comment: '暂无',

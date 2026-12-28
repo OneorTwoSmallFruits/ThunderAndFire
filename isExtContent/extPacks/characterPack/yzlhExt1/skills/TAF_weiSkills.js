@@ -1363,7 +1363,14 @@ export const TAF_weiSkills = {
         },
         mod: {
             aiOrder:function (player, card, num) {
-
+                const cards = player.getCards("hes");
+                if(!cards.includes(card)) return num;
+                const setSuits = ["spade", "heart", "club", "diamond"];
+                const suit = get.suit(card, false);
+                if(!setSuits.includes(suit)) return num;
+                const usedSuits = player.storage[`thunderqizhi`] || [];
+                if(usedSuits.includes(suit)) return num;
+                return num + 0.25;
             },
         },
         trigger:{
@@ -1394,106 +1401,90 @@ export const TAF_weiSkills = {
             if(!canRecasts.length) return;
             const targets = game.filterPlayer(o => o != player && o.hasCards(`he`, card => o.canRecast(card)));
             if(!targets.length) return;
+            /**@type {string[]} usedSuits */
             const usedSuits = player.storage[`thunderqizhi`] || [];
             const chooseTargetAI = () => {
-                const result = { bool: false, me:{ cards:[] }, other: { cards:[], targets:[] , isValue: false }};
+                const result = { bool: false, me:{ cards:[] }, choose: { cards:[], targets:[] }};
                 const friends = getFriends(player, targets, false, true);
-                const playerDamaged = player.isDamaged();
-                if(!player.storage[`thunderqizhi_sameSuit`]) {
-                    const cards = [...canRecasts].sort((a,b)=>{
-                        if(player.isPhaseUsing()) return player.getUseValue(a) - player.getUseValue(b);
-                        return get.value(a,player) - get.value(b,player);
-                    });
-                    const myCardsBySuit = new Map();
-                    for(const card of cards) {
-                        if(playerDamaged && player.canSaveCard(card, player)) continue;
-                        const suit = get.suit(card, false);
-                        let arr = myCardsBySuit.get(suit);
-                        if(!arr) {
-                            arr = [];
-                            myCardsBySuit.set(suit, arr);
-                        }
-                        arr.push(card);
-                    }
-                    if(myCardsBySuit.size) {
-                        outer:
-                        for(const friend of friends) {
-                            const friendDamaged = friend.isDamaged();
-                            const friendEquipCards = friend.getCards('e');
-                            const knownToPlayer = friend.getKnownCards(player);
-                            const knownCards = friend.getCards('he', card => {
-                                if(!friend.canRecast(card)) return false;
-                                if(friendEquipCards.includes(card)) return true;
-                                return get.is.shownCard(card) || knownToPlayer.includes(card);
-                            }).sort((a,b)=>{
-                                if(friend.isPhaseUsing()) return friend.getUseValue(a) - friend.getUseValue(b);
-                                return get.value(a,friend) - get.value(b,friend);
-                            });
-                            let fallbackKnown = null, fallbackMe = null;
-                            for(const knownCard of knownCards) {
-                                if(friendDamaged && friend.canSaveCard(knownCard, friend)) continue;
-                                const suit = get.suit(knownCard, false);
-                                const matching = myCardsBySuit.get(suit);
-                                if(!matching || !matching.length) continue;
-                                const meCard = matching[0];
-                                if(usedSuits.includes(suit)) {
-                                    result.other.cards = [knownCard];
-                                    result.other.targets = [friend];
-                                    result.other.isValue = true;
-                                    result.me.cards = [meCard];
-                                    break outer;
-                                } else if(fallbackKnown == null) {
-                                    fallbackKnown = knownCard;
-                                    fallbackMe = meCard;
-                                }
-                            }
-                            if(fallbackKnown != null) {
-                                result.other.cards = [fallbackKnown];
-                                result.other.targets = [friend];
-                                result.other.isValue = true;
-                                result.me.cards = [fallbackMe];
-                                break;
-                            }
-                        }
-                    }
-                    if(result.other.isValue) {
-                        result.bool = true;
-                        return result;
-                    }
-                }
-                /**@param {Player} target */
-                const chooseCardsAI = (target) => {
-                    const canRecasts = target.getCards('he', card => target.canRecast(card)).sort((a,b)=>{
+                const enemies = targets.filter(target => !friends.includes(target));
+                const aiTargets = player.storage[`thunderqizhi_sameSuit`] ? extFunction.fyShuffle(enemies) : friends.concat(extFunction.fyShuffle(enemies));
+                if(!aiTargets.length) return result;
+                /** @type {Map<string, Card[]>}*/
+                const myCardsBySuit = new Map();
+                /** @param {Player} target */
+                const sortCards = (target) => {
+                    const canRecasts = target.getCards('he', card => target.canRecast(card));
+                    return [...new Set(canRecasts)].sort((a,b)=>{
                         if(target.isPhaseUsing()) return target.getUseValue(a) - target.getUseValue(b);
                         return get.value(a,target) - get.value(b,target);
                     });
-                    const targetDamaged = target.isDamaged();
-                    const values = [], values2 = [];
-                    for(const card of canRecasts) {
-                        if(targetDamaged && target.canSaveCard(card, target)) continue;
-                        if(target == player) {
-                            const suit = get.suit(card, false);
-                            if(usedSuits.includes(suit)) {
-                                values2.push(card);
-                                break
+                };
+                const myCards = sortCards(player);
+                for(const card of myCards) {
+                    if(player.isDamaged() && player.canSaveCard(card, player) && get.tag(card, 'recover') && get.tag(card, 'recover') >= 1) continue;
+                    const suit = get.suit(card, false);
+                    let arr = myCardsBySuit.get(suit);
+                    if(!arr) {
+                        arr = [];
+                        myCardsBySuit.set(suit, arr);
+                    }
+                    arr.push(card);
+                }
+                if(!myCardsBySuit.size) return result;
+                const getSortByt = (target, isFriend = false) => {
+                    const cards = sortCards(target);
+                    if(!isFriend) return cards;
+                    const values = [];
+                    for(const card of cards) {
+                        if(target.isDamaged() && target.canSaveCard(card, target) && get.tag(card, 'recover') && get.tag(card, 'recover') >= 1) continue;
+                        values.push(card);
+                    }
+                    return values
+                };
+                outer:
+                for(const [suit, cards] of myCardsBySuit) {
+                    if(!cards.length) continue;
+                    let tCard = null, meCard = null , getTarget = null;
+                    for(const card of cards) {
+                        for(const target of aiTargets) {
+                            const isFriend = friends.includes(target);
+                            if(isFriend) {
+                                if(!card.isKnownBy(target)) continue;
+                                const knownCards = getSortByt(target, isFriend).filter(card => card.isKnownBy(player) && get.suit(card, false) == suit);
+                                if(!knownCards.length) continue;
+                                for(const knownCard of knownCards) {
+                                    if(usedSuits.includes(suit)) {
+                                        result.bool = true;
+                                        result.me.cards = [card];
+                                        result.choose.cards = [knownCard];
+                                        result.choose.targets = [target];
+                                        break outer;
+                                    } else {
+                                        tCard = knownCard;
+                                        meCard = card;
+                                        getTarget = target;
+                                    }
+                                }
+                            } else {
+                                const sortedCards = getSortByt(target, isFriend);
+                                if(!sortedCards.length) continue;
+                                const outSiutCards = sortedCards.filter(card => !usedSuits.includes(get.suit(card, false)));
+                                result.bool = true;
+                                result.me.cards = [card];
+                                result.choose.cards = outSiutCards.length ? [outSiutCards[0]] : [sortedCards[0]];
+                                result.choose.targets = [target];
+                                break outer;
                             }
-                            values.push(card);
-                        } else {
-                            values.push(card);
-                            break;
                         }
                     }
-                    if(values2.length) return values2;
-                    if(values.length) return values.slice(0,1);
-                    return canRecasts.slice(0,1);
-                };
-                result.me.cards = chooseCardsAI(player);
-                const enemies = getEnemies(player, targets);
-                const target = enemies.length ? extFunction.randomGet(enemies.slice(0,2)) : friends[0];
-                if(!target) return result;
-                result.other.cards = chooseCardsAI(target);
-                result.other.targets = [target];
-                result.bool = true;
+                    if(tCard && meCard && getTarget) {
+                        result.bool = true;
+                        result.me.cards = [meCard];
+                        result.choose.cards = [tCard];
+                        result.choose.targets = [getTarget];
+                        break outer;
+                    }
+                }
                 return result;
             };
             const resultAI = chooseTargetAI();
@@ -1501,7 +1492,7 @@ export const TAF_weiSkills = {
             const result = await player.chooseTarget(setColor(prompt), 1, (card, player, target) => {
                 return targets.includes(target);
             }).set('ai', (target) => {
-                return resultAI.other.targets.includes(target) ? 1 : 0;
+                return resultAI.choose.targets.includes(target) ? 1 : 0;
             }).forResult();
             if (!result.bool || !result.targets || !result.targets.length) return;
             const target = result.targets[0];
@@ -1513,11 +1504,8 @@ export const TAF_weiSkills = {
                 const result = await target.chooseCard(prompt, 'he', 1, true, (card) => {
                     return canRecasts.includes(card);
                 }).set('ai', (card) => {
-                    if(target == player) {
-                        return resultAI.me.cards.includes(card) ? 1 : 0;
-                    } else {
-                        return resultAI.other.cards.includes(card) ? 1 : 0;
-                    }
+                    const aiCards = target == player ? resultAI.me.cards : resultAI.choose.cards;
+                    return aiCards.includes(card) ? 1 : 0;
                 }).forResult();
                 if(result.bool && result.cards && result.cards.length) {
                     target.addGaintag(result.cards, target.name);
@@ -1537,22 +1525,41 @@ export const TAF_weiSkills = {
             const suit = get.suit(event.cards[0], false);
             const isSameSuit = event.cards.every(card => get.suit(card, false) == suit);
             let meSuit = undefined;
-            if(isSameSuit && !player.storage[`thunderqizhi_sameSuit`]) {
+            if(isSameSuit) {
+                if(!player.storage[`thunderqizhi_sameSuit`]) {
+                    player.when({global:['phaseAfter']}).assign({ firstDo: true }).filter((event2, player2, name2) => {
+                        return true;
+                    }).step(async (event2, trigger2, player2) => {
+                        debugger
+                        player2.storage[`thunderqizhi_sameSuit`] = false;
+                    });
+                }
+                player.storage[`thunderqizhi_sameSuit`] = true;
                 const log = setColor(`选择的花色均相同：${get.translation(suit)}。`)
                 game.log(event.targets, log);
                 player.storage[`thunderqizhi_sameSuit`] = true;
-                player.when({global:['phaseAfter']}).assign({ firstDo: true }).filter((event2, player2, name2) => {
-                    return true;
-                }).step(async (event2, trigger2, player2) => {
-                    player2.storage[`thunderqizhi_sameSuit`] = false;
-                });
                 meSuit = suit;
             } else {
                 const meCard = event.cards.find(card => get.owner(card) === player);
                 if(meCard) {
                     const suit = get.suit(meCard, false);
-                    game.log(player, `选择的花色：${get.translation(suit)}。`);
+                    const log = setColor(`选择的花色：${get.translation(suit)}。`)
+                    game.log(player, log);
                     meSuit = suit;
+                }
+            }
+            const clearStorage = (cards, target) => {
+                if(cards.some(card => get.suit(card, false) == meSuit)) {
+                    target.popup(get.translation(meSuit));
+                    target.chat(`有${get.translation(meSuit)}牌。`);
+                    const log = setColor(`获得的牌中含有：${get.translation(meSuit)}牌。`)
+                    game.log(target, log);
+                    if(player.storage[`thunderqizhi`].includes(meSuit)) {
+                        player.storage[`thunderqizhi`] = player.storage[`thunderqizhi`].filter(s => s != meSuit);
+                        const log2 = setColor(`视为未使用或打出过${get.translation(meSuit)}牌。`)
+                        game.log(player, log2);
+                        player.markSkill(event.name);
+                    }
                 }
             }
             for(const card of event.cards) {
@@ -1560,40 +1567,12 @@ export const TAF_weiSkills = {
                 if(!owner || get.itemtype(owner) != "player") continue;
                 await owner.recast(card, undefined, async (target) => {
                     if(player === target && target.storage[`thunderqizhi_sameSuit`]) {
-                        const cards = await player.specifyCards('color', 2);
-                        if(cards && cards.length) {
-                            if(cards.some(card => get.suit(card, false) == meSuit)) {
-                                target.popup(get.translation(meSuit));
-                                target.chat(`有${get.translation(meSuit)}牌。`);
-                                const log = setColor(`获得的牌中含有：${get.translation(meSuit)}牌。`)
-                                game.log(target, log);
-                                if(player.storage[`thunderqizhi`].includes(meSuit)) {
-                                    player.storage[`thunderqizhi`] = player.storage[`thunderqizhi`].filter(s => s != meSuit);
-                                    const log2 = setColor(`视为未使用或打出过${get.translation(meSuit)}牌。`)
-                                    game.log(player, log2);
-                                    player.markSkill(event.name);
-                                }
-                            }
-                        }
-                        
+                        const cards = await target.specifyCards('color', 2);
+                        if(cards && cards.length) clearStorage(cards, target);
                     } else {
                         const drawResult = await target.draw().forResult();
-                        if(drawResult.bool && drawResult.cards && drawResult.cards.length) {
-                            if(drawResult.cards.some(card => get.suit(card, false) == meSuit)) {
-                                target.popup(get.translation(meSuit));
-                                target.chat(`有${get.translation(meSuit)}牌。`);
-                                const log = setColor(`获得的牌中含有：${get.translation(meSuit)}牌。`)
-                                game.log(target, log);
-                                if(player.storage[`thunderqizhi`].includes(meSuit)) {
-                                    player.storage[`thunderqizhi`] = player.storage[`thunderqizhi`].filter(s => s != meSuit);
-                                    const log2 = setColor(`视为未使用或打出过${get.translation(meSuit)}牌。`)
-                                    game.log(player, log2);
-                                    player.markSkill(event.name);
-                                }
-                            }
-                        }
+                        if(drawResult.bool && drawResult.cards && drawResult.cards.length) clearStorage(drawResult.cards, target);
                     }
-
                 });
             }
         },
@@ -1607,7 +1586,17 @@ export const TAF_weiSkills = {
             },
             effect: {
                 player:function (card, player, target) {
-
+                    if(!extGame.checkIsScard(card)) return;
+                    if (get.tag(card, "recover") && get.attitude(player, target) < 2) return;
+                    if (get.tag(card, "damage") && get.attitude(player, target) >= 2) return;
+                    if (get.type(card) == "delay" && get.attitude(player, target) >= 2) return;
+                    const sCard = card.cards[0];
+                    const setSuits = ["spade", "heart", "club", "diamond"];
+                    const suit = get.suit(sCard, false);
+                    if(!setSuits.includes(suit)) return;
+                    const usedSuits = player.storage[`thunderqizhi`] || [];
+                    if(usedSuits.includes(suit)) return;
+                    return [1, 1.5]
                 },
             },
         },
