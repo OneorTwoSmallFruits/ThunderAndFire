@@ -1550,7 +1550,7 @@ lib.arenaReady.push(() => {
     game.broadcastAll((extGame2, item2, lib2, _status2) => {
         if(!(item2 in _status2) || !Array.isArray(_status2[item2])) _status2[item2] = [];
         _status2[item2] = Object.keys(lib2.character);
-        extGame.getYzlhStockSkills();
+        //extGame.getYzlhStockSkills();//取消开局缓存
     }, extGame, item, lib, _status);
 });
 export {

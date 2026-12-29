@@ -654,7 +654,7 @@ export const TAF_wuSkills = {
                 player.storage[`waterjunlve_used`]++;
                 if(player.storage[`waterjunlve_used`] % 2 == 0) {
                     player.storage[`waterjunlve`]++;
-                    if(player.storage[`waterjunlve`] % 2 == 1) {
+                    if(player.storage[`waterjunlve`] >=3) {
                         await player.changeSkins(1);
                     } else {
                         await player.changeSkins(0);
