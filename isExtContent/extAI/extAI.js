@@ -14,83 +14,137 @@ class yzlhAI {
     extAIBasicPath() {
         return lib.init.getCurrentFileLocation(import.meta.url);
     };
+    #getPosition(arg){
+        let position = `h`;
+        if(arg && typeof arg === 'string' && arg.length) {
+            let form = ``;
+            const positions = ['h', 'e', 's', 'j', 'x'];
+            for(const item of positions){
+                if(arg.includes(item)) form += item;
+            }
+            if(form.length) position = form;
+        }
+        return position;
+    };
     /**
-     * 获取玩家区域内所有可用卡牌；
-     * @param {...(string|boolean)} args - 布尔值作用，是否包含玩家自身区域没有的，但可通过技能转化的牌(至多一张放进来)。
-     * @example
-     * game.me.getHasAllCards()
-     * game.me.getHasAllCards(true)
+     * 获取玩家区域内所有可用卡牌；重载方法
+     * @param  {...(string | Player | boolean | (card:Card, player:Player) => boolean)} args 
+     * @returns {Card[] | VCard[]}
      */
-    getHasAllCards(...args) {
+    #getHasAllCards(...args) {
         const player = this.player;
-        if(get.itemtype(player) !== "player") return [];
-        let form = 'hes', hasViewAs = false;
+        let target = player, position = `h`, hasViewAs = false, filter = null;
         for(const arg of args) {
-            if(typeof arg === 'string') {
-                form = arg;
+            if(get.itemtype(arg) === "player") {
+                target = arg;
+            } else if(typeof arg === 'string') {
+                position = this.#getPosition(arg);
             } else if(typeof arg === 'boolean') {
                 hasViewAs = arg;
+            } else if(typeof arg === 'function') {
+                filter = arg;
             }
         }
-        const cards = player.getCards(form);
+        if(!target || get.itemtype(target) !== "player") return [];
         const filterEnabled = (card) => {
-            const mod2 = game.checkMod(card, player, "unchanged", "cardEnabled2", player);
-            if (mod2 !== "unchanged") return mod2;
+            const mod2 = game.checkMod(card, target, "unchanged", "cardEnabled2", target);
+            if (mod2 !== "unchanged") {
+                return Boolean(mod2);
+            }
+            if(filter && typeof filter === 'function') {
+                const bool = filter(card, target);
+                if(typeof bool === `boolean` && bool) return true;
+                return false;
+            }
             return true;
         };
+        const cards = target.getCards(position);
         if(!hasViewAs) {
             return cards.filter(filterEnabled);
         } else {
-            const viewAs = [... new Set(extGet.viewAsCards().concat(extGet.yzlhViewAs()))];
-            const getViewAs = [];
+            const viewAs = extGet.viewAsCards().concat(extGet.yzlhViewAs());
+            const getViewAs = [], hasNames = new Set(cards.map(card => get.name(card, target)));
             for(const Vcard of viewAs) {
-                const name = get.name(Vcard, player);
-                const nature = get.nature(Vcard, player);//何时本体加入卡牌对象的判断啊
-                if(cards.some(card => get.name(card, player) === name)) continue;
-                if(!extGame.checkPlayerHasUsableyzlhCard(player, name)) continue;
+                const name = get.name(Vcard, target);
+                if(hasNames.has(name)) continue;
+                hasNames.add(name);
+                if(!extGame.checkPlayerHasUsableyzlhCard(target, name)) continue;
                 getViewAs.push(Vcard);
             }
             return cards.concat(getViewAs).filter(filterEnabled);
         }
     };
     /**
-     * 获得玩家自身区域内可用于自救的卡牌。
-     * @param {...(string|boolean)} args 
+     * 获取玩家区域内所有可用卡牌；重载方法
+     * @param  {...(string | Player | boolean | (card:Card, player:Player) => boolean)} args 
+     * @returns {Card[] | VCard[]}
      * @example
-     * game.me.getCanSaveCards()
+     * game.me.getHasAllCards(true)
+     * extAI.getHasAllCards(game.me, true)
+     */
+    getHasAllCards(...args) {
+        return this.#getHasAllCards(...args);
+    };
+    /**
+     * 获得玩家自身区域内可用于自救的卡牌。
+     * @param  {...(string | Player | boolean)} args 
+     * @example
+     * game.me.getCanSaveCards(true)
+     * extAI.getCanSaveCards(game.me, true)
      */
     getCanSaveCards(...args) {
         const player = this.player;
-        if(get.itemtype(player) !== "player") return [];
-        const cards = player.getHasAllCards(...args);
-        if(!cards || cards.length === 0) return [];
-        return cards.filter(card => player.canSaveCard(card, player));
+        let target = player, position = `h`, hasViewAs = false;
+        for(const arg of args) {
+            if(get.itemtype(arg) === "player") {
+                target = arg;
+            } else if(typeof arg === 'string') {
+                position = this.#getPosition(arg);
+            } else if(typeof arg === 'boolean') {
+                hasViewAs = arg;
+            }
+        }
+        if(!target || get.itemtype(target) !== "player") return [];
+        return this.#getHasAllCards(target, position, hasViewAs, (card, player) => {
+            return player.canSaveCard(card, player);
+        });
     };
     /**
      * 获得玩家自身区域内可大概率自保的卡牌
-     * @param {...(string|boolean)} args 
+     * @param  {...(string | Player | boolean)} args 
      * @example
-     * game.me.getCanAliveCards()
+     * game.me.getCanAliveCards(true)
+     * extAI.getCanAliveCards(game.me, true)
      */
     getCanAliveCards(...args) {
         const player = this.player;
-        if(get.itemtype(player) !== "player") return [];
-        const cards = player.getHasAllCards(...args);
-        if(!cards || cards.length === 0) return [];
-        return cards.filter(card => {
+        let target = player, position = `h`, hasViewAs = false;
+        for(const arg of args) {
+            if(get.itemtype(arg) === "player") {
+                target = arg;
+            } else if(typeof arg === 'string') {
+                position = this.#getPosition(arg);
+            } else if(typeof arg === 'boolean') {
+                hasViewAs = arg;
+            }
+        }
+        if(!target || get.itemtype(target) !== "player") return [];
+        return this.#getHasAllCards(target, position, hasViewAs, (card, player) => {
             if(player.canSaveCard(card, player)) return true;
-            const CanAliveNames = ["TAF_leishan", "TAF_huoshan", "TAF_bingshan", "caochuan"];
-            return CanAliveNames.includes(get.name(card, player));
+            return ["TAF_leishan", "TAF_huoshan", "TAF_bingshan", "caochuan"].includes(get.name(card, player));
         });
     };
     /**
      * 获取玩家自身判定区的含有判定函数的卡牌(一般指的是延时锦囊牌)
+     * @param {Player} target - 目标玩家，默认为当前玩家
      * @returns {Card[]} 
      * @example
-     * game.me.getJudgeCards()
+     * game.me.getJudgeCards(game.me.next)
+     * extAI.getJudgeCards(game.me)
      */
-    getJudgeCards() {
-        const player = this.player;
+    getJudgeCards(target) {
+        let player = this.player;
+        if(target && get.itemtype(target) === "player") player = target;
         if(get.itemtype(player) !== "player") return [];
         const cards = player.getCards('j');
         if(!cards || cards.length === 0) return [];
@@ -104,17 +158,193 @@ class yzlhAI {
     };
     /**
      * 获取玩家自身判定区的含有判定函数的卡牌中，对于自身角度来讲收益为负的卡牌。
+     * @param {Player} target - 目标玩家，默认为当前玩家
      * @returns {Card[]} 
      * @example
-     * game.me.getbadJudgeCards()
+     * game.me.getbadJudgeCards(game.me.next)
+     * extAI.getbadJudgeCards(game.me)
      */
-    getbadJudgeCards() {
-        const player = this.player;
+    getbadJudgeCards(target) {
+        let player = this.player;
+        if(target && get.itemtype(target) === "player") player = target;
         if(get.itemtype(player) !== "player") return [];
         const cards = player.getJudgeCards();
         if(!cards || cards.length === 0) return [];
         return cards.filter(card => get.effect(player, card, player, player) <= 0);
     };
+    /**
+     * 对目标玩家区域内所有可用卡牌进行排序(收益或价值从低到高) - 加入布尔值反向排序
+     * @param  {...(string | Player | boolean | (card:Card, player:Player) => boolean)} args 
+     * @returns {Card[]}
+     * @example
+     * game.me.yzlhSortCards(`hs`,true)//布尔值代表是否反向排序
+     * extAI.yzlhSortCards(game.me,`hs`, true)
+     */
+    yzlhSortCards(...args){
+        const player = this.player;
+        let target = player, position = `h`, filter = null, isReverse = false;
+        for(const arg of args) {
+            if(get.itemtype(arg) === "player") {
+                target = arg;
+            } else if(typeof arg === 'string') {
+                position = this.#getPosition(arg);
+            } else if(typeof arg === 'function') {
+                filter = arg;
+            } else if(typeof arg === 'boolean') {
+                isReverse = arg;
+            }
+        }
+        if(!target || get.itemtype(target) !== "player") return [];
+        const cards = target.getCards(position, (card) => {
+            if(filter && typeof filter === 'function') return filter(card, target);
+            return true;
+        }).sort((a,b)=>{
+            if(target.isPhaseUsing()) return target.getUseValue(a) - target.getUseValue(b);
+            return get.value(a,target) - get.value(b,target);
+        });
+        return isReverse ? cards.reverse() : cards;
+    };
+    /**
+     * 银竹离火AI选择卡牌的辅助函数
+     * @param {number|number[]} num - 选择的卡牌数量，默认1
+     * @param {boolean} forced - 是否强制选择卡牌，默认false
+     * @param  {...(string | Player | boolean | (card:Card, player:Player) => boolean)} args 
+     * @example 
+     * const cards = game.me.yzlhAIchooseCards(2, false, `hs`, game.me.next);
+     */
+    yzlhAIchooseCards(num = 1, forced = false, ...args){
+        let chooseCards = [];
+        let chooseNum = 1;
+        if(typeof num === 'number') chooseNum = Math.max(0, Math.round(num));
+        if(chooseNum <= 0) return chooseCards;
+        const player = this.player;
+        let target = player;
+        for(const arg of args) {
+            if(get.itemtype(arg) === "player") {
+                target = arg;
+                break;
+            }
+        }
+        if(!target || get.itemtype(target) !== "player") return chooseCards;
+        const cards = this.yzlhSortCards(...args);
+        if(!cards.length || chooseNum > cards.length) return chooseCards;
+        for(const card of cards) {
+            if(chooseCards.length >= chooseNum) break;
+            if(target.isDamaged() && target.canSaveCard(card, target) && get.tag(card, 'recover') && get.tag(card, 'recover') >= 1) continue;
+            chooseCards.push(card);
+            if(chooseCards.length >= chooseNum) break;
+        }
+        if(!forced) {
+            return chooseCards.length >= chooseNum ? chooseCards : [];
+        } else {
+            if(chooseCards.length >= chooseNum) {
+                return chooseCards;
+            } else {
+                const addNum = chooseNum - chooseCards.length;
+                const otherCards = cards.filter(card => !chooseCards.includes(card));
+                const addCards = otherCards.slice(0, addNum)
+                return chooseCards.concat(addCards);
+            }
+        }
+    };
+    /**
+     * 获取目标是否为队友
+     * @param {Player} target 
+     * @returns {boolean}
+     * @example 
+     * const isFriend = game.me.getTargetIsFriend(game.me.next);
+     */
+    getTargetIsFriend(target){
+        const player = this.player;
+        if(get.itemtype(player) !== "player") return false;
+        if(get.itemtype(target) !== "player") return false;
+        return get.attitude(player, target) >= 2 && get.attitude(target, player) >= 2;
+    };
+    /**
+     * 获取目标是否为敌人
+     * @param {Player} target 
+     * @returns {boolean}
+     * @example 
+     * const isEnemy = game.me.getTargetIsEnemy(game.me.next);
+     */
+    getTargetIsEnemy(target){
+        const player = this.player;
+        if(get.itemtype(player) !== "player") return false;
+        if(get.itemtype(target) !== "player") return false;
+        return !player.getTargetIsFriend(target);
+    };
+    /**
+     * 对玩家进行排序
+     * 1. 收益技能较少的优先
+     * 2. 手牌较少的优先
+     * 3. 装备较少的优先
+     * 4. 血量较少的优先
+     * @param {Player} a 
+     * @param {Player} b 
+     * @returns {number}
+     */
+    #yzlhSortPlayers(a,b){
+        const a_effSkills = a.countSkills('effect').length, b_effSkills = b.countSkills('effect').length;
+        if(a_effSkills !== b_effSkills) return a_effSkills - b_effSkills;
+        const a_hs = a.countCards('hs'), b_hs = b.countCards('hs');
+        if(a_hs !== b_hs) return a_hs - b_hs;
+        const a_es = a.countCards('e'), b_es = b.countCards('e');
+        if(a_es !== b_es) return a_es - b_es;
+        return a.hp - b.hp;
+    };
+    /**
+     * 对玩家进行排序(按威胁程度从低到高排序) - 加入布尔值反向排序
+     * @param  {...(Player|Player[]|boolean)} args 
+     * @returns {{bool: boolean, friends: Player[], enemies: Player[]}}
+     * @description 如果输入单个玩家代表 - 站在此玩家角度排序 给定的玩家列表
+     * @example
+     * game.me.sortPlayers(game.me.next, game.players, true);
+     * extAI.sortPlayers(game.me, game.players, true);
+     */
+    sortPlayers(...args) {
+        const player = this.player;
+        const result = { bool: false, friends: [], enemies: []};
+        let target = player, targets = game.filterPlayer(()=> true), isReverse = false;
+        for(const arg of args) {
+            if(get.itemtype(arg) === "player") {
+                target = arg;
+            } else if(get.itemtype(arg) === "players") {
+                targets = arg;
+            } else if(typeof arg === 'boolean') {
+                isReverse = arg;
+            }
+        }
+        if(!target || get.itemtype(target) !== "player") return result;
+        if(!targets || targets.length === 0) return result;
+        result.bool = true;
+        const friends = [], enemies = [];
+        for(const o of targets) {
+            if(target.getTargetIsFriend(o)) friends.push(o);
+            else enemies.push(o);
+        }
+        result.friends = !isReverse ? friends.sort(this.#yzlhSortPlayers) : friends.sort(this.#yzlhSortPlayers).reverse();
+        result.enemies = !isReverse ? enemies.sort(this.#yzlhSortPlayers) : enemies.sort(this.#yzlhSortPlayers).reverse();
+        return result;
+    };
+    /**
+     * 获取按威胁程度排序的敌人列表
+     * @param  {...(Player|Player[]|boolean)} args 
+     * @example
+     * game.me.getEnemies_sorted();
+     */
+    getEnemies_sorted(...args) {
+        return this.sortPlayers(...args).enemies;
+    };
+    /**
+     * 获取按威胁程度排序的队友列表
+     * @param  {...(Player|Player[]|boolean)} args 
+     * @example
+     * game.me.getFriends_sorted();
+     */
+    getFriends_sorted(...args) {
+        return this.sortPlayers(...args).friends;
+    };
+    /**-----------------以上是重载函数---------------- */
     /**
      * 获取指定玩家判定区中的负面判定牌列表
      * //想要废弃！！！！
@@ -777,106 +1007,6 @@ class yzlhAI {
             }
         },player, target, attToFriend);
         return toReturn;
-    };
-    /**
-     * 获取目标是否为队友
-     * @param {Player} target 
-     * @returns {boolean}
-     * @example 
-     * const isFriend = game.me.getTargetIsFriend(game.me.next);
-     */
-    getTargetIsFriend(target){
-        const player = this.player;
-        if(get.itemtype(player) !== "player") return false;
-        if(get.itemtype(target) !== "player") return false;
-        return get.attitude(player, target) >= 2 && get.attitude(target, player) >= 2;
-    };
-    /**
-     * 获取目标是否为敌人
-     * @param {Player} target 
-     * @returns {boolean}
-     * @example 
-     * const isEnemy = game.me.getTargetIsEnemy(game.me.next);
-     */
-    getTargetIsEnemy(target){
-        const player = this.player;
-        if(get.itemtype(player) !== "player") return false;
-        if(get.itemtype(target) !== "player") return false;
-        return !player.getTargetIsFriend(target);
-    };
-    #yzlhSortPlayers(a,b){
-        const a_effSkills = a.countSkills('effect').length, b_effSkills = b.countSkills('effect').length;
-        if(a_effSkills !== b_effSkills) return a_effSkills - b_effSkills;
-        const a_hs = a.countCards('hs'), b_hs = b.countCards('hs');
-        if(a_hs !== b_hs) return a_hs - b_hs;
-        const a_es = a.countCards('e'), b_es = b.countCards('e');
-        if(a_es !== b_es) return a_es - b_es;
-        return a.hp - b.hp;
-    };
-    /**
-     * 对玩家进行分类和排序
-     * 排序规则（升序）：
-     * 1. 生存数值较低的优先
-     * 2. 收益技能较少的优先
-     * 3. 手牌较少的优先
-     * 4. 装备较少的优先
-     * 5. 血量较少的优先
-     * @param  {...(Player|Player[]|boolean|undefined)} args 
-     * @returns {{bool: boolean, friends: Player[], enemies: Player[]}}
-     * @example 
-     * game.me.sortPlayers(); - 第一个布尔值代表是否只考虑本人，第二个布尔值代表是否反向排序
-     */
-    sortPlayers(...args) {
-        const player = this.player;
-        const result = { bool: false, friends: [], enemies: []};
-        if(get.itemtype(player) !== "player") return result;
-        let allPlayers = [], getbool = 0, ofplayer = true, isreverse = false;;
-        for(const arg of args) {
-            const type = get.itemtype(arg);
-            if(type === 'player') {
-                allPlayers = [arg];
-            } else if(type === 'players') {
-                allPlayers = arg;
-            } else if(typeof arg === 'boolean') {
-                getbool++;
-                if(getbool === 1) ofplayer = arg;
-                else isreverse = arg;
-            }
-        }
-        if(allPlayers.length === 0) allPlayers = game.players;
-        if(!ofplayer) allPlayers = allPlayers.filter(o => o !== player);
-        if(!allPlayers.length) return result;
-        let friends = [], enemies = [];
-        for(const o of allPlayers) {
-            if(player.getTargetIsFriend(o)) friends.push(o);
-            else enemies.push(o);
-        }
-        result.friends = !isreverse ? friends.sort(this.#yzlhSortPlayers) : friends.sort(this.#yzlhSortPlayers).reverse();
-        result.enemies = !isreverse ? enemies.sort(this.#yzlhSortPlayers) : enemies.sort(this.#yzlhSortPlayers).reverse();
-        result.bool = true;
-        return result;
-    };
-    /**
-     * 获取按威胁程度排序的敌人列表
-     * @param  {...(Player|Player[]|boolean|undefined)} args 
-     * @example
-     * game.me.getEnemies_sorted();
-     */
-    getEnemies_sorted(...args) {
-        const player = this.player;
-        if(get.itemtype(player) !== "player") return [];
-        return player.sortPlayers(...args).enemies;
-    };
-    /**
-     * 获取按威胁程度排序的队友列表
-     * @param  {...(Player|Player[]|boolean|undefined)} args 
-     * @example
-     * game.me.getFriends_sorted();
-     */
-    getFriends_sorted(...args) {
-        const player = this.player;
-        if(get.itemtype(player) !== "player") return [];
-        return player.sortPlayers(...args).friends;
     };
     /**
      * 弃用但保留：获取玩家的所有收益技能列表

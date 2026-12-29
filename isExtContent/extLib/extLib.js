@@ -67,7 +67,7 @@ class yzlhLib {
         const ids = new Set();
         for(const [name, skins] of this.#yzlhSkinsMap) {
             const list = skins.map(skin => skin.skinid);
-            ids.add(...list);
+            for(const id of list) ids.add(id);  
         }
         return ids;
     };

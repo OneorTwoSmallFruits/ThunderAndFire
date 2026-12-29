@@ -671,7 +671,7 @@ export const TAF_MoonAndStarsSkills = {
                         const result = await player2.chooseTarget(setColor(prompt), [1, numchoose], (card, player, target) => {
                             return allPlayers.includes(target);
                         }).set('ai', (target) => {
-                            return getFriends(player).includes(target) ? 1 : 0;
+                            return getFriends(player, allPlayers).includes(target) ? 1 : 0;
                         }).forResult();
                         if(result.bool) {
                             event.result.targets = result.targets;
@@ -1790,12 +1790,24 @@ export const TAF_MoonAndStarsSkills = {
         mark: true,
         marktext: "<font color= #EE9A00>英谋</font>",
         intro: {
-            content: function (storage, player) {
-                const prompt1 = setColor("〖奇数〗：每回合每项限两次，你执行对应标签项。");
-                const prompt2 = setColor("〖偶数〗：每回合每项限一次，你执行对应标签项。");
-                const start = player.hp % 2 === 1 ? prompt1 : prompt2;
-                const prompt3 = setColor("〖基本〗：使用下一张基本牌的基础数值+1。");
-                const prompt4 = setColor("〖锦囊〗：使用下一张普通锦囊牌无距离限制且可多指定两个目标。");
+            name: "<font color= #EE9A00>英谋</font>",
+            onunmark: true,
+            content:(storage = [], player) => {
+                const tipsMap = { 
+                    moonqinyin_tag: 'moon_qingyin',
+                    moonqishi_tag: 'moon_qishi', 
+                    moonshubi_tag: 'moon_shubi', 
+                    moonhuayi_tag: 'moon_huayi' 
+                };
+                const hasTips = [];
+                for(const tag in tipsMap) {
+                    const num = player.storage[tag] || 0;
+                    const used = player.storage[tag + "_used"] || 0;
+                    if(used < num) hasTips.push(tipsMap[tag]);
+                }
+                const start = `${hasTips.map(tip => extLib.yzlhSkillTips(tip)).join('、')}`;
+                const prompt3 = setColor("〖基本〗：使用下一张基本牌基础数值+1。");
+                const prompt4 = setColor("〖锦囊〗：使用下一张普通锦囊牌无距离限制可多指定两个目标。");
                 let result = start;
                 if(player.hasSkill("moonyingmou_basic")) {
                     result += "<br>" + prompt3;
@@ -1805,37 +1817,19 @@ export const TAF_MoonAndStarsSkills = {
                 }
                 return result;
             },
-            onunmark: true,
-            name: "<font color= #EE9A00>英谋</font>",
-        },
-        mod: {
-            aiOrder:function (player, card, num) {
-                if (get.name(card, player) === "tao" && player.isDamaged() && player.hp % 2 === 0) return num * 1.5;
-                const tagsMap = get.info('moonyingmou').tagsMap;
-                const tags = Object.keys(tagsMap);
-                const tagCards = player.getCards("h").filter(card => {
-                    return tags.some(tag => card.hasGaintag(tag));
-                });
-                if(!tagCards.includes(card)) return num;
-                for(const tag of tags) {
-                    const cards = player.getCards("h").filter(card => card.hasGaintag(tag));
-                    if(cards.includes(card)) {
-                        const bool = tagsMap[tag].filter(player);
-                        const effect = tagsMap[tag].effect(player,true);
-                        if(!bool) {
-                            return num * 0.985;//毕竟有标签，优先使用其他的同名牌。
-                        } else {
-                            return effect > 0 ? num * 1.125 : num * 0.985;
-                        }
-                    }
+            markcount:(storage, player)=> {
+                const suitsMap = { moonqinyin_tag: 'heart', moonqishi_tag: 'spade', moonshubi_tag: 'diamond', moonhuayi_tag: 'club' };
+                const hasSuits = [];
+                for(const tag in suitsMap) {
+                    const num = player.storage[tag] || 0;
+                    const used = player.storage[tag + "_used"] || 0;
+                    if(used < num) hasSuits.push(suitsMap[tag]);
                 }
-                return num;
+                if(hasSuits.length >= 4) return hasSuits.length;
+                return `${hasSuits.map(suit => get.translation(suit))}`;
             },
+
         },
-        trigger: {
-            global: ["equipAfter","addJudgeAfter","loseAfter","gainAfter","loseAsyncAfter","addToExpansionAfter"],
-        },
-        locked:false,
         async init(player, skill) {
             const tags = ['moonqinyin_tag', 'moonqishi_tag', 'moonshubi_tag', 'moonhuayi_tag'];
             const hpnum = player.hp;
@@ -1851,15 +1845,36 @@ export const TAF_MoonAndStarsSkills = {
             const tags = ['moonqinyin_tag', 'moonqishi_tag', 'moonshubi_tag', 'moonhuayi_tag'];
             for (const tag of tags) {
                 const usedKey = tag + "_used";
-                if(player.storage[tag]) delete player.storage[tag];
-                if(player.storage[usedKey]) delete player.storage[usedKey]
+                delete player.storage[tag];
+                delete player.storage[usedKey]
             }
             player.unmarkSkill("moonyingmou");
         },
-        filter: function (event, player, name) {
+        mod: {
+            aiOrder:function (player, card, num) {
+                if (get.name(card, player) === "tao" && player.isDamaged() && player.hp % 2 === 0) return num * 1.5;
+                const tagsMap = get.info('moonyingmou').tagsMap;
+                const tags = Object.keys(tagsMap);
+                const tagCards = player.getCards("h", card => tags.some(tag => card.hasGaintag(tag)));
+                if(!tagCards.includes(card)) return num;
+                for(const tag in tagsMap) {
+                    if(card.hasGaintag(tag) && tagsMap[tag].effect(player, true) > 0) {
+                        const orderList = player.getCards("hs").map(card => extGet.originalOrder(card, player));
+                        const max = Math.max(...orderList);
+                        return max + tagsMap[tag].effect(player, true);
+                    }
+                }
+                return num;
+            },
+        },
+        trigger: {
+            global: ["equipAfter","addJudgeAfter","loseAfter","gainAfter","loseAsyncAfter","addToExpansionAfter"],
+        },
+        locked:false,
+        filter:(event, player) => {
+            const tags = ['moonqinyin_tag', 'moonqishi_tag', 'moonshubi_tag', 'moonhuayi_tag'];
             const evt = event.getl(player);
             if(evt && evt.gaintag_map) {
-                const tags = ['moonqinyin_tag', 'moonqishi_tag', 'moonshubi_tag', 'moonhuayi_tag'];
                 for(const cardid in evt.gaintag_map) {
                     const loseTags = evt.gaintag_map[cardid];
                     if(loseTags.some(tag => {
@@ -1880,8 +1895,7 @@ export const TAF_MoonAndStarsSkills = {
                 moonshubi_tag: {},
                 moonhuayi_tag: {},
             }};
-            const tagsMap = get.info('moonyingmou').tagsMap;
-            const tags = Object.keys(tagsMap);
+            const tags = ['moonqinyin_tag', 'moonqishi_tag', 'moonshubi_tag', 'moonhuayi_tag'];
             const getloseTags = () => {
                 const evt = trigger.getl(player);
                 const getloseTags = [];
@@ -1900,34 +1914,24 @@ export const TAF_MoonAndStarsSkills = {
                 return getloseTags;
             };
             const loseTags = getloseTags();
-            const canChangeSkin = () => {
-                const skinsID = player.getSkinID();
-                const skinslist = [];
-                for(let i = 0; i < 5; i++) {
-                    const end = i === 0? '' : i.toString();
-                    const skin = "moon_zhouyu" + end;
-                    skinslist.push(skin);
-                }
-                return skinslist.includes(skinsID) && game.getExtensionConfig('银竹离火', "TAFset_skinschange");
-            };
-            const 琴音func = async () => {
+            if(!loseTags.length) return;
+            const tagsMap = get.info(`moonyingmou`).tagsMap;
+            const cost_qinyin = async () => {
+                if(player.storage["moonqinyin_tag_used"] >= player.storage["moonqinyin_tag"]) return;
                 /**@type {Player[]} */
-                const allPlayers = game.players.filter(o => o.isIn());
+                const allPlayers = game.filterPlayer(() => true);
                 const otherPlayers = allPlayers.filter(o => o !== player);
                 const wuPlayers = allPlayers.filter(o => o.group === 'wu');
                 if(!wuPlayers.length || !otherPlayers.length) return;
-                const 琴音prompt = setColor("〖琴音〗：是否令至多" + get.cnNumber(wuPlayers.length) + "名其他角色，令其选择一项：①交给你一张牌并回复一点体力；②令你摸一张牌并失去一点体力？");
-                const 琴音result = await player.chooseTarget(琴音prompt, [1, wuPlayers.length], (card, player, target) => {
+                const prompt = setColor("〖琴音〗：是否令至多" + get.cnNumber(wuPlayers.length) + "名其他角色，令其选择一项：①交给你一张牌并回复一点体力；②令你摸一张牌并失去一点体力？");
+                const result = await player.chooseTarget(prompt, [1, wuPlayers.length], (card, player, target) => {
                     return otherPlayers.includes(target);
                 }).set('ai', (target) => {
-                    const valueTargets = tagsMap.moonqinyin_tag.effect(player);
-                    if(valueTargets.includes(target)) return 1;
-                    else return 0;
+                    return tagsMap.moonqinyin_tag.effect(player, false).includes(target) ? 1 : 0;
                 }).forResult();
-                if (琴音result.bool) {
-                    if (canChangeSkin()) player.changeSkins(1)
-                    /**@type {Player[]} */
-                    const targets = 琴音result.targets.sortBySeat(player);
+                if(result.bool && result.targets && result.targets.length > 0) {
+                    if (game.getExtensionConfig('银竹离火', "TAFset_skinschange")) player.changeSkins(1);
+                    const targets = result.targets.sortBySeat(player);
                     setResult.bool = true;
                     for(const target of targets) {
                         if(!setResult.targets.includes(target)) setResult.targets.push(target);
@@ -1937,23 +1941,20 @@ export const TAF_MoonAndStarsSkills = {
                     setResult.moonTagsMap.moonqinyin_tag[index] = targets;
                 }
             };
-            const 棋势func = async () => {
+            const cost_qishi = async () => {
+                if(player.storage["moonqishi_tag_used"] >= player.storage["moonqishi_tag"]) return;
                 /**@type {Player[]} */
-                const allPlayers = game.players.filter(o => o.isIn());
-                const otherPlayers = allPlayers.filter(o => o !== player);
-                if(!otherPlayers || otherPlayers.length === 0) return;
-                const 棋势prompt = setColor("〖棋势〗：是否选择一名其他角色令其弃置所有♠牌？");
-                const 棋势result = await player.chooseTarget(棋势prompt, 1, (card, player, target) => {
-                    return otherPlayers.includes(target);
+                const allPlayers = game.filterPlayer((o) => o !== player);
+                if(!allPlayers.length) return;
+                const prompt = setColor("〖棋势〗：是否选择一名其他角色令其弃置所有♠牌？若其弃置了♠牌其摸一张牌，否则你获得非♠牌至多各一张。");
+                const result = await player.chooseTarget(prompt, 1, (card, player, target) => {
+                    return allPlayers.includes(target);
                 }).set('ai', (target) => {
-                    const valueTargets = tagsMap.moonqishi_tag.effect(player);
-                    if(valueTargets.includes(target)) return 1;
-                    else return 0;
+                    return tagsMap.moonqishi_tag.effect(player, false).includes(target) ? 1 : 0;
                 }).forResult();
-                if (棋势result.bool) {
-                    if (canChangeSkin()) player.changeSkins(2)
-                    /**@type {Player[]} */
-                    const targets = 棋势result.targets.sortBySeat(player);
+                if(result.bool && result.targets && result.targets.length > 0) {
+                    if (game.getExtensionConfig('银竹离火', "TAFset_skinschange")) player.changeSkins(2);
+                    const targets = result.targets.sortBySeat(player);
                     setResult.bool = true;
                     for(const target of targets) {
                         if(!setResult.targets.includes(target)) setResult.targets.push(target);
@@ -1963,41 +1964,46 @@ export const TAF_MoonAndStarsSkills = {
                     setResult.moonTagsMap.moonqishi_tag[index] = targets;
                 }
             };
-            const 书笔func = async () => {
+            const cost_shubi = async () => {
+                if(player.storage["moonshubi_tag_used"] >= player.storage["moonshubi_tag"]) return;
                 const drawResult = await player.draw().forResult();
                 if(drawResult.bool && drawResult.cards.length > 0) {
-                    if (canChangeSkin()) player.changeSkins(3)
-                    /**@type {Card[]} */
+                    if(game.getExtensionConfig('银竹离火', "TAFset_skinschange")) player.changeSkins(3);
                     const cards = drawResult.cards;
-                    const 书笔prompt = setColor("〖书笔〗");
-                    await player.showCards(cards, get.translation(player) + "发动了" + 书笔prompt);
+                    const prompt = setColor("〖书笔〗");
+                    await player.showCards(cards, get.translation(player) + "发动了" + prompt);
                     setResult.bool = true;
                     player.storage["moonshubi_tag_used"] ++;
                     const index = player.storage["moonshubi_tag_used"];
                     setResult.moonTagsMap.moonshubi_tag[index] = cards;
                 }
             };
-            const 画意func = async () => {
+            const cost_huayi = async () => {
+                if(player.storage["moonhuayi_tag_used"] >= player.storage["moonhuayi_tag"]) return;
+                let card;
                 const fieldCards = extGet.cardsForm(`hej`, 1, true, (card) => !player.getCards('hej').includes(card));
-                if (fieldCards && fieldCards.length > 0) {
-                    if (canChangeSkin()) player.changeSkins(4)
-                    const card = fieldCards[0];//随机获得一张场上的牌。
-                    const target = get.owner(card);
-                    if(target && target !== player) {
-                        if(!setResult.targets.includes(target)) setResult.targets.push(target);
-                    }
-                    setResult.bool = true;
-                    player.storage["moonhuayi_tag_used"] ++;
-                    const index = player.storage["moonhuayi_tag_used"];
-                    setResult.moonTagsMap.moonhuayi_tag[index] = [card];
+                if (fieldCards.length) {
+                    card = fieldCards[0];
+                } else {
+                    const cards = player.getCards('hej');
+                    if(cards.length) card = extFunction.randomGet(player.getCards('hej'));
                 }
+                if(!card || get.itemtype(card) !== "card") return;
+                const target = get.owner(card);
+                if(target && get.itemtype(target) === "player") {
+                    if(!setResult.targets.includes(target)) setResult.targets.push(target);
+                }
+                setResult.bool = true;
+                player.storage["moonhuayi_tag_used"] ++;
+                const index = player.storage["moonhuayi_tag_used"];
+                setResult.moonTagsMap.moonhuayi_tag[index] = [card];
             };
             for(const tag of loseTags) {
                 switch (tag) {
-                    case "moonqinyin_tag": await 琴音func(); break;
-                    case "moonqishi_tag": await 棋势func(); break;
-                    case "moonshubi_tag": await 书笔func(); break;
-                    case "moonhuayi_tag": await 画意func(); break;
+                    case "moonqinyin_tag": await cost_qinyin(); break;
+                    case "moonqishi_tag": await cost_qishi(); break;
+                    case "moonshubi_tag": await cost_shubi(); break;
+                    case "moonhuayi_tag": await cost_huayi(); break;
                     default: break;
                 }
             }
@@ -2007,7 +2013,17 @@ export const TAF_MoonAndStarsSkills = {
                 cost_data: setResult.moonTagsMap,
             };
         },
+        line:`green`,
         async content(event, trigger, player) {
+            player.when({global:['phaseAfter']}).assign({ firstDo: true }).filter((event2, player2, name2) => {
+                return true;
+            }).step(async (event2, trigger2, player2) => {
+                const tags = ['moonqinyin_tag', 'moonqishi_tag', 'moonshubi_tag', 'moonhuayi_tag'];
+                for (const tag of tags) {
+                    const usedKey = tag + "_used";
+                    player2.storage[usedKey] = 0;
+                }
+            });
             const moonTagsMap = event.cost_data;
             if(moonTagsMap) {
                 const { moonqinyin_tag, moonqishi_tag, moonshubi_tag, moonhuayi_tag } = moonTagsMap;
@@ -2020,51 +2036,55 @@ export const TAF_MoonAndStarsSkills = {
                             setColor("〖选项一〗：交给" + get.translation(player) + "一张牌，你回复一点体力。"),
                             setColor("〖选项二〗：令" + get.translation(player) + "摸一张牌，你失去一点体力。"),
                         ];
-                        const chooseButton = await target.chooseButton([setColor('〖琴音〗'),
-                            [list.map((item, i) => {return [i, item];}),"textbutton",],
-                        ]).set("filterButton", (button) => {
-                            if (button.link === 0) {
-                                const cards = target.getGainableCards(player, "he");
-                                return cards && cards.length > 0;
-                            } else if (button.link === 1) {
-                                return true;
-                            }
-                        }).set("selectButton", 1).set("forced", true).set("ai", (button) => {
-                            const getLinks = () => {
-                                let links = [];
-                                const cards = target.getGainableCards(player, "he");
-                                if (cards && cards.length > 0) links.push(0);
-                                links.push(1);
-                                return links;
-                            };
-                            const getValueLink = () => {
-                                const links = getLinks(), isFriend = get.attitude(target, player) >= 2;
-                                if (links.includes(0)) {
-                                    const allCards = target.getGainableCards(player, "he");
-                                    if(isFriend) {
-                                        const sortedCards = allCards.sort((a, b) => {
-                                            const aValue = player.getUseValue(a);
-                                            const bValue = player.getUseValue(b);
-                                            if(aValue !== bValue) return bValue - aValue;
-                                            return get.value(a, target) - get.value(a, target);
-                                        });
-                                        const valueCards = sortedCards.slice(0, 1);
-                                        if(valueCards.length > 0) return 0;
-                                    } else {
-                                        const recover = get.recoverEffect(target, target, target) > 0;
-                                        const sortedCards = allCards.sort((a, b) => get.value(a, player) - get.value(a, player));
-                                        const valueCards = sortedCards.slice(0, 1).filter(card => !player.canSaveCard(card, player));
-                                        if(recover && valueCards.length > 0) return 0;
+                        const getLinks = () => {
+                            let links = [];
+                            const cards = target.getGainableCards(player, "he");
+                            if (cards.length) links.push(0);
+                            links.push(1);
+                            return links;
+                        };
+                        const chooseAI = () => {
+                            const result = { link: 1, cards: [] };
+                            const links = getLinks(), isFriend = get.attitude(target, player) >= 2;
+                            if (links.includes(0)) {
+                                const recover = get.recoverEffect(target, target, target) > 0;
+                                if(!recover) return result;
+                                const sortCards = target.getGainableCards(player, "he").sort((a,b)=>{
+                                    if(target.isPhaseUsing()) return target.getUseValue(a) - target.getUseValue(b);
+                                    return get.value(a,target) - get.value(b,target);
+                                });
+                                if(isFriend) {
+                                    result.link = 0;
+                                    result.cards = [sortCards[0]];
+                                } else {
+                                    let valueCard;
+                                    for(const card of sortCards) {
+                                        if(player.canSaveCard(card, player) || target.canSaveCard(card, target)) continue;
+                                        valueCard = card;
+                                        break;
+                                    }
+                                    if(valueCard) {
+                                        result.link = 0;
+                                        result.cards = [valueCard];
                                     }
                                 }
-                                return 1;
-                            };
-                            return button.link == getValueLink();
-                        }).forResult();
+                            }
+                            return result;
+                        };
+                        const chooseAIResult = chooseAI();
+                        const chooseButton = await target.chooseButton([setColor('〖琴音〗'),
+                            [list.map((item, i) => {return [i, item];}),"textbutton",],
+                        ]).set("filterButton", (button) => getLinks().includes(button.link)
+                        ).set("selectButton", 1).set("ai", (button) => {
+                            return button.link == chooseAIResult.link;
+                        }).set("forced", true).forResult();
                         if (chooseButton.bool) {
                             const choices = chooseButton.links;
                             if (choices.includes(0)) {
-                                const result = await target.chooseCard("he", true, `选择交给${get.translation(player)}一张牌`).forResult();
+                                const prompt = setColor(`〖琴音〗：请选择交给${get.translation(player)}一张牌`);
+                                const result = await target.chooseCard(prompt, "he", 1, true).set('ai', (card) => {
+                                    return chooseAIResult.cards.includes(card) ? 1 : 0;
+                                }).forResult();
                                 if (result.bool) {
                                     await target.give(result.cards, player);
                                     await target.recover();
@@ -2081,91 +2101,134 @@ export const TAF_MoonAndStarsSkills = {
                     const targets = moonqishi_tag[index];
                     for(const target of targets) {
                         const getDisCards = target.getDiscardableCards(player, 'he');
-                        const spadeCards = getDisCards.filter(card => get.suit(card,target) === 'spade');
-                        if (spadeCards && spadeCards.length > 0) {
-                            const next = target.discard(spadeCards);
-                            next.discarder = player;
-                            await next;
-                            const logP = setColor('因〖棋势〗弃置了'+get.cnNumber(spadeCards.length)+'张♠牌，即将摸一张牌。')
+                        const spadeCards = getDisCards.filter(card => get.suit(card, target) === 'spade');
+                        if (spadeCards.length) {
+                            await target.discard(spadeCards, player);
+                            const logP = setColor('因〖棋势〗弃置了♠牌。')
                             game.log(target, logP);
                             await target.draw();
-                        } else { 
-                            game.log(target, setColor('因〖棋势〗未弃置♠牌，'), player, setColor('将获得非♠牌至多各一张。'));
+                        } else {
+                            const logP = setColor('因〖棋势〗未弃置♠牌。')
+                            game.log(target, logP);
                             let gainCards = [];
                             const setSuits = ['heart', 'diamond', 'club'];
-                            const foundSuits = new Set();
-                            for(const card of player.getCardsform_new()) {
-                                const suit = get.suit(card);
-                                if(setSuits.includes(suit) && !foundSuits.has(suit)) {
-                                    gainCards.push(card);
-                                    foundSuits.add(suit);
-                                    if(foundSuits.size === setSuits.length) {
-                                        break;
-                                    }
-                                }
+                            for(const suit of setSuits) {
+                                const cards = extGet.specifyCards(suit);
+                                if(cards.length) gainCards.push(cards[0]);
                             }
-                            if(gainCards.length > 0) {
-                                await player.gain(gainCards, "gain2");
-                            }
+                            if(gainCards.length) await player.gain(gainCards, "gain2");
                         }
                     }
                 }
                 for(const index in moonshubi_tag) {
                     /**@type {Card[]} */
                     const cards = moonshubi_tag[index];
-                    if(cards && cards.length > 0) {
+                    if(cards && cards.length) {
                         const suit = get.suit(cards[0],player);
                         if (suit === 'diamond') {
                             game.log(player, '获得的', cards[0], setColor('为♦牌。'));
-                            const gainSuit = ['spade','heart', 'club'].randomGet();
-                            const gainCards = player.specifyCards_new(gainSuit);
-                            if(gainCards && gainCards.length > 0) {
-                                await player.gain(gainCards, "gain2");
+                            const setSuits = ['spade','heart', 'club'];
+                            const sortEd = extFunction.fyShuffle(setSuits);
+                            for(const suit of sortEd) {
+                                const cards = extGet.specifyCards(suit);
+                                if(cards.length) {
+                                    await player.gain(cards, "gain2");
+                                    break;
+                                }
                             }
                         } else {
-                            game.log(player, '获得的', cards[0], setColor('为非♦牌。'));
+                            game.log(player, '获得的', cards[0], setColor('不为♦牌。'));
                         }
                         const canRecastcards = player.getCards('he').filter(card => player.canRecast(card));
                         if (canRecastcards && canRecastcards.length > 0) {
-                            const 书笔prompt = setColor("〖书笔〗：请选择重铸一张牌。");
-                            const 书笔result = await player.chooseCard(书笔prompt, 'he', 1, (card) => {
+                            const prompt = setColor("〖书笔〗：请选择重铸一张牌。");
+                            const chooseCardAI = () => {
+                                let getCard = null, value = 0;
+                                const tagsMap = get.info(`moonyingmou`).tagsMap;
+                                for(const tag in tagsMap) {
+                                    if(tag === `moonshubi_tag`) continue;
+                                    const effect = tagsMap[tag].effect(player, true);
+                                    if(effect > value) {
+                                        value = effect;
+                                        const valueCards = canRecastcards.filter(card => card.hasGaintag(tag));
+                                        if(valueCards.length) {
+                                            for(const card of valueCards) {
+                                                if(player.isDamaged() && player.canSaveCard(card, player) && get.tag(card, 'recover') && get.tag(card, 'recover') >= 1) continue;
+                                                getCard = card;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                                if(getCard && get.itemtype(getCard) === `card`) {
+                                    return [getCard];
+                                } else {
+                                    const thisKey = player.storage["moonshubi_tag_used"] < player.storage["moonshubi_tag"];
+                                    if(thisKey) {
+                                        const tagCards = [], others = [];
+                                        for(const card of canRecastcards) {
+                                            if(card.hasGaintag(`moonshubi_tag`)) {
+                                                tagCards.push(card);
+                                            } else {
+                                                others.push(card);
+                                            }
+                                        }
+                                        const sortOthers = others.sort((a, b) => get.value(a, player) - get.value(b, player));
+                                        const sortEd = tagCards.concat(sortOthers);
+                                        for(const card of sortEd) {
+                                            if(player.isDamaged() && player.canSaveCard(card, player) && get.tag(card, 'recover') && get.tag(card, 'recover') >= 1) continue;
+                                            return [card];
+                                        }
+                                        return [sortEd[0]];
+                                    } else {
+                                        const sortEd = canRecastcards.sort((a, b) => get.value(a, player) - get.value(b, player));
+                                        for(const card of sortEd) {
+                                            if(player.isDamaged() && player.canSaveCard(card, player) && get.tag(card, 'recover') && get.tag(card, 'recover') >= 1) continue;
+                                            return [card];
+                                        }
+                                        return [sortEd[0]];
+                                    }
+                                }
+                            };
+                            const valueCards = chooseCardAI();
+                            const result = await player.chooseCard(prompt, 'he', 1, true, (card) => {
                                 return player.canRecast(card);
                             }).set('ai', (card) => {
-                                const valueCards = get.info('moonyingmou').tagsMap.moonshubi_tag.effect(player);
-                                if(valueCards.includes(card)) return 1;
-                                else return 0;
-                            }).set('forced', true).forResult();
-                            if (书笔result.bool) {
-                                await player.recast(书笔result.cards);
-                            }
+                                return valueCards.includes(card) ? 1 : 0;
+                            }).forResult();
+                            if (result.bool) await player.recast(result.cards);
                         }
                     }
                 }
                 for(const index in moonhuayi_tag) {
                     /**@type {Card[]} */
                     const cards = moonhuayi_tag[index];
-                    if(cards && cards.length > 0) {
+                    if(cards && cards.length) {
                         const target = get.owner(cards[0]);
-                        let 画意prompt = setColor("〖画意〗");
+                        const bool = (() => {
+                            if(!target) return false;
+                            return get.itemtype(target) == 'player';
+                        })();
+                        let prompt = "〖画意〗：";
                         const type = get.type(cards[0]);
                         switch (type) {
                             case "basic":
-                                画意prompt += setColor(`：使用下一张基本牌的基础数值 + 1。${target ? '此牌来源者为：' + get.translation(target) + "。" : ""}`);
+                                prompt += `使用下一张基本牌基础数值+1${bool ? `，此牌来源为：${get.translation(target)}。` : `。`}`;
                                 break;
                             case "trick":
                             case "delay":
-                                画意prompt += setColor(`：使用下一张普通锦囊牌无距离限制且可多指定两个目标。${target ? '此牌来源者为：' + get.translation(target) + "。" : ""}`);
+                                prompt += `使用下一张普通锦囊牌无距离限制可多指定两个目标${bool ? `，此牌来源为：${get.translation(target)}。` : `。`}`;
                                 break;
                             case "equip":
-                                画意prompt += setColor(`：重铸区域内所有♣牌，若无则摸一张牌。${target ? '此牌来源者为：' + get.translation(target) + "。" : ""}`);
+                                prompt += `即将重铸自身区域内所有♣牌并摸一张牌${bool ? `，然后${get.translation(target)}摸一张牌。` : `。`}`;
                                 break;
                             default:
                                 break;
                         }
-                        const args = [cards,'giveAuto','bySelf'];
-                        if (target) args.push(target);  
+                        const args = [ cards, 'giveAuto', 'bySelf'];
+                        if (bool) args.push(target);  
                         await player.gain(...args);
-                        await player.showCards(cards, get.translation(player) + "发动了" + 画意prompt);
+                        await player.showCards(cards, get.translation(player) + "发动了" + setColor(prompt));
                         switch (type) {
                             case "basic":
                                 player.addSkill('moonyingmou_basic');
@@ -2176,209 +2239,142 @@ export const TAF_MoonAndStarsSkills = {
                                 break;
                             case "equip":
                                 const canRecastclubCards = player.getCards('he').filter(card => get.suit(card,player) === "club" && player.canRecast(card));
-                                if (canRecastclubCards && canRecastclubCards.length > 0) {
-                                    await player.recast(canRecastclubCards);
-                                    await player.draw();
-                                }
+                                if (canRecastclubCards.length) await player.recast(canRecastclubCards);
+                                await player.draw();
                                 break;
                             default:
                                 break;
                         }
-                        if (target && target.isIn())  {
-                            game.log(target, "因", player, setColor("发动〖画意〗即将摸一张牌。"));
-                            await target.draw();
-                        }
+                        if (bool && target.isIn()) await target.draw();
                     }
                 }
-                player.when({ global:["phaseBegin","phaseEnd"] }).filter((event2, player2, name2) => {
-                    return true;
-                }).step(async (event2, trigger2, player2) => {
-                    const tags = ['moonqinyin_tag', 'moonqishi_tag', 'moonshubi_tag', 'moonhuayi_tag'];
-                    for (const tag of tags) {
-                        const usedKey = tag + "_used";
-                        player2.storage[usedKey] = 0;
-                    }
-                    await player2.removeSkill(event2.name);
-                });
             }
         },
         tagsMap:{
             moonqinyin_tag: {
                 filter: function (player) {
-                    const usedKey = player.storage["moonqinyin_tag_used"];
-                    const numset = player.storage["moonqinyin_tag"];
+                    if(!player || get.itemtype(player) !== `player`) return false;
+                    const usedKey = player.storage["moonqinyin_tag_used"] || 0;
+                    const numset = player.storage["moonqinyin_tag"] || 0;
                     if (typeof usedKey !== "number" || typeof numset !== "number") return false;
                     return usedKey < numset;
                 },
                 effect: function (player, isaiOrder = false) {
                     let targets = [] , chooseNum = 0;
+                    const bool = get.info(`moonyingmou`).tagsMap.moonqinyin_tag.filter(player);
+                    if(!bool) return isaiOrder ? chooseNum : targets;
                     /**@type {Player[]} */
-                    const allPlayers = game.players.filter(o => o.isIn());
+                    const allPlayers = game.filterPlayer(() => true);
                     const otherPlayers = allPlayers.filter(o => o !== player);
+                    if(!otherPlayers.length) return isaiOrder ? chooseNum : targets;
                     const wuPlayers = allPlayers.filter(o => o.group === 'wu');
-                    if(wuPlayers.length && otherPlayers.length) {
-                        const friends = otherPlayers.filter(o => get.attitude(player, o) >= 2);
-                        const enemies = otherPlayers.filter(o => !friends.includes(o));
-                        const value_Fs = friends.filter(o => {
-                            if(o.isDamaged() && o.getGainableCards(player, "he").length > 0) {
-                                return !o.getAliveBool() || o.hp < o.getSmaxHpFraction(1/2);
-                            }
-                            return false;
-                        }).sort((a, b) => {
-                            if (a.hp !== b.hp) return a.hp - b.hp;
-                            const cardsA = a.getCards('hes').length;
-                            const cardsB = b.getCards('hes').length;
-                            return cardsB - cardsA;
-                        });
-                        const value_Es = enemies.filter(o => {
-                            const gainable1 = o.getGainableCards(player, "he").length === 0;
-                            const gainable2 = o.getGainableCards(player, "he").length > 0 && o.getCards('hes').length <= 3 && o.hp < o.getSmaxHpFraction(1/3);
-                            return o.isHealthy() || gainable1 || gainable2;
-                        }).sort((a, b) => {
-                            const cardsA = a.getGainableCards(player, "he").length;
-                            const cardsB = b.getGainableCards(player, "he").length;
-                            if(cardsA !== cardsB) return cardsA - cardsB;
-                            const cardsAx = a.getCards('hes').length;
-                            const cardsBx = b.getCards('hes').length;
-                            if(cardsAx !== cardsBx) return cardsAx - cardsBx;
-                            return a.hp - b.hp;
-                        });
-                        const valueTargets = value_Fs.concat(value_Es);
-                        if(valueTargets.length > 0) {
-                            chooseNum = Math.min(valueTargets.length, wuPlayers.length);
-                            targets = valueTargets.slice(0, chooseNum);
-                        }
-                    }
+                    if(!wuPlayers.length) return isaiOrder ? chooseNum : targets;
+                    const friends = getFriends(player,otherPlayers).filter(target => {
+                        if(target.isHealthy()) return false;
+                        const cards = target.getGainableCards(player, "he");
+                        if(!cards.length) return false;
+                        return cards.length >= target.getSmaxHpFraction(2) && target.hp <= target.getSmaxHpFraction(2);
+                    });
+                    const enemies = getEnemies(player,otherPlayers).filter(target => {
+                        if(target.isHealthy()) return true;
+                        const cards = target.getGainableCards(player, "he");
+                        if(!cards.length) return true;
+                        return cards.length <= target.getSmaxHpFraction(3) && target.hp <= target.getSmaxHpFraction(3);
+                    });
+                    const num = Math.min(wuPlayers.length, otherPlayers.length);
+                    targets = friends.concat(enemies).slice(0, num);
+                    chooseNum = targets.length;
                     return isaiOrder ? chooseNum : targets;
                 },
             },
             moonqishi_tag: {
                 filter: function (player) {
-                    const usedKey = player.storage["moonqishi_tag_used"];
-                    const numset = player.storage["moonqishi_tag"];
+                    if(!player || get.itemtype(player) !== `player`) return false;
+                    const usedKey = player.storage["moonqishi_tag_used"] || 0;
+                    const numset = player.storage["moonqishi_tag"] || 0;
                     if (typeof usedKey !== "number" || typeof numset !== "number") return false;
                     return usedKey < numset;
                 },
                 effect: function (player, isaiOrder = false) {
                     let targets = [] , chooseNum = 0;
+                    const bool = get.info(`moonyingmou`).tagsMap.moonqishi_tag.filter(player);
+                    if(!bool) return isaiOrder ? chooseNum : targets;
                     /**@type {Player[]} */
-                    const allPlayers = game.players.filter(o => o.isIn());
-                    const otherPlayers = allPlayers.filter(o => o !== player);
-                    if(otherPlayers.length) {
-                        const friends = otherPlayers.filter(o => get.attitude(player, o) >= 2);
-                        const enemies = otherPlayers.filter(o => !friends.includes(o));
-                        let compareNum = player.getCards('hes').length;
-                        const cardsNumList = allPlayers.filter(o => get.attitude(player, o) >= 2).map(o => o.getCards('hes').length);
-                        if(cardsNumList.length > 0) compareNum = Math.max(...cardsNumList);
-                        const value_Fs = friends.filter(o => o.getDiscardableCards(player, 'he').length === 0);
-
-                        const firstTargets = enemies.filter(o => {
-                            const cardsNum = o.getCards('hes').length;
-                            return cardsNum >= compareNum && cardsNum > 0;
-                        }).sort((a, b) => {
-                            const cardsAx = a.getCards('hes').length;
-                            const cardsBx = b.getCards('hes').length;
-                            if(cardsAx !== cardsBx) return cardsBx - cardsAx;
-                            return a.hp - b.hp;
-                        });
-                        const secondTargets = enemies.filter(o => {
-                            const getDisEs = o.getDiscardableCards(player, 'e').filter(card => get.suit(card,o) === 'spade');
-                            return getDisEs.length > 0;
-                        }).sort((a, b) => {
-                            const cardsAx = a.getCards('hes').length;
-                            const cardsBx = b.getCards('hes').length;
-                            if(cardsAx !== cardsBx) return cardsBx - cardsAx;
-                            return a.hp - b.hp;
-                        });
-                        const thirdTargets = enemies.filter(o => {
-                            const getDisCards = o.getDiscardableCards(player, 'he');
-                            return getDisCards.length === 0;
-                        });
-                        const uniqueAdd = (list, currentList) => {
-                            return list.filter(item => !currentList.includes(item));
-                        };
-                        let finalTargets = [...firstTargets];
-                        finalTargets = finalTargets.concat(uniqueAdd(secondTargets, finalTargets));
-                        finalTargets = finalTargets.concat(uniqueAdd(thirdTargets, finalTargets));
-                        const valueTargets = finalTargets.concat(value_Fs);
-                        if(valueTargets.length > 0) {
-                            chooseNum = 1;
-                            targets = [valueTargets[0]];
+                    const allPlayers = game.filterPlayer((o) => o !== player);
+                    if(!allPlayers.length) return isaiOrder ? chooseNum : targets;
+                    const getResult = (target) =>{
+                        let eff = 0;
+                        if(!target || get.itemtype(target) !== `player`) return eff;
+                        const getDisCards = target.getDiscardableCards(player, 'he');
+                        if(!getDisCards.length) {
+                            eff = 3;
                         } else {
-                            const value_Es = enemies.sort((a, b) => {
-                                const cardsAx = a.getCards('hes').length;
-                                const cardsBx = b.getCards('hes').length;
-                                if(cardsAx !== cardsBx) return cardsBx - cardsAx;
-                                return a.hp - b.hp;
-                            });
-                            const valueTargetsx = value_Fs.concat(value_Es);
-                            if(valueTargetsx.length > 0) {
-                                chooseNum = 1;
-                                targets = [valueTargetsx[0]];
+                            if(get.attitude(player, target) >= 2) return - 1;
+                            const knownCards = getDisCards.filter(card => get.suit(card, target) === 'spade' && card.isKnownBy(player));
+                            if(knownCards.length) {
+                                eff = knownCards.length;
+                            } else {
+                                eff = getDisCards.length / 3;
                             }
                         }
-                    }
+                        return eff;
+                    };
+                    const values = allPlayers.sort((a, b) => getResult(b) - getResult(a));
+                    targets = values.slice(0, 1);
+                    chooseNum = getResult(targets[0]);
                     return isaiOrder ? chooseNum : targets;
                 },
             },
             moonshubi_tag: {
                 filter: function (player) {
-                    const usedKey = player.storage["moonshubi_tag_used"];
-                    const numset = player.storage["moonshubi_tag"];
+                    if(!player || get.itemtype(player) !== `player`) return false;
+                    const usedKey = player.storage["moonshubi_tag_used"] || 0;
+                    const numset = player.storage["moonshubi_tag"] || 0;
                     if (typeof usedKey !== "number" || typeof numset !== "number") return false;
                     return usedKey < numset;
                 },
                 effect: function (player, isaiOrder = false) {
-                    let chooseCards = [], value = 0;
-                    const tagsMap = get.info('moonyingmou').tagsMap;
-                    const tags = Object.keys(tagsMap);
-                    /**@type {Card[]} */
-                    const canRecastcards = player.getCards('he').filter(card => player.canRecast(card));
-                    if (canRecastcards && canRecastcards.length > 0) {
-                        const hasTagCards = canRecastcards.filter(card => tags.some(tag => card.hasGaintag(tag)));
-                        const otherCards = canRecastcards.filter(card => !hasTagCards.includes(card)).sort((a, b) => get.value(a, player) - get.value(b, player));
-                        const priorityMap = { moonhuayi_tag : 4, moonqishi_tag: 3, moonqinyin_tag: 2, moonshubi_tag: 1 };
-                        const value_tagCards = hasTagCards.filter(card => {
-                            if(get.name(card,player) === "tao") return false;
-                            if(card.hasGaintag("moonqinyin_tag")) return tagsMap["moonqinyin_tag"].filter(player) && tagsMap["moonqinyin_tag"].effect(player, true) > 0;
-                            if(card.hasGaintag("moonqishi_tag")) return tagsMap["moonqishi_tag"].filter(player) && tagsMap["moonqishi_tag"].effect(player, true) > 0;
-                            if(card.hasGaintag("moonhuayi_tag")) return tagsMap["moonhuayi_tag"].filter(player) && tagsMap["moonhuayi_tag"].effect(player, true) > 0;
-                            if(card.hasGaintag("moonshubi_tag")) return tagsMap["moonshubi_tag"].filter(player);
-                            return false;
-                        }).sort((a, b) => {
-                            let priorityA = 0, priorityB = 0;
-                            if (a.hasGaintag("moonhuayi_tag")) priorityA = priorityMap["moonhuayi_tag"];
-                            else if (a.hasGaintag("moonqishi_tag")) priorityA = priorityMap["moonqishi_tag"];
-                            else if (a.hasGaintag("moonqinyin_tag")) priorityA = priorityMap["moonqinyin_tag"];
-                            else if (a.hasGaintag("moonshubi_tag")) priorityA = priorityMap["moonshubi_tag"];
-                            if (b.hasGaintag("moonhuayi_tag")) priorityB = priorityMap["moonhuayi_tag"];
-                            else if (b.hasGaintag("moonqishi_tag")) priorityB = priorityMap["moonqishi_tag"];
-                            else if (b.hasGaintag("moonqinyin_tag")) priorityB = priorityMap["moonqinyin_tag"];
-                            else if (b.hasGaintag("moonshubi_tag")) priorityB = priorityMap["moonshubi_tag"];
-                            return priorityB - priorityA;
-                        });
-                        const qita_tagCards = hasTagCards.filter(card => !value_tagCards.includes(card));
-                        const allCards = value_tagCards.concat(otherCards, qita_tagCards);
-                        if(value_tagCards.length > 0) value = 1.5;
-                        chooseCards = allCards.slice(0, 1);
+                    let value = 0;
+                    const bool = get.info(`moonyingmou`).tagsMap.moonshubi_tag.filter(player);
+                    if(!bool) return isaiOrder ? value : [];
+                    const tagsMap = get.info(`moonyingmou`).tagsMap;
+                    for(const tag in tagsMap) {
+                        if(tag === `moonshubi_tag`) continue;
+                        const effect = tagsMap[tag].effect(player, true);
+                        if(effect > value) {
+                            value = effect;
+                        }
                     }
-                    return isaiOrder ? value : chooseCards;
+                    if(value > 0) {
+                        value = value + 1.5;
+                    } else {
+                        value = 1.5;
+                    }
+                    return isaiOrder ? value : [];
                 },
             },
             moonhuayi_tag: {
                 filter: function (player) {
-                    const usedKey = player.storage["moonshubi_tag_used"];
-                    const numset = player.storage["moonshubi_tag"];
+                    if(!player || get.itemtype(player) !== `player`) return false;
+                    const usedKey = player.storage["moonhuayi_tag_used"] || 0;
+                    const numset = player.storage["moonhuayi_tag"] || 0;
                     if (typeof usedKey !== "number" || typeof numset !== "number") return false;
                     return usedKey < numset;
                 },
                 effect: function (player, isaiOrder = false) {
                     let num = 0;
+                    const bool = get.info(`moonyingmou`).tagsMap.moonhuayi_tag.filter(player);
+                    if(!bool) return isaiOrder ? num : [];
+                    let card;
                     const fieldCards = extGet.cardsForm(`hej`, 1, true, (card) => !player.getCards('hej').includes(card));
-                    if(fieldCards && fieldCards.length > 0) {
-                        num = 1;
+                    if (fieldCards.length) {
+                        card = fieldCards[0];
+                    } else {
+                        const cards = player.getCards('hej');
+                        if(cards.length) card = extFunction.randomGet(player.getCards('hej'));
                     }
-                    return isaiOrder ? num : [];
+                    if(!card || get.itemtype(card) !== `card`) return isaiOrder ? num : [];
+                    return isaiOrder ? 2 : [];
                 },
             },
         },
@@ -2394,14 +2390,10 @@ export const TAF_MoonAndStarsSkills = {
                     case "reverseEquip": 
                     case "unequip_ai": 
                         const tagsMap = get.info('moonyingmou').tagsMap;
-                        const tags = Object.keys(tagsMap);
-                        for(const tag of tags) {
-                            const cards = player.getCards('h').filter(card => card.hasGaintag(tag));
-                            if (cards.length > 0) {
-                                if (tagsMap[tag].filter(player) && tagsMap[tag].effect(player, true) > 0) {
-                                    return true;
-                                }
-                            }
+                        for(const tag in tagsMap) {
+                            const tagCards = player.getCards('h').filter(card => card.hasGaintag(tag));
+                            if(!tagCards.length) continue;
+                            return tagsMap[tag].effect(player, true) > 0;
                         }
                         return false;
                     default: 
@@ -2410,18 +2402,15 @@ export const TAF_MoonAndStarsSkills = {
             },
             effect: {
                 player:function (card, player, target) {
+                    if(!extGame.checkIsScard(card)) return;
                     if (get.tag(card, "recover") && get.attitude(player, target) < 2) return;
                     if (get.tag(card, "damage") && get.attitude(player, target) >= 2) return;
                     if (get.type(card) == "delay" && get.attitude(player, target) >= 2) return;
-                    if (card && card.cards && card.cards.length > 0) {
-                        const tagsMap = get.info('moonyingmou').tagsMap;
-                        const tags = Object.keys(tagsMap);
-                        for(const tag of tags) {
-                            for (const effectcard of card.cards) {
-                                if (effectcard.hasGaintag(tag) && tagsMap[tag].filter(player) && tagsMap[tag].effect(player, true) > 0) {
-                                    return [1, tagsMap[tag].effect(player, true)];
-                                }
-                            }
+                    const sCard = card.cards[0];
+                    const tagsMap = get.info('moonyingmou').tagsMap;
+                    for(const tag in tagsMap) {
+                        if(sCard.hasGaintag(tag) && tagsMap[tag].effect(player, true) > 0) {
+                            return [1, tagsMap[tag].effect(player, true)];
                         }
                     }
                 },

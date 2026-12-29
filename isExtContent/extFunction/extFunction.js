@@ -592,7 +592,7 @@ class yzlhFunction {
     /**
      * 获取按威胁程度排序的队友列表
      * @param {Player} player 
-     * @param  {...(Player|Player[]|boolean|undefined)} args 
+     * @param  {...(Player|Player[]|boolean)} args 
      * @returns {Player[]}
      */
     getFriends(player,...args){
@@ -601,7 +601,7 @@ class yzlhFunction {
     /**
      * 获取按威胁程度排序的敌人列表
      * @param {Player} player 
-     * @param  {...(Player|Player[]|boolean|undefined)} args 
+     * @param  {...(Player|Player[]|boolean)} args 
      * @returns {Player[]}
      */
     getEnemies(player,...args){

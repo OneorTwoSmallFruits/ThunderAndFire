@@ -128,8 +128,8 @@ export const TAF_baoliaoSkills = {
             const targets = game.players.filter(o => o.isIn());
             const skillTargets = targets.filter(o => o.countCards('he') > 0);
             const funcAi = () => {
-                const enemies = getEnemies(player,skillTargets,true,true);
-                const friends = getFriends(player,skillTargets,true,true);
+                const enemies = getEnemies(player,skillTargets,true);
+                const friends = getFriends(player,skillTargets,true);
                 return enemies.concat(friends).slice(0,1);
             };
             const valueTargets = funcAi();

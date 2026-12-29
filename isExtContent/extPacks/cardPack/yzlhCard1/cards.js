@@ -772,7 +772,7 @@ export const 锦囊牌 = {
                             break;
                         }
                     }
-                    const friends = getFriends(player, true, true).filter(e => e.isIn());
+                    const friends = getFriends(player, true).filter(e => e.isIn());
                     if(friends.length) {
                         for(const friend of friends) {
                             if(value.length > 1) break;
@@ -2816,8 +2816,8 @@ export const 装备牌 = {
                 const result = await player.chooseTarget(prompt, [1, choosenum], function(card, player, target) {
                     return targets.includes(target);
                 }).set('ai', function(target) {
-                    const friends = player.getFriends_sorted();
-                    const enemies = player.getEnemies_sorted();
+                    const friends = getFriends(player, targets);
+                    const enemies = getEnemies(player, targets);
                     let findValueF = [];
                     for (const e of enemies) {
                         for (const f of friends) {

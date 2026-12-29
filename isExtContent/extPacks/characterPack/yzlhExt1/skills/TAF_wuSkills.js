@@ -810,11 +810,8 @@ export const TAF_wuSkills = {
                         return targets.includes(target);
                     }).set('ai', (target) => {
                         const enemies = getEnemies(player, targets).filter(target => {
-                            const es = target.getDiscardableCards(target,"e", (card) => get.suit(card, target) === suit);
-                            if(es.length) return true;
-                            return target.hasKnownCards(player, (card) => {
-                                return get.suit(card, target) == suit && target.getDiscardableCards(target,"h").includes(card)
-                            });
+                            const hes = target.getDiscardableCards(target,"he", (card) => get.suit(card, target) === suit && card.isKnownBy(player));
+                            return hes.length > 0;
                         }).slice(0, 1);
                         if (enemies.includes(target)) return 1;
                         if(player.hasSkill(`waterjunlve`) && targets.includes(player)) {
@@ -2151,7 +2148,7 @@ export const TAF_wuSkills = {
                     const result = await player.chooseTarget(setColor(prompt), [1, choosenum], true, (card, player, target) => {
                         return targets.includes(target);
                     }).set('ai', (target) => {
-                        const friends = player.getFriends_sorted(targets);
+                        const friends = getFriends(player, targets);
                         if(friends.length) {
                             const values = friends.slice(0, choosenum);
                             return values.includes(target) ? 1 : 0;

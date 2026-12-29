@@ -635,7 +635,7 @@ export const TAF_weiSkills = {
                             if(links.includes(1)) return 1;
                             if(links.includes(0) && shouyiA > 1) return 0;
                             return -1;
-                        } else if (player.getFriends_sorted(false).length === 0 && gainsum > 0) {
+                        } else if (getFriends(player).length <=1 && gainsum > 0) {
                             if(links.includes(1)) return 1;
                             if(links.includes(0) && shouyiA > 1) return 0;
                             return -1;
@@ -645,7 +645,7 @@ export const TAF_weiSkills = {
                     if (att < 2) {
                         return getnum();
                     } else {
-                        const friends = player.getFriends_sorted();
+                        const friends = getFriends(player);
                         const canSaveCards = [];
                         for(const friend of friends) {
                             const cards = friend.getCards('hes').filter(card => friend.canSaveCard(card, target));
@@ -1405,7 +1405,7 @@ export const TAF_weiSkills = {
             const usedSuits = player.storage[`thunderqizhi`] || [];
             const chooseTargetAI = () => {
                 const result = { bool: false, me:{ cards:[] }, choose: { cards:[], targets:[] }};
-                const friends = getFriends(player, targets, false, true);
+                const friends = getFriends(player, targets, true);
                 const enemies = targets.filter(target => !friends.includes(target));
                 const aiTargets = player.storage[`thunderqizhi_sameSuit`] ? extFunction.fyShuffle(enemies) : friends.concat(extFunction.fyShuffle(enemies));
                 if(!aiTargets.length) return result;

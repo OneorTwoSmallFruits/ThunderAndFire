@@ -1836,59 +1836,90 @@ class yzlhGet {
         }
         return out;
     };
+    /**@type {Set<string>} */
+    #inpile_Names = new Set();//缓存卡牌名称
+    /**@type {Set<string>} */
+    #inpile_Natures = new Set();//缓存卡牌属性
+    /** @type {Set<VCard>}*/
+    #viewAsCards = new Set();//用于缓存当前牌堆所有牌的ViewAs列表
+    get inpileList(){
+        return lib?.card?.list || [];
+    };
     /**
-     * 获取当前牌堆所有牌的ViewAs列表
-     * @param  {...(string|function(VCard):boolean)}  args - 
+     * 获取当前牌堆所有符合条件的ViewAs列表
+     * @param  {...(string|(card:VCard,player:Player)=>boolean)}  args 
      * @returns {VCard[]}
-     * @example
-     * get.viewAsCards();
      * get.viewAsCards('longhun');
      */
     viewAsCards(...args){
         const viewAs = [];
-        let storagekey = undefined;
-        let player = false;
-        let filterCard = (card) => true;
-        for(const arg of args) {
+        let storage = undefined, player = false, filterCard = (card, player) => true;
+        for(const arg of args){
             if(typeof arg === 'string') {
-                if(arg === 'name' || arg === 'isCard' || arg === 'nature') continue;
-                storagekey = arg;
+                storage = arg;
             } else if(typeof arg === 'function') {
                 filterCard = arg;
             } else if(get.itemtype(arg) === 'player') {
                 player = arg;
             }
         }
-        const list = lib?.card?.list || [];
-        for(const item of list) {
-            if(!Array.isArray(item)) continue;
-            const name = item[2];
-            if(!name || typeof name !== 'string') continue;
-            if(!lib.inpile.includes(name)) continue;
-            const getnature = item[3];
-            let nature = undefined;
-            if(getnature && typeof getnature === 'string' && lib.inpile_nature.includes(getnature)) {
-                nature = getnature;
+        const needUpdate = (()=> {
+            if(!this.#viewAsCards.size) return true;
+            if(lib.inpile.length !== this.#inpile_Names.size) return true;
+            if(lib.inpile.some(name => !this.#inpile_Names.has(name))) return true;
+            if(lib.inpile_nature.length !== this.#inpile_Natures.size) return true;
+            return lib.inpile_nature.some(nature => !this.#inpile_Natures.has(nature));
+        })();
+        if(needUpdate) {
+            const allCards = [];
+            this.#inpile_Names = new Set(lib.inpile);
+            this.#inpile_Natures = new Set(lib.inpile_nature);
+            const keys = new Set();
+            const list = this.inpileList;
+            for(const item of list) {
+                if(!Array.isArray(item) || !item.length) continue;
+                const name = item[2] || undefined;
+                if(!name || typeof name !== 'string' || !lib.inpile.includes(name)) continue;
+                const nature = (()=>{
+                    if(item[3] && typeof item[3] === 'string' && lib.inpile_nature.includes(item[3])) return item[3];
+                    return undefined;
+                })();
+                const key = `${name}|${nature ?? ''}`;
+                if(keys.has(key)) continue;
+                keys.add(key);
+                const Vcard = { name: name, nature: nature, isCard: true};
+                const card = get.autoViewAs(Vcard, "unsure");
+                allCards.push(card);
             }
-            if(viewAs.some(cardx => cardx.name === name && cardx.nature === nature)) continue;
-            const Vcard = { name: name, nature: nature, isCard: true};
-            const card = get.autoViewAs(Vcard, "unsure");
-            if(typeof storagekey === 'string') {
-                card[storagekey] = true;
-                card.storage[storagekey] = true;
+            const typeOrder = { basic: 0, trick: 1, delay: 2, equip: 3 };
+            allCards.sort((a, b) => {
+                const typeA = typeOrder[get.type(a)] ?? 99;
+                const typeB = typeOrder[get.type(b)] ?? 99;
+                if(typeA !== typeB) return typeA - typeB;
+                return extGet.yzlhSetGet.nameNum(a, false) - extGet.yzlhSetGet.nameNum(b, false);
+            });
+            this.#viewAsCards = new Set(allCards);
+            return this.viewAsCards(...args);
+        } else {
+            const viewAsCards = this.#viewAsCards;
+            for(const card of viewAsCards) {
+                const keys = [`cards`,`isCard`,`storage`,`name`,`nature`];
+                for(const item in card) {
+                    if(keys.includes(item)) continue;
+                    delete card[item];
+                }
+                card.storage = {};
+                if(typeof storage === 'string') {
+                    card[storage] = true;
+                    card.storage[storage] = true;
+                }
+                if(!filterCard(card, player)) continue;
+                viewAs.push(card);
             }
-            if(!filterCard(card, player)) continue;
-            viewAs.push(card);
         }
-        const typeOrder = { basic: 0, trick: 1, delay: 2, equip: 3 };
-        viewAs.sort((a, b) => {
-            const typeA = typeOrder[get.type(a)] ?? 99;
-            const typeB = typeOrder[get.type(b)] ?? 99;
-            if(typeA !== typeB) return typeA - typeB;
-            return extGet.yzlhSetGet.nameNum(a, player) - extGet.yzlhSetGet.nameNum(b, player);
-        });
         return viewAs;
     };
+    #yzlhViewAs = new Set();//用于缓存银竹离火衍生卡牌的ViewAs列表
     /**
      * 获取银竹离火衍生卡牌的ViewAs列表
      * @returns {VCard[]}
@@ -1896,6 +1927,7 @@ class yzlhGet {
      * get.yzlhViewAs();
      */
     yzlhViewAs(){
+        if(this.#yzlhViewAs.size) return [...this.#yzlhViewAs];
         const viewAs = [];
         const list = extGet.yzlhCards(true);
         const getNatures = (info) => {
@@ -1944,6 +1976,7 @@ class yzlhGet {
             if(typeA !== typeB) return typeA - typeB;
             return extGet.yzlhSetGet.nameNum(a, false) - extGet.yzlhSetGet.nameNum(b, false);
         });
+        for(const card of viewAs) this.#yzlhViewAs.add(card);
         return viewAs;
     };
     /**
@@ -2511,6 +2544,11 @@ class yzlhGet {
 };
 extFunction.bindClassToPrototype(yzlhGet, Get.prototype, 'get');
 let extGet = new yzlhGet();
+lib.arenaReady.push(() => {//缓存
+    game.broadcastAll((extGet) => {
+        extGet.yzlhViewAs();
+    }, extGet);
+});
 export {
     yzlhGet,
     extGet,

@@ -1901,7 +1901,7 @@ export const TAF_qunSkills = {
                             if(links.includes(1)) return 1;
                             if(links.includes(0) && shouyiA > 1) return 0;
                             return -1;
-                        } else if (player.getFriends_sorted(false).length === 0 && gainsum > 0) {
+                        } else if (getFriends(player).length <= 1 && gainsum > 0) {
                             if(links.includes(1)) return 1;
                             if(links.includes(0) && shouyiA > 1) return 0;
                             return -1;
@@ -1911,7 +1911,7 @@ export const TAF_qunSkills = {
                     if (att < 2) {
                         return getnum();
                     } else {
-                        const friends = player.getFriends_sorted();
+                        const friends = getFriends(player);
                         const canSaveCards = [];
                         for(const friend of friends) {
                             const cards = friend.getCards('hes').filter(card => friend.canSaveCard(card, target));
