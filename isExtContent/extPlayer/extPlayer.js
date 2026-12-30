@@ -2970,7 +2970,7 @@ class yzlhPlayer {
     };
     /**
      * 是否设置了谋些功能性的的技能标签
-     * @param {'noTurnover'|'noLink'} tag 标签名
+     * @param {'noTurnover'|'noLink'|'nofire'|'nothunder'|'nodamage'} tag 标签名
      * @example
      * game.me.getPlayerSetTagResult('noTurnover');
      * game.me.getPlayerSetTagResult('noLink');

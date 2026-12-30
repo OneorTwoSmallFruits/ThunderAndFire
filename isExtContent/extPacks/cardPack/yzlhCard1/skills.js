@@ -143,6 +143,7 @@ const equipSkills = {
         },
         position: "hs",
         selectCard: 1,
+        yzlhViewAs:['TAF_huoshan','TAF_leishan'],
         viewAs: function (cards, player) {
             if (cards.length) {
                 const ViewAs = get.info('TAF_yousijian_skill').getViewAs(player);

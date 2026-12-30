@@ -1542,6 +1542,72 @@ class yzlhGame {
         }
         return false;
     };
+    /**
+     * 是否设置了谋些功能性的的技能标签
+     * @param {'noTurnover'|'noLink'|'isLink'|'nofire'|'nothunder'|'noice'|'nonature'|'nodamage'|'noTrick'|'noTrick2'} tag 标签名
+     * @param {Player} player 
+     * @example
+     * game.getPlayerSetTagResult('noTurnover', game.me);
+     * game.getPlayerSetTagResult('noLink', game.me);
+     * game.getPlayerSetTagResult('nofire', game.me);
+     */
+    getPlayerSetTagResult(tag, player){
+        const result = { bool: false, skill: undefined};
+        if(!player || get.itemtype(player) !== 'player') return result;
+        if(!tag || typeof tag !== 'string') return result;
+        const skills = [];
+        let getTrue = 0, getFalse = 0;
+        /**@type {string[]} */
+        const allSkills = game.expandSkills(player.getSkills(null));
+        for(const skill of allSkills) {
+            const info = get.info(skill);
+            if(!info || !info.ai || !info.ai[tag]) continue;
+            const item = info.ai[tag];
+            if(typeof item === 'boolean') {
+                skills.push(skill);
+                const tagResult = player.hasSkillTag(tag, null, { skill, player });
+                if(tagResult !== void 0 && typeof tagResult === 'boolean') {
+                    if(tagResult) getTrue++;
+                    else getFalse++;
+                } else {
+                    if(item) getTrue++;
+                    else getFalse++;
+                }
+            }
+        }
+        if(getTrue > getFalse && getTrue > 0) {
+            result.bool = true;
+            const sorted = skills.sort((a,b) => {
+                if(get.priority(a) !== get.priority(b)) return get.priority(b) - get.priority(a);
+                return allSkills.indexOf(a) - allSkills.indexOf(b);
+            });
+            result.skill = sorted[0];
+        }
+        return result;
+    };
+    /**
+     * 检查技能是否需要播报日志
+     * @param {string} skill 
+     * @param {Player} player 
+     */
+    goonLogSkill(skill, player){
+        if(!extGame.checkisSkill(skill)) return false;
+        if(!player || get.itemtype(player) !== 'player') return false;
+        const info = get.info(skill);
+        let log = true;
+        if(`popup` in info && typeof info.popup === 'boolean' && !info.popup) {
+            log = false;
+        }
+        if(`silent` in info && typeof info.silent === 'boolean' && info.silent) {
+            log = false;
+        }
+        if(!log) return false;
+        const sourceSkill = get.sourceSkillFor(skill);
+        game.broadcastAll((sourceSkill, player, extGame) => {
+            player.logSkill(sourceSkill);
+        }, sourceSkill, player, extGame);
+        return true;
+    };
 };
 extFunction.bindClassToPrototype(yzlhGame, Game.prototype, 'game');
 let extGame = new yzlhGame();

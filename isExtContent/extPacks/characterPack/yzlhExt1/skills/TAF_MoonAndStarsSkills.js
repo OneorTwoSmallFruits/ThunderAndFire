@@ -1858,10 +1858,14 @@ export const TAF_MoonAndStarsSkills = {
                 const tagCards = player.getCards("h", card => tags.some(tag => card.hasGaintag(tag)));
                 if(!tagCards.includes(card)) return num;
                 for(const tag in tagsMap) {
-                    if(card.hasGaintag(tag) && tagsMap[tag].effect(player, true) > 0) {
-                        const orderList = player.getCards("hs").map(card => extGet.originalOrder(card, player));
-                        const max = Math.max(...orderList);
-                        return max + tagsMap[tag].effect(player, true);
+                    if(card.hasGaintag(tag)) {
+                        if(tagsMap[tag].effect(player, true) > 0){
+                            const orderList = player.getCards("hs").map(card => extGet.originalOrder(card, player));
+                            const max = Math.max(...orderList);
+                            return max + tagsMap[tag].effect(player, true);
+                        } else {
+                            return num * 0.985;
+                        }
                     }
                 }
                 return num;

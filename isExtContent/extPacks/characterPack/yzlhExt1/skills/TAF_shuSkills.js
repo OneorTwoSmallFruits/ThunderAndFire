@@ -2119,839 +2119,320 @@ export const TAF_shuSkills = {
         "_priority":0,
     },
     //姜维
-    firelinyan:{
-        audio:"ext:银竹离火/audio/character/skill:6",
-        mark :true,
-        marktext:"<font color= #FF2400>麟焱</font>",
-        intro: {
-            content: function (storage, player) {
-                const Vcards = player.firelinyan_countlists || [];
-                const usedVcards = player.firelinyan_countChoosed || [];
-                const formatCards = (cards) => {
-                    return cards.map(card => {
-                        const nature = card.nature ? get.translation(card.nature) : '';
-                        const name = get.translation(card.name);
-                        return nature + name;
-                    }).join('、');
-                };
-                let result1 = "<font color=#FF2400>麟焱记录：</font>" + (Vcards.length ? formatCards(Vcards) : "无") + "；";
-                let result2 = "<font color=#FF2400>已选择牌名：</font>" + (usedVcards.length ? formatCards(usedVcards) : "无") + "。";
-                return result1 + "<br>" + result2;
+    firejuemou: {
+        audio:"ext:银竹离火/audio/character/skill:2",
+        mark: true,
+        marktext: "☯",
+        intro:{
+            name:"<font color= #FF2400>绝谋</font>",
+            onunmark: true,
+            content:(storage, player) => {
+                const bool = player.storage[`firejuemou`];
+                let yang = `阳，可将一张锦囊牌当作一张${get.poptip('firejuemouSha')}使用或打出，并受到一点🔥伤害。`;
+                let yin = `阴，可将一张锦囊牌当作一张${get.poptip('jiu')}使用或打出，并受到一点⚡伤害。`;
+                return !bool? yang : yin;
             },
-            markcount: function(num, player) {
-                return (player.firelinyan_countlists && player.firelinyan_countlists.length) || 0;
-            },
-            name:"<font color= #FF2400>麟焱</font>",
         },
-        trigger:{
-            player:["dyingAfter"],
-            global:["loseAfter","loseAsyncAfter","cardsDiscardAfter"],
+        enable: ["chooseToUse", "chooseToRespond"],
+        locked: false,
+        zhuanhuanji:(player, skill) => {
+            player.storage[skill] = !player.storage[skill];
+            const bool = player.storage[skill];
+            if(!bool) player.changeSkins(0);
+            else player.changeSkins(1);
         },
-        locked:false,
-        changeGroup:['shu','qun'],
-        categories(skill, player) {
-            const changeGroup = lib.skill[skill].changeGroup;
-            if(Array.isArray(changeGroup) && changeGroup.length === 2) {
-                return ['势力转换技'];
-            } else {
-                return [];
-            }
-        },
-        async init(player, skill) {
-            if (!player.firelinyan_changed) player.firelinyan_changed = false;
-            if (!player.firelinyan_countMarks) player.firelinyan_countMarks = 0;
-            if (!player.firelinyan_countlists) player.firelinyan_countlists = [];
-            if (!player.firelinyan_countChoosed) player.firelinyan_countChoosed = [];
-            await extGame.changeGroupSkill(player, skill);
-            player.update();
-        },
-        async onremove(player, skill) {
-            await extGame.removeGroupSkill(player, skill);
-        },
-        changeSkins: async function (player) {
-            const names = ["fire_jiangwei", "fire_jiangwei1"];
-            if (!game.getExtensionConfig('银竹离火', "TAFset_skinschange")) return;
-            const skinsID = player.getSkinID();
-            if (!names.includes(skinsID)) return;
-            if (skinsID === "fire_jiangwei") {
-                player.changeSkins(1);
-            } else if (skinsID === "fire_jiangwei1") {
-                player.changeSkins(0);
-            }
-        },
-        filter:function (event, player, name) {
-            if (name === 'dyingAfter') {
-                return player.isAlive() && player.firelinyan_changed;
-            } else {
-                if (player.firelinyan_changed) return;
-                const cards = event.getd();
-                for (const i of cards) {
-                    if (!get.tag(i, 'damage')) {
-                        return true;
-                    }
+        getViewAs: (player)=> {
+            if(!player || get.itemtype(player) != "player") return undefined;
+            const tricks = player.getCards(`he`, card => {
+                if(get.type2(card, player) !== "trick") return false;
+                const mod2 = game.checkMod(card, player, "unchanged", "cardEnabled2", player);
+                if (mod2 !== "unchanged") {
+                    return Boolean(mod2);
                 }
-                return; 
-            }
-        },
-        derivation: ["fireranji"],
-        async cost(event, trigger, player) {
-            const Time = event.triggername;
-            const changeSkins = get.info('firelinyan').changeSkins;
-            if (Time == 'dyingAfter') {
-                player.firelinyan_changed = false;
-                player.firelinyan_countMarks = 0;
-                player.firelinyan_countlists = [];
-                player.firelinyan_countChoosed = [];
-                for (let key in player.storage) {
-                    if (key.startsWith('firelinyan')) {
-                        player.storage[key] = false;
-                    }
-                }
-                player.removeSkill('fireranji');
-                if (player.group !== 'shu') player.changeGroup("shu");
-                player.markSkill('firelinyan');
-                const prompt = setColor("重置了技能〖麟焱〗。")
-                game.log(player, prompt);
-                await changeSkins(player);
-            } else {
-                const cards = trigger.getd();
-                let newCount = 0; 
-                for (const card of cards) {
-                    const name = card.name;
-                    const nature = card.nature || '';
-                    const Vcard = { name: name, nature: nature, isCard: true };
-                    if (!get.tag(card, 'damage') && !player.firelinyan_countlists.some(card => card.name === name && card.nature === nature)) {
-                        player.firelinyan_countlists.push (Vcard);
-                        player.markSkill('firelinyan');
-                        newCount++;
-                    }
-                }
-                player.firelinyan_countMarks += newCount;
-                /**
-                 * 每大于三的倍数一次,便执行一次！
-                 */
-                let count = player.firelinyan_countMarks;
-                let level = 3;
-                let getshowCards = [];
-                while (count >= level) {
-                    let levelChar = String.fromCharCode(65 + (level / 3) - 1);
-                    let storageKey = `firelinyan${levelChar}`;
-                    if (!player.storage[storageKey]) {
-                        player.storage[storageKey] = true;
-                        const Vcards = player.firelinyan_countlists;
-                        const getCanChooseVcards = Vcards.filter(card => !player.firelinyan_countChoosed.some(used => {
-                            return used.name === card.name && used.nature === card.nature;
-                        }));
-                        let lists = [];
-                        for (const Vcard of getCanChooseVcards) {
-                            const name = Vcard.name;
-                            const nature = Vcard.nature;
-                            const type = get.type(name);
-                            lists.push([type, '', name, nature]);
-                        }
-                        if (lists && lists.length > 0) {
-                            const prompt = setColor("〖麟焱〗：是否请选择一个记录牌牌？")
-                            const chooseButton = await player.chooseButton([
-                                prompt, [lists, "vcard"]
-                            ]).set("ai", function (button) {
-                                const sortedVcards = getCanChooseVcards.sort((a,b) => {
-                                    const aValue = get.value(a, player);
-                                    const bValue = get.value(b, player);
-                                    if (bValue && aValue && aValue !== bValue) return bValue - aValue;
-                                });
-                                return button.link[2] === sortedVcards[0].name && button.link[3] === sortedVcards[0].nature;
-                            }).forResult();
-                            if (chooseButton.bool) {
-                                const cardName = chooseButton.links[0][2];
-                                const cardNature = chooseButton.links[0][3];
-                                const Vcard = { name: cardName, nature: cardNature, isCard: true };
-                                if (!player.firelinyan_countChoosed.some(used => {
-                                    return used.name === Vcard.name && used.nature === Vcard.nature;
-                                })){
-                                    player.firelinyan_countChoosed.push(Vcard);
-                                }
-                                const info = {name: cardName};
-                                if (cardNature !== '') info.nature = cardNature;
-                                const gaincards = await player.specifyCards(info,1);
-                                if(gaincards && gaincards.length > 0) {
-                                    getshowCards.push(gaincards[0]);
-                                }
-                            }
-                        }
-                    }
-                    level += 3;
-                }
-                if (count >= 9 || getshowCards.length > 0) {
-                    event.result = {
-                        bool: true,
-                        cost_data: {
-                            cards: getshowCards,
-                            count: player.firelinyan_countMarks,
-                        }
-                    };
-                }
-            }
-        },
-        async content(event, trigger, player) {
-            const {cards, count} = event.cost_data;
-            if (cards && cards.length > 0) {
-                for(const card of cards) {
-                    let num = get.number(card);
-                    if(!num || typeof num !== 'number') num = 0;
-                    const setnum = player.firelinyan_countMarks;
-                    let text = num < setnum ? "，小于〖麟焱〗当前已记录牌名数量。" : "，大于等于〖麟焱〗当前已记录牌名数量。";
-                    const prompt = setColor(get.translation(player) + "发动了〖麟焱〗：展示的牌的点数是" + num + text);
-                    await player.showCards(card, prompt);
-                    if(num < setnum) player.recover();
-                    const targets = game.filterPlayer(o =>{
-                        return o.isIn() && o.getGainableCards(player, "he").length > 0 && o !== player;
-                    });
-                    if (targets.length > 0) {
-                        const result = await player.chooseTarget("请选择一名其他角色令其交予你一张牌", function (card, player, target) {
-                            return targets.includes(target);
-                        }).set('ai', function (target) {
-                            const enemys = targets.filter(o => get.attitude(player,o) < 2).sort((a,b) => {
-                                if (a.countCards('he') !== b.countCards('he')) return a.countCards('he') - b.countCards('he');
-                                return a.hp - b.hp;
-                            });
-                            if (enemys.length > 0) {
-                                return target === enemys[0];
-                            }
-                            return target === targets[Math.floor(Math.random() * targets.length)];
-                        }).set('forced', true).forResult();
-                        if (result.bool) {
-                            const chooseResult = await result.targets[0].chooseCard("he", true, `选择交给${get.translation(player)}一张牌`).forResult();
-                            if (chooseResult.bool) {
-                                const choosecards = chooseResult.cards;
-                                await result.targets[0].give(choosecards, player);
-                                let gainedCardNumber = get.number(choosecards[0]);
-                                if (gainedCardNumber < num) {
-                                    game.log(player, '从', result.targets[0], setColor('获得的牌点数小于〖麟焱〗展示牌的点数。'));
-                                    await result.targets[0].damage(1,'fire', 'nocard', player);
-                                } else {
-                                    game.log(player, '从', result.targets[0], setColor('获得的牌点数大于等于〖麟焱〗展示牌的点数。'));
-                                    await result.targets[0].draw();
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            if (count && count >= 9) {
-                const changeSkins = get.info('firelinyan').changeSkins;
-                player.firelinyan_changed = true;
-                if (player.group !== 'qun') player.changeGroup("qun");
-                if (!player.hasSkill('fireranji',null,null,false)) player.addSkill('fireranji');
-                await changeSkins(player);
-                const prompt = setColor("暂时将势力切换至「群」、获得〖燃己〗、本技能失效至脱离濒死状态后反向执行此项，并重置〖麟焱〗。")
-                game.log(player, prompt);
-            }
-        },
-        ai:{
-            expose:0.35,
-            threaten: 1.5,
-        },
-        "_priority":1310,//与重置时机与君重合！
-    },
-    firebazhen:{
-        audio:"ext:银竹离火/audio/character/skill:1",
-        trigger:{
-            player:["damageBegin","chooseToRespondBegin","chooseToUseBegin"],
-        },
-        forced:true,
-        async init(player, skill) {
-            if (player.hasEquipableSlot(2)) player.disableEquip(2);
-        },
-        filter:function(event, player, name) {
-            if (name == 'damageBegin') {
-                return event.hasNature("fire") && event.num > 1;
-            } else {
-                //是否已被响应
-                if (event.responded) return;
-                // 检查卡牌是否可被过滤
-                if (!event.filterCard || !event.filterCard({ name: "shan" }, player, event)) return;
-                // 检查是否可以响应“闪”
-                if (event.name == "chooseToRespond" && !lib.filter.cardRespondable({ name: "shan" }, player, event)) return false;
                 return true;
-            }
-        },
-        async content(event, trigger, player) {
-            const Time = event.triggername; 
-            if (Time == 'damageBegin') {
-                trigger.num = 1;
+            });
+            if(!tricks.length) return undefined;
+            const bool = player.storage[`firejuemou`];
+            let card;
+            if(!bool) {
+                const color = get.hpColor(player);
+                let nature = undefined;
+                if(color === "yellow") {
+                    nature = "thunder";
+                } else if(color === "red") {
+                    nature = "fire";
+                }
+                card = { name: 'sha', nature: nature, isCard: true };
             } else {
-                let result = await player.judge(function (card) {
-                    if (player.group === 'qun') {
-                        return get.suit(card) === 'spade' ? 2 : -2;
-                    } else if (player.group === 'shu') {
-                        return get.suit(card) === 'heart' ? 2 : -2;
-                    }
-                }).forResult();
-                let card = result.card;
-                if (card) {
-                    let suit = get.suit(card);
-                    if (player.group === 'qun') {
-                        if (suit == 'spade') {
-                            trigger.untrigger();
-                            trigger.set("responded", true);
-                            trigger.result = { bool: true, card: { name: "shan", isCard: true } };
-                            game.log(player, '的技能', '#g【八阵】', '判断结果为：黑色，已视为打出一张闪！');
-                        } else {
-                            game.log(player, '的技能', '#g【八阵】', '判断结果为：红色，判定失效！');
-                        }
-                    } else if (player.group === 'shu') {
-                        if (suit == 'heart') {
-                            trigger.untrigger();
-                            trigger.set("responded", true);
-                            trigger.result = { bool: true, card: { name: "shan", isCard: true } };
-                            game.log(player, '的技能', '#g【八阵】', '判断结果为：红色，已视为打出一张闪！');
-                        } else {
-                            game.log(player, '的技能', '#g【八阵】', '判断结果为：黑色，判定失效！');
-                        }
-                    }
+                card = { name: 'jiu', nature: undefined, isCard: true };
+            }
+            const vCard = get.autoViewAs(card, "unsure");
+            vCard.firejuemou = true;
+            vCard.storage[`firejuemou`] = true;
+            return vCard;
+        },
+        filter:(event, player) => {
+            const filter = event.filterCard;
+            if(!filter || typeof filter !== "function") return false;
+            const ViewAs = get.info(`firejuemou`).getViewAs(player);
+            if(!ViewAs) return false;
+            return filter(ViewAs, player, event);
+        },
+        filterCard:(card, player, event) => {
+            event = event || _status.event;
+            const filter = event._backup.filterCard;
+            if(!filter || typeof filter !== "function") return false;
+            const ViewAs = get.info(`firejuemou`).getViewAs(player);
+            if(!ViewAs) return false;
+            if(!filter(ViewAs, player, event)) return false;
+            const tricks = player.getCards(`he`, card => {
+                if(get.type2(card, player) !== "trick") return false;
+                const mod2 = game.checkMod(card, player, "unchanged", "cardEnabled2", player);
+                if (mod2 !== "unchanged") {
+                    return Boolean(mod2);
+                }
+                return true;
+            });
+            return tricks.includes(card);
+        },
+        selectCard: 1,
+        position: "he",
+        yzlhViewAs:['TAF_huoshan','TAF_leishan'],
+        viewAs:(cards, player) => {
+            if (cards.length) {
+                const ViewAs = get.info(`firejuemou`).getViewAs(player);
+                if(!ViewAs) return null;
+                ViewAs.cards = cards;
+                return ViewAs;
+            }
+            return null;
+        },
+        check:(card) => {
 
+        },
+        precontent: async function (event, trigger, player) {
+            const bool = player.storage[`firejuemou`];
+            const nature = !bool ? `fire` : `thunder`;
+            await player.draw();
+            await player.damage(1, nature, player).set(`skill`, `firejuemou`);
+            player.changeZhuanhuanji(`firejuemou`);
+        },
+        promptfunc:(event, player) => {
+            const ViewAs = get.info(`firejuemou`).getViewAs(player);
+            if(!ViewAs) return ``;
+            let name = ViewAs.name;
+            let nature = ViewAs.nature || ``;
+            const cardName = name === `sha` ? `${get.translation(nature)}${get.translation(name)}` : get.translation(name);
+            const bool = player.storage[`firejuemou`];
+            const damage = !bool ? `🔥` : `⚡`;
+            return setColor(`是否将一张锦囊牌当作一张〖${cardName}〗使用或打出，并受到一点${damage}伤害？`);
+        },
+        hiddenCard: (player, name) => {
+            const ViewAs = get.info(`firejuemou`).getViewAs(player);
+            if(!ViewAs) return false;
+            return ViewAs.name === name;
+        },
+        ai: {
+            order:(item, target) => {
+                let player = target;
+                if(!player || get.itemtype(player) != "player") player = get.player();
+                if(!player || get.itemtype(player) != "player") return 0;
+                const ViewAs = get.info(`firejuemou`).getViewAs(player);
+                if(!ViewAs) return 0;
+                //get.order(`firejuemou`, game.me);
+                return extGet.originalOrder(ViewAs, player) + 2;
+            },
+            effect: {
+                player: function(card, player, target) {
+                    if(!card || typeof card !== "object" || card == null) return;
+                    if(!(`firejuemou` in card) || typeof card.firejuemou !== "boolean" || !card.firejuemou) return;
+                    if(get.tag(card, "recover") && get.attitude(player, target) < 2) return;
+                    if(get.tag(card, "damage") && get.attitude(player, target) >= 2) return;
+                    if(get.type(card) == "delay" && get.attitude(player, target) >= 2) return;
+                    const getEffect = (()=>{
+                        /**@type {Player[]} */
+                        const allPlayer = game.filterPlayer(o => o !== player);
+                        let eff = 0;
+                        if(!player.isLinked()) return eff;
+                        const bool = player.storage[`firejuemou`];
+                        const nature = !bool ? `fire` : `thunder`;
+                        const tags = ["nodamage", `no${nature}`];
+                        for(const target of allPlayer) {
+                            if(!target.isLinked()) continue;
+                            if(tags.some(tag => target.hasSkillTag(tag, null, { player: target , target:  player}))) continue;
+                            const isFriend = player.getTargetIsFriend(target);
+                            const alive = Boolean(target.getAliveBool(1));
+                            eff += isFriend ? (alive ? -1 : -2) : (alive ? 1 : 1.5);
+                        }
+                        return eff;
+                    })();
+                    if(getEffect < 0) return;
+                    return [1, 2];
+                },
+            },
+        },
+        "_priority": 0,
+    },
+    firefuzhan: {
+        audio:"ext:银竹离火/audio/character/skill:2",
+        init: async function (player, skill) {
+            if(!player.storage[skill]) player.storage[skill] = 0;
+            if (game.phaseNumber > 0 || game.roundNumber > 0) {//中途切换角色加入姜维或获得此技能
+                const getCards = player.getCards(`h`, card => get.itemtype(card) == "card");
+                player.storage[skill] = getCards.length;
+                const evenCards = getCards.filter((card, index) => index % 2 === 0);
+                if(evenCards.length > 0) {
+                    player.logSkill(skill);
+                    player.addGaintag(evenCards, `firefuzhan_tag`);
+                }
+            };
+        },
+        onremove: async function (player, skill) {
+            delete player.storage[skill];
+        },
+        mod: {
+            targetInRange(card, player, target) {
+                if(target.isLinked()) return true;
+            },
+            cardUsableTarget(card, player, target) {
+                if(target.isLinked()) return true;
+            },
+            cardname(card, player) {
+                const cards = player.getCards(`h`, card => card.hasGaintag(`firefuzhan_tag`));
+                if(cards.includes(card)) return `tiesuo`;
+            },
+            cardRecastable(card, player, source) {
+                const cards = player.getCards(`h`, card => card.hasGaintag(`firefuzhan_tag`));
+                if(cards.includes(card)) return false;
+            },
+        },
+        trigger: {
+            player: ["gainAfter","drawAfter"],
+            global: ["gameDrawAfter","loseAsyncAfter"],
+        },
+        locked: true,
+        filter:(event, player, name) => {
+            return true;
+        },
+        async cost(event, trigger, player) {
+            const name = event.triggername;
+            if(name === "gameDrawAfter"){
+                const getCards = player.getCards(`h`, card => get.itemtype(card) == "card");
+                player.storage[`firefuzhan`] = getCards.length;
+                const evenCards = getCards.filter((card, index) => index % 2 === 0);
+                if(evenCards.length > 0) {
+                    event.result = { bool: true, cards: evenCards };
+                }
+            } else if(name === "drawAfter") {
+                const evenCards = [];
+                const cards = trigger?.result?.cards || [];
+                for(const card of cards) {
+                    player.storage[`firefuzhan`] ++;
+                    if(player.storage[`firefuzhan`] % 2 === 0 ) {
+                        evenCards.push(card);
+                    }
+                }
+                if(evenCards.length > 0) {
+                    event.result = { bool: true, cards: evenCards };
+                }
+            } else {
+                const parent = trigger.getParent();
+                if(parent && parent.name === "draw") return;
+                const cards = trigger.getg(player);
+                if(!cards || cards.length == 0) return;
+                const evenCards = [];
+                for(const card of cards) {
+                    player.storage[`firefuzhan`] ++;
+                    if(player.storage[`firefuzhan`] % 2 === 0) {
+                        evenCards.push(card);
+                    }
+                }
+                if(evenCards.length > 0) {
+                    event.result = { bool: true, cards: evenCards };
                 }
             }
         },
-        ai:{
-            respondShan: true,
-            freeShan: true,
-            skillTagFilter: function (player, tag) {
-                if (tag !== "respondShan" && tag !== "freeShan") return;
-                return true;
-            },
-            threaten: function(player, target) {
-                var att = get.attitude(player, target);
-                if (att < 2) return 2;
-                else return 0.5;
-            },
-            effect:{
-                target:function(card, player, target) {
-                    if (get.tag(card, "respondShan")) return 0.5;
-                    if (get.tag(card, 'firedamage') >= 2) return 0.5;
-                },
-            },
+        async content(event, trigger, player) {
+            player.addGaintag(event.cards, `firefuzhan_tag`);
         },
-        group: ["firebazhen_global"],
+        group: ["firefuzhan_link","firefuzhan_nature","firefuzhan_recover"],
         subSkill: {
-            global: {
-                trigger:{
-                    global:[ "chooseToRespondBegin","chooseToUseBegin" ],
-                },
-                firstDo: true,
-                superCharlotte: true,
-                charlotte: true,
+            link: {
+                lastDo: true,
+                forced: true,
+                popup: false,
                 silent: true,
-                priority: Infinity,
-                forced:true,
-                filter:function (event, player, name) {
-                    return player.hasEquipableSlot(2);
-                },
-                async content(event, trigger, player) {
-                    player.disableEquip(2);
+                ai:{
+                    isLink: true,
+                    effect:{
+                        player:(card, player, target) => {
+                            const name = get.name(card, player);
+                            if(!name || typeof name !== "string" || name !== "tiesuo") return;
+                            if(get.attitude(player, target) >=2) return;
+                            if(!target.isLinked() && !target.getPlayerSetTagResult('noLink').bool) {
+                                const hasLinked = game.hasPlayer(t =>{
+                                    if(t == target) return false;
+                                    return get.attitude(player, t) < 2 && t.isLinked();
+                                });
+                                if(hasLinked) return;
+                                const damageCards = player.getHasAllCards(true, `hs`, card => {
+                                    return get.tag(card,"damage") >= 1 && player.hasUseTarget(card,false,false);
+                                });
+                                console.log(damageCards);
+                                if(damageCards.length) {
+                                    return [1,1];
+                                }
+                            }
+                        },
+                    },
                 },
                 sub: true,
-                sourceSkill: "firebazhen",
-                "_priority": Infinity,
+                sourceSkill: "firefuzhan",
+                "_priority": -Infinity,
             },
-        },
-        "_priority":0,
-    },
-    fireranji:{
-        audio:"ext:银竹离火/audio/character/skill:6",
-        marktext:"<font color= #FF2400>燃己</font>",
-        intro:{
-            content:function(storage, player){
-                let nummark = player.countMark('fireranji'); 
-                return '<font color= #FF2400>当前已使用次数=　</font>' + nummark;
+            nature: {
+                audio: "firefuzhan",
+                trigger: {
+                    player: ["damageBegin4"],
+                },
+                forced: true,
+                lastDo: true,
+                filter:(event, player) => {
+                    return event.nature && typeof event.nature === "string" && event.num > 1;
+                },
+                async content(event, trigger, player) {
+                    trigger.num = 1;
+                    game.log(player, '受到的属性伤害无法超过1点。');
+                },
+                sub: true,
+                sourceSkill: "firefuzhan",
+                "_priority": -Infinity,
             },
-            name:"<font color= #FF2400>燃己</font>",
-        },
-        trigger:{
-            global:["damageBegin4"],
-        },
-        async init(player, skill) {
-
-        },
-        async onremove(player, skill) {
-
-        },
-        filter:function (event, player, name) {
-            if (!player.hasSkill('firelinyan',null,null,false)) return;
-            if (event.player == player || event.source == player) return;
-            if (!player.firelinyan_countlists || !player.firelinyan_countChoosed) return;
-            const Vcards = player.firelinyan_countlists;
-            const getCanChooseVcards = Vcards.filter(card => !player.firelinyan_countChoosed.some(used => {
-                return used.name === card.name && used.nature === card.nature;
-            }));
-            return event.num && event.num > 0 && getCanChooseVcards.length > 0;
-        },
-        locked:false,
-        async cost(event, trigger, player) {
-            const Vcards = player.firelinyan_countlists;
-            const getCanChooseVcards = Vcards.filter(card => !player.firelinyan_countChoosed.some(used => {
-                return used.name === card.name && used.nature === card.nature;
-            }));
-            let lists = [];
-            for (const Vcard of getCanChooseVcards) {
-                const name = Vcard.name;
-                const nature = Vcard.nature;
-                const type = get.type(name);
-                lists.push([type, '', name, nature]);
-            }
-            let getshowCards = [];
-            if (lists && lists.length > 0) {
-                const prompt = setColor("〖燃己〗：是否要从〖麟焱〗记录中选择一个未选择过的记录牌名令" + get.translation(trigger.player) + "获得一张同名牌并展示之？若如此做：你随机获得此牌花色序数与牌名字数之和张点数不同且牌名不同的牌并弃置以此法获得牌数半数向下取整张牌，最后将"+ get.cnNumber(trigger.num) + "点伤害转移至你。");
-                const chooseButton = await player.chooseButton([
-                    prompt, [lists, "vcard"]
-                ]).set("ai", function (button) {
-                    const target = trigger.player;
-                    const sortedVcards = getCanChooseVcards.sort((a,b) => {
-                        const aValue = get.value(a, target);
-                        const bValue = get.value(b, target);
-                        if (bValue && aValue && aValue !== bValue) return bValue - aValue;
-                    });
-                    function useSkill() {
-                        if (player.identity == "zhong" && target.identity == "zhu") {
-                            if (getAliveNum(target, trigger.num) <= 0) return true;
-                        }
-                        const att = get.attitude (player, target);
-                        if (att < 2) return false;//仅限友方
-                        if (target.isHealthy ()) return false;//友方满血不触发！
-                        if (getAliveNum(target, trigger.num) > 0 && target.hasSkillTag("maixue",false,player)) return false;//友方为卖血武将，且能存活！不触发！
-                        if (getAliveNum(player, trigger.num) <= 0) return false;//姜维不能存活则不触发
-                        const skilluse = player.countMark(event.name) + 1 - target.getDamagedHp();
-                        if (skilluse > 0) {
-                            if (player.isTurnedOver()) {
-                                return true;
-                            } else {
-                                return false;
-                            }
-                        } else {
-                            return true;
-                        }
+            recover: {
+                audio: "firefuzhan",
+                trigger: {
+                    player: ["dying"],
+                },
+                forced: true,
+                locked: false,
+                filter:(event, player) => {
+                    if(event.reason?.name === "damage") {
+                        const card = event.reason?.card;
+                        return !card;
                     }
-                    if (useSkill()) {
-                        return button.link[2] === sortedVcards[0].name && button.link[3] === sortedVcards[0].nature;
-                    } else {
-                        return false;
-                    }
-                }).forResult();
-                if (chooseButton.bool) {
-                    player.addMark("fireranji", 1);
-                    const cardName = chooseButton.links[0][2];
-                    const cardNature = chooseButton.links[0][3];
-                    const Vcard = { name: cardName, nature: cardNature, isCard: true };
-                    if (!player.firelinyan_countChoosed.some(used => {
-                        return used.name === Vcard.name && used.nature === Vcard.nature;
-                    })){
-                        player.firelinyan_countChoosed.push(Vcard);
-                    }
-                    const info = {name: cardName};
-                    if (cardNature !== '') info.nature = cardNature;
-                    const gaincards = await trigger.player.specifyCards(info,1);
-                    if(gaincards && gaincards.length > 0) {
-                        getshowCards.push(gaincards[0]);
-                    }
-                }
-            }
-            if (getshowCards.length > 0) {
-                event.result = {
-                    bool: true,
-                    targets: [trigger.player],//log日志
-                    cost_data: getshowCards,
-                };
-            }
-        },
-        async content(event, trigger, player) {
-            trigger.cancel();
-            const cards = event.cost_data;
-            if (cards && cards.length > 0) {
-                const SuitNum = getCardSuitNum(cards[0]) || 0;
-                const NameNum = getCardNameNum(cards[0]) || 0
-                const prompt = setColor(get.translation(trigger.player) + "，因〖燃己〗：展示牌的花色序数与牌名字数分别为：" + SuitNum + "、" + NameNum + "。");
-                await trigger.player.showCards(cards[0], prompt);
-                if(SuitNum + NameNum > 0) {
-                    await player.gainCardsNumbersAndNames(SuitNum + NameNum);
-                    const numdis = Math.floor((SuitNum + NameNum) / 2);
-                    if (numdis > 0) {
-                        await player.chooseToDiscard(numdis, 'he', true);
-                    }
-                }
-            }
-            const source = trigger.source || 'nosource';
-            player.damage(source, trigger.nature, trigger.num).set('card', trigger.card).set('cards', trigger.cards);
-            if (player.countMark(event.name) > trigger.player.getDamagedHp()) {
-                player.tempDisSkills(event.name);
-                await player.changeCardsTo(3, 'he');
-                player.turnOver();
-                player.link(true);
-                player.damage(1, "fire", "nosource");
-            }
-            player.when({ global:["phaseBegin","phaseEnd"] }).filter((event2, player2, name2) => {
-                return true;
-            }).step(async (event2, trigger2, player2) => {
-                player2.clearMark('fireranji');
-                await player2.removeSkill(event2.name);
-            });
-        },
-        ai:{
-            expose: 0.85,
-            threaten: 1.5,
-        },
-    },
-    firejuemou: {
-        audio:"ext:银竹离火/audio/character/skill:2",
-        mark: true,
-        marktext: "☯",
-        intro:{
-            name:"<font color= #FF2400>绝谋</font>",
-            onunmark: true,
-            content:(storage, player) => {
-                const bool = player.storage[`firejuemou`];
-                let yang = "阳，选择一张手牌，翻至背面。";
-                let yin = "阴，选择一张手牌，翻至正面。。";
-                return !bool? yang : yin;
+                    return false;
+                },
+                async content(event, trigger, player) {
+                    await player.recoverTo(1);
+                    //await player.draw(player.maxHp);
+                },
+                sub: true,
+                sourceSkill: "firefuzhan",
+                "_priority": 0,
             },
-        },
-        enable: "phaseUse",
-        usable:1,
-        zhuanhuanji:(player, skill) => {
-            player.storage[skill] = !player.storage[skill];
-            const bool = player.storage[skill];
-            if(!bool) player.changeSkins(0);
-            else player.changeSkins(1);
-        },
-        locked:false,
-        filter:(event, player) => {
-            const bool = player.storage[`firejuemou`];
-            const getCards = player.getCards(`h`, card => {
-                return get.itemtype(card) == "card" && (!bool ? !card.isTurnedOver() : card.isTurnedOver());
-            });
-            return getCards.length > 0;
-        },
-        filterCard:(card, player, event) => {
-            const bool = player.storage[`firejuemou`];
-            const getCards = player.getCards(`h`, card => {
-                return get.itemtype(card) == "card" && (!bool ? !card.isTurnedOver() : card.isTurnedOver());
-            });
-            return getCards.includes(card);
-        },
-        selectCard: 1,
-        discard: false,
-        lose: false,
-        position: "h",
-        prompt:(event, player)=>{
-            const bool = player.storage[`firejuemou`];
-            const start = `〖绝谋〗：选择一张手牌，并将此牌翻至`;
-            const end = !bool ? `背面。` : `正面。`;
-            return setColor(start + end );
-        },
-        async content(event, trigger, player) {
-            const cards = event.cards;
-            const bool = player.storage[`firejuemou`];
-            for(const card of cards) {
-                if(!bool && !card.isTurnedOver()) {
-                    await card.turnOver(player);
-                } else if(bool && card.isTurnedOver()) {
-                    await card.turnOver(player);
-                }
-            }
-            const getCards = player.getCards(`h`, card => get.itemtype(card) == "card");
-            const vCard = {name: 'shunshou', nature: undefined, isCard: true,  firejuemou: true};
-            if(bool) vCard.name = `guohe`;
-            const toUseCards = getCards.filter(card => !bool ? !card.isTurnedOver(): card.isTurnedOver());
-            if(toUseCards.length) {
-                await player.viewAsToUse(vCard, toUseCards);
-            }
-            player.changeZhuanhuanji(`firejuemou`);
-  
-            if(getCards.length) {
-                const bool1 = getCards.every(card => card.isTurnedOver());
-                const bool2 = getCards.every(card => !card.isTurnedOver());
-                if(bool1 || bool2) {
-                    const useNum = get.skillCount(`firejuemou`, player);
-                    if(useNum > 0) {
-                        player.getStat("skill")[`firejuemou`] = 0;
-                        game.log(player, `的技能`, '#g【绝谋】','视为未发动过。')
-                    }
-
-                }
-            }
         },
         "_priority": 0,
     },
-    firefuzhan: {
-        audio:"ext:银竹离火/audio/character/skill:2",
-        init: async function (player, skill) {
-            if(!player.storage[skill]) player.storage[skill] = 0;
-        },
-        onremove: async function (player, skill) {
-            delete player.storage[skill];
-        },
-        trigger: {
-            player: ["gainEnd","drawEnd"],
-            global: ["gameDrawEnd","loseAsyncEnd","equipAfter","addJudgeAfter","loseAfter","gainAfter","loseAsyncAfter","addToExpansionAfter"],
-        },
-        locked: true,
-        filter:(event, player, name) => {
-            if(["gameDrawEnd", "gainEnd", "loseAsyncEnd", "drawEnd"].includes(name)) {
-                return true;
-            } else {
-                const evt = event.getl(player);
-                if(evt && evt.hs && evt.hs.length) {
-                    const getCards = player.getCards(`h`, card => get.itemtype(card) == "card");
-                    if(!getCards || getCards.length == 0) return false;
-                    const bool1 = getCards.every(card => card.isTurnedOver());
-                    const bool2 = getCards.every(card => !card.isTurnedOver());
-                    return bool1 || bool2;
-                }
-                return false;
-            }
-        },
-        async cost(event, trigger, player) {
-            let toTurnedOver = [];
-            const name = event.triggername;
-            if(name === "gameDrawEnd"){
-                const getCards = player.getCards(`h`, card => get.itemtype(card) == "card");
-                player.storage[`firefuzhan`] = getCards.length;
-                const evenCards = getCards.filter((card, index) => index % 2 === 0);
-                if(evenCards.length > 0) toTurnedOver = evenCards.filter(card => !card.isTurnedOver());
-                if(toTurnedOver.length) {
-                    event.result = { bool: true, cards: toTurnedOver };
-                }
-            } else if(["gainEnd", "loseAsyncEnd", "drawEnd"].includes(name)) {
-                if(name === "drawEnd") {
-                    const cards = trigger?.result?.cards || [];
-                    const getCards = cards.filter(card => get.itemtype(card) == "card");
-                    for(const card of getCards) {
-                        player.storage[`firefuzhan`] ++;
-                        if(player.storage[`firefuzhan`] % 2 === 0 && !card.isTurnedOver()) {
-                            toTurnedOver.push(card);
-                        }
-                    }
-                } else {
-                    const parent = trigger.getParent();
-                    if(parent && parent.name === "draw") return;
-                    const cards = trigger.getg(player);
-                    if(!cards || cards.length == 0) return;
-                    const getCards = cards.filter(card => get.itemtype(card) == "card");
-                    if(!getCards || getCards.length == 0) return;
-                    for(const card of getCards) {
-                        player.storage[`firefuzhan`] ++;
-                        if(player.storage[`firefuzhan`] % 2 === 0 && !card.isTurnedOver()) {
-                            toTurnedOver.push(card);
-                        }
-                    }
-                }
-                if(toTurnedOver.length) {
-                    event.result = { bool: true, cards: toTurnedOver };
-                }
-            } else {
-                event.result = { bool: true, cards: toTurnedOver };
-            }
-        },
-        async content(event, trigger, player) {
-            const name = event.triggername;
-            if(["gameDrawEnd", "gainEnd", "loseAsyncEnd", "drawEnd"].includes(name)) {
-                await Promise.all(event.cards.map(async card => await card.turnOver().set(`log`, false)));
-            } else {
-                await player.draw();
-            }
-        },
-        "_priority": 0,
-    },
-    firejuemou: {
-        audio:"ext:银竹离火/audio/character/skill:2",
-        mark: true,
-        marktext: "☯",
-        intro:{
-            name:"<font color= #FF2400>绝谋</font>",
-            onunmark: true,
-            content:(storage, player) => {
-                const bool = player.storage[`firejuemou`];
-                let yang = `阳，选择一张手牌，翻至背面，并可将一张正面的手牌当作${get.poptip('shunshou')}使用。`;
-                let yin = `阴，选择一张手牌，翻至正面，并可将一张背面的手牌当作${get.poptip('guohe')}使用。`;
-                return !bool? yang : yin;
-            },
-        },
-        enable: "phaseUse",
-        usable:1,
-        zhuanhuanji:(player, skill) => {
-            player.storage[skill] = !player.storage[skill];
-            const bool = player.storage[skill];
-            if(!bool) player.changeSkins(0);
-            else player.changeSkins(1);
-        },
-        locked:false,
-        filter:(event, player) => {
-            const bool = player.storage[`firejuemou`];
-            const getCards = player.getCards(`h`, card => {
-                return get.itemtype(card) == "card" && (!bool ? !card.isTurnedOver() : card.isTurnedOver());
-            });
-            return getCards.length > 0;
-        },
-        filterCard:(card, player, event) => {
-            const bool = player.storage[`firejuemou`];
-            const getCards = player.getCards(`h`, card => {
-                return get.itemtype(card) == "card" && (!bool ? !card.isTurnedOver() : card.isTurnedOver());
-            });
-            return getCards.includes(card);
-        },
-        selectCard: 1,
-        discard: false,
-        lose: false,
-        position: "h",
-        prompt:(event, player)=>{
-            const bool = player.storage[`firejuemou`];
-            const start = `〖绝谋〗：选择一张手牌，并将此牌翻至`;
-            const end = !bool ? `背面，并可将一张正面的手牌当作${get.poptip('shunshou')}使用。` : `正面，并可将一张背面的手牌当作${get.poptip('guohe')}使用。`;
-            return setColor(start + end );
-        },
-        async content(event, trigger, player) {
-            const cards = event.cards;
-            const bool = player.storage[`firejuemou`];
-            for(const card of cards) {
-                if(!bool && !card.isTurnedOver()) {
-                    await card.turnOver(player);
-                } else if(bool && card.isTurnedOver()) {
-                    await card.turnOver(player);
-                }
-            }
-            const getCards = player.getCards(`h`, card => get.itemtype(card) == "card");
-            const vCard = {name: 'shunshou', nature: undefined, isCard: true,  firejuemou: true};
-            if(bool) vCard.name = `guohe`;
-            const toUseCards = getCards.filter(card => !bool ? !card.isTurnedOver(): card.isTurnedOver());
-            if(toUseCards.length) {
-                await player.viewAsToUse(vCard, toUseCards);
-            }
-            player.changeZhuanhuanji(`firejuemou`);
-        },
-        "_priority": 0,
-    },
-    firefuzhan: {
-        audio:"ext:银竹离火/audio/character/skill:2",
-        init: async function (player, skill) {
-            if(!player.storage[skill]) player.storage[skill] = 0;
-        },
-        onremove: async function (player, skill) {
-            delete player.storage[skill];
-        },
-        trigger: {
-            player: ["gainEnd","drawEnd"],
-            global: ["gameDrawEnd","loseAsyncEnd","equipAfter","addJudgeAfter","loseAfter","gainAfter","loseAsyncAfter","addToExpansionAfter"],
-        },
-        locked: true,
-        filter:(event, player, name) => {
-            if(["gameDrawEnd", "gainEnd", "loseAsyncEnd", "drawEnd"].includes(name)) {
-                return true;
-            } else {
-                const evt = event.getl(player);
-                if(evt && evt.hs && evt.hs.length) {
-                    const getCards = player.getCards(`h`, card => get.itemtype(card) == "card");
-                    if(!getCards || getCards.length == 0) return false;
-                    const bool1 = getCards.every(card => card.isTurnedOver());
-                    const bool2 = getCards.every(card => !card.isTurnedOver());
-                    return bool1 || bool2;
-                }
-                return false;
-            }
-        },
-        async cost(event, trigger, player) {
-            let toTurnedOver = [];
-            const name = event.triggername;
-            if(name === "gameDrawEnd"){
-                const getCards = player.getCards(`h`, card => get.itemtype(card) == "card");
-                player.storage[`firefuzhan`] = getCards.length;
-                const evenCards = getCards.filter((card, index) => index % 2 === 0);
-                if(evenCards.length > 0) toTurnedOver = evenCards.filter(card => !card.isTurnedOver());
-                if(toTurnedOver.length) {
-                    event.result = { bool: true, cards: toTurnedOver };
-                }
-            } else if(["gainEnd", "loseAsyncEnd", "drawEnd"].includes(name)) {
-                if(name === "drawEnd") {
-                    const cards = trigger?.result?.cards || [];
-                    const getCards = cards.filter(card => get.itemtype(card) == "card");
-                    for(const card of getCards) {
-                        player.storage[`firefuzhan`] ++;
-                        if(player.storage[`firefuzhan`] % 2 === 0 && !card.isTurnedOver()) {
-                            toTurnedOver.push(card);
-                        }
-                    }
-                } else {
-                    const parent = trigger.getParent();
-                    if(parent && parent.name === "draw") return;
-                    const cards = trigger.getg(player);
-                    if(!cards || cards.length == 0) return;
-                    const getCards = cards.filter(card => get.itemtype(card) == "card");
-                    if(!getCards || getCards.length == 0) return;
-                    for(const card of getCards) {
-                        player.storage[`firefuzhan`] ++;
-                        if(player.storage[`firefuzhan`] % 2 === 0 && !card.isTurnedOver()) {
-                            toTurnedOver.push(card);
-                        }
-                    }
-                }
-                if(toTurnedOver.length) {
-                    event.result = { bool: true, cards: toTurnedOver };
-                }
-            } else {
-                event.result = { bool: true, cards: [] };
-                /*
-                const prompt = setColor(`〖绝谋〗：请重铸一张手牌。`);
-                const getCards = player.getCards(`h`, card => get.itemtype(card) == "card");
-                const bool1 = getCards.every(card => card.isTurnedOver());
-                const bool2 = getCards.every(card => !card.isTurnedOver());
-                const canRecasts = getCards.filter(card => player.canRecast(card));
-                if(canRecasts.length) {
-                    const chooseAI = () => {
-                        if(bool1) return canRecasts;
-                        const getCanAliveCards = player.getCanAliveCards('h');
-                        const toRecast = canRecasts.filter(card => {
-                            if(getCanAliveCards.includes(card)) return false;
-                            if(player.isPhaseUsing()) return player.getUseValue(card) < 0;
-                            return true;
-                        });
-                        if(toRecast.length) return toRecast;
-                        return canRecasts;
-                    };
-                    const valueCards = chooseAI();
-                    const result = await player.chooseCard(prompt, 'h', 1 ,true, (card) => {
-                        return canRecasts.includes(card);
-                    }).set('ai', (card) => {
-                        return valueCards.includes(card) ? 1 : 0;
-                    }).forResult();
-                    if(result.bool && result.cards && result.cards.length) {
-                        event.result.cards = result.cards;
-                    }
-                }
-                    */
-            }
-        },
-        async content(event, trigger, player) {
-            const name = event.triggername;
-            if(["gameDrawEnd", "gainEnd", "loseAsyncEnd", "drawEnd"].includes(name)) {
-                await Promise.all(event.cards.map(async card => await card.turnOver().set(`log`, false)));
-            } else {
-                /*
-                const cards = event.cards;
-                if(cards.length) await player.recast(cards);
-                */
-               await player.draw(2)
-                if(player.hasSkill(`firejuemou`, null, null ,false)) {
-                    const useNum = get.skillCount(`firejuemou`, player);
-                    if(useNum > 0) {
-                        player.getStat("skill")[`firejuemou`] = 0;
-                        game.log(player, `重置了`, '#g【绝谋】','的使用次数。')
-                    }
-                }
-
-            }
-        },
-        "_priority": 0,
-    },
-
-
     fireyujun:{
         audio:"ext:银竹离火/audio/character/skill:2",
         trigger:{
@@ -2994,9 +2475,12 @@ export const TAF_shuSkills = {
             });
             const drawResult = await player.draw(2).forResult();
             if(drawResult.bool && drawResult.cards && drawResult.cards.length) {
-                const canSaveCards = drawResult.cards.filter(card => target.canSaveCard(card,target));
-                const others = drawResult.cards.filter(card => !canSaveCards.includes(card)).sort((a, b) => getCardNameNum(b) - getCardNameNum(a));
-                const valueCards = canSaveCards.concat(others).slice(0, 1);
+                const chooseAI = () => {
+                    const canSaveCards = drawResult.cards.filter(card => target.canSaveCard(card,target));
+                    const others = drawResult.cards.filter(card => !canSaveCards.includes(card)).sort((a, b) => getCardNameNum(b,target) - getCardNameNum(a,target));
+                    return canSaveCards.concat(others).slice(0, 1);
+                };
+                const valueCards = chooseAI();
                 const getResult = await player.chooseCard(prompt, 'hes', 1, true, (card) => {
                     return drawResult.cards.includes(card);
                 }).set('ai', (card) => {

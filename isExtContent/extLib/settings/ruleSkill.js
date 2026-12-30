@@ -528,284 +528,6 @@ const ruleSkills = {
             }
         },
     },
-    _ThunderAndFire_updateDisPhaseSkills:{//无某个阶段。
-        trigger: {
-            player: ["phaseBeforeEnd","phaseChange"],
-        },
-        ruleSkill: true,
-        forced: true,
-        lastDo: true,
-        filter: function (event, player, name) {
-            /**@type {string[]} */
-            const phaseList = event.phaseList;
-            if(phaseList && phaseList.length) {
-                /**@type {string[]} */
-                const disphaseList = player.getPlayerDisPhaseList();
-                return disphaseList.some(disphase => {
-                    const findOLdPhases = phaseList.filter(oldPhase => (oldPhase.includes(disphase) || oldPhase === disphase));
-                    return findOLdPhases.length > 0;
-                });
-            }
-            return false;
-        },
-        async content(event, trigger, player) {
-            /**@type {string[]} */
-            const phaseList = trigger.phaseList;
-            /**@type {string[]} */
-            const disphaseList = player.getPlayerDisPhaseList();
-            const disList = [];
-            for(let i = 0; i < disphaseList.length; i++) {
-                const disphase = disphaseList[i];
-                const findOLdPhases = phaseList.filter(oldPhase => (oldPhase.includes(disphase) || oldPhase === disphase));
-                if(findOLdPhases.length > 0) {
-                    disList.push(...findOLdPhases)
-                }
-            }
-            if(disList.length) {
-                const list = [...new Set(disList)];
-                trigger.phaseList = phaseList.filter(phase => !list.includes(phase));
-            }
-        },
-        "_priority": - Infinity,
-    },
-    _ThunderAndFire_setMaxHp:{//(简化固定最大生命值/或体力值无法超过某个数值的设定)
-        trigger: {
-            global: ["phaseBefore"],
-            player: ["gainMaxHpBegin","loseMaxHpBegin","changeHpBegin"],
-        },
-        ruleSkill: true,
-        forced: true,
-        lastDo: true,
-        filter:(event, player, name) => {
-            const result = player.getPlayerSetMaxHpResult();
-            if(result === void 0) return false;
-            if(result.bool === void 0) return false;
-            if(typeof result.bool !== 'boolean') return false;
-            if(!result.bool) return false;
-            if(event.name === 'phase' && game.phaseNumber == 0) {
-                if(result.setHp !== void 0 && typeof result.setHp.skill === 'string' && typeof result.setHp.num === 'number') {
-                    return player.hp !== result.setHp.num;
-                }
-                if(result.setMaxHp !== void 0 && typeof result.setMaxHp.skill === 'string' && typeof result.setMaxHp.num === 'number') {
-                    return player.maxHp !== result.setMaxHp.num;
-                }
-                return false;
-            } else if(["gainMaxHp", "loseMaxHp"].includes(event.name)) {
-                return result.setMaxHp !== void 0 && typeof result.setMaxHp.skill === 'string' && typeof result.setMaxHp.num === 'number';
-            } else if(event.name === "changeHp") {
-                if(!event.num || typeof event.num !== 'number' || event.num === 0) return false;
-                if(result.setHp === void 0 || typeof result.setHp.skill !== 'string' || typeof result.setHp.num !== 'number') return false;
-                return player.hp + event.num > result.setHp.num;
-            }
-            return false;
-        },
-        async content(event, trigger, player) {
-            const result = player.getPlayerSetMaxHpResult();
-            if(trigger.name === 'phase' && game.phaseNumber == 0) {
-                const boolMaxHp = result.setMaxHp !== void 0 && typeof result.setMaxHp.skill === 'string' && typeof result.setMaxHp.num === 'number';
-                const boolHp = result.setHp !== void 0 && typeof result.setHp.skill === 'string' && typeof result.setHp.num === 'number';
-                if(boolMaxHp && boolHp && result.setMaxHp.skill === result.setHp.skill) {
-                    let next = game.createEvent(result.setMaxHp.skill);
-                    next.player = player;
-                    next.skill = result.setMaxHp.skill;
-                    next.setMaxHp = result.setMaxHp.num;
-                    next.setHp = result.setHp.num;
-                    next.setContent(async (event2, trigger2, player2) => {
-                        player2.logSkill(get.sourceSkillFor(event2.skill));
-                        player2.maxHp = event2.setMaxHp;
-                        player2.hp = event2.setHp;
-                        game.log(player2, '的体力值上限固定为', event2.setMaxHp, '点；且体力值无法超过', event2.setHp, '点。');
-                        player2.update();
-                    });
-                } else {
-                    if(boolMaxHp) {
-                        let next = game.createEvent(result.setMaxHp.skill);
-                        next.player = player;
-                        next.skill = result.setMaxHp.skill;
-                        next.setMaxHp = result.setMaxHp.num;
-                        next.setHp = undefined;
-                        next.setContent(async (event2, trigger2, player2) => {
-                            player2.logSkill(get.sourceSkillFor(event2.skill));
-                            player2.maxHp = event2.setMaxHp;
-                            game.log(player2, '的体力值上限固定为', event2.setMaxHp, '点。');
-                            player2.update();
-                        });
-                    }
-                    if(boolHp) {
-                        let next = game.createEvent(result.setHp.skill);
-                        next.player = player;
-                        next.skill = result.setHp.skill;
-                        next.setMaxHp = undefined;
-                        next.setHp = result.setHp.num;
-                        next.setContent(async (event2, trigger2, player2) => {
-                            player2.logSkill(get.sourceSkillFor(event2.skill));
-                            player2.hp = event2.setHp;
-                            game.log(player2, '的体力值无法超过', event2.setHp, '点。');
-                        });
-                    }
-                }
-            } else if(["gainMaxHp", "loseMaxHp"].includes(trigger.name)) {
-                let next = game.createEvent(result.setMaxHp.skill);
-                next.player = player;
-                next.skill = result.setMaxHp.skill;
-                next.setMaxHp = result.setMaxHp.num;
-                next.setHp = undefined;
-                next.goonTrigger = trigger;
-                next.setContent(async (event2, trigger2, player2) => {
-                    player2.logSkill(get.sourceSkillFor(event2.skill));
-                    event2.goonTrigger.cancel();
-                    const text = event2.goonTrigger.name === "gainMaxHp" ? '取消了体力值上限的增加' : '取消了体力值上限的减少';
-                    if(player2.maxHp !== event2.setMaxHp) player2.maxHp = event2.setMaxHp;
-                    player2.update();
-                    game.log(player2, text, '，当前体力值上限为', player2.maxHp, '点。');
-                });
-            } else if(trigger.name === "changeHp") {
-                let next = game.createEvent(result.setHp.skill);
-                next.player = player;
-                next.skill = result.setHp.skill;
-                next.setMaxHp = undefined;
-                next.setHp = result.setHp.num;
-                next.goonTrigger = trigger;
-                next.setContent(async (event2, trigger2, player2) => {
-                    player2.logSkill(get.sourceSkillFor(event2.skill));
-                    event2.goonTrigger.num = event2.setHp - player2.hp;
-                    game.log(player2, '的体力值无法超过', event2.setHp, '点。');
-                });
-            }
-        },
-        "_priority": - Infinity,
-    },
-    _ThunderAndFire_setPhaseAnySkipped:{//(简化谋些阶段无法被跳过，无法被翻面(始终正面朝上)、不可被横置)
-        trigger: {
-            player: [ "linkBefore", "turnOverBefore", "phaseAnySkipped", "phaseAnyCancelled" ],
-        },
-        ruleSkill: true,
-        forced: true,
-        lastDo: true,
-        filter:(event, player, name) => {
-            if(event.name === 'link') {
-                return !player.isLinked() && player.getPlayerSetTagResult('noLink').bool;
-            } else if(event.name === 'turnOver') {
-                return !player.isTurnedOver() && player.getPlayerSetTagResult('noTurnover').bool;
-            } else {
-                /**@type {Map<string, string[]>} */
-                const skipList = player.getPlayerSetSkipList();
-                for(const [phase, skills] of skipList) {
-                    if(phase === event.name && skills.length) return true;
-                }
-                return false;
-            }
-        },
-        async content(event, trigger, player) {
-            if(trigger.name === 'link') {
-                const result = player.getPlayerSetTagResult('noLink');
-                if(result.bool) {
-                    let next = game.createEvent(result.skill);
-                    next.player = player;
-                    next.skill = result.skill;
-                    next.goonTrigger = trigger;
-                    next.setContent(async (event2, trigger2, player2) => {
-                        player2.logSkill(get.sourceSkillFor(event2.skill));
-                        event2.goonTrigger.cancel();
-                        game.log(player2, '取消了横置。');
-                    });
-                }
-            } else if(trigger.name === 'turnOver') {
-                const result = player.getPlayerSetTagResult('noTurnover');
-                if(result.bool) {
-                    let next = game.createEvent(result.skill);
-                    next.player = player;
-                    next.skill = result.skill;
-                    next.goonTrigger = trigger;
-                    next.setContent(async (event2, trigger2, player2) => {
-                        player2.logSkill(get.sourceSkillFor(event2.skill));
-                        event2.goonTrigger.cancel();
-                        game.log(player2, '取消了翻面。');
-                    });
-                }
-            } else {
-                /**@type {Map<string, string[]>} */
-                const skipList = player.getPlayerSetSkipList();
-                const skills = skipList.get(trigger.name) || [];
-                if(skills.length) {
-                    let next = game.createEvent(skills[0]);
-                    next.player = player;
-                    next.skill = skills[0];
-                    next.goonTrigger = trigger;
-                    next.setContent(async (event2, trigger2, player2) => {
-                        player2.logSkill(get.sourceSkillFor(event2.skill));
-                        game.log(player2, "恢复了〖", event2.goonTrigger.name, "〗。");
-                        player2[event2.goonTrigger.name]();
-                    });
-                }
-            }
-        },
-        ai: {
-            effect: {
-                player: function(card, player, target) {
-                    const att = get.attitude(player, target);
-                    if(get.name(card,player) === 'tiesuo') {
-                        if(!target.isLinked() && target.getPlayerSetTagResult('noLink').bool) return 'zeroplayertarget';
-                    }
-                    const skip = get.tag(card,'skip');
-                    if(skip == void 0) return;
-                    //与全局'_ThunderAndFire_updateDisPhaseSkills'共有一个AI策略
-                    const list = [];
-                    const phaseList = ['phaseZhunbei', 'phaseJudge', 'phaseDraw', 'phaseUse', 'phaseDiscard', 'phaseJieshu'];
-                    if(typeof skip === 'string' && phaseList.includes(skip)) {
-                        list.push(skip);
-                    } else if(Array.isArray(skip)) {
-                        for(const item of skip) {
-                            if(typeof item === 'string' && phaseList.includes(item)) {
-                                list.push(item);
-                            }
-                        }
-                    }
-                    if(!list.length) return;
-                    let endList = list;
-                    /**@type {string[]} */
-                    const disphaseList = target.getPlayerDisPhaseList();
-                    for(const phase of endList) {
-                        if(disphaseList.includes(phase)) endList = endList.filter(item => item !== phase);
-                    }
-                    if(!endList.length) return 'zeroplayertarget';
-                    const getBase = () =>{
-                        let base = 0;
-                        for(const phase of endList) {
-                            switch(phase) {
-                                case 'phaseZhunbei': break;
-                                case 'phaseJudge': base --; break;
-                                case 'phaseDraw': base ++; break;
-                                case 'phaseUse': base ++; break;
-                                case 'phaseDiscard': base --; break;
-                                case 'phaseJieshu': break;
-                                default: break;
-                            }
-                        }
-                        return base;
-                    };
-                    let base1 = getBase();
-                    /**@type {Map<string, string[]>} */
-                    const skipList = target.getPlayerSetSkipList();
-                    for(const [phase, skills] of skipList) {
-                        if(endList.includes(phase) && skills.length) {
-                            switch(phase) {
-                                case 'phaseZhunbei': break;
-                                case 'phaseJudge': base1 ++; break;
-                                case 'phaseDraw': base1 --; break;
-                                case 'phaseUse': base1 --; break;
-                                case 'phaseDiscard': base1 ++; break;
-                                case 'phaseJieshu': break;
-                                default: break;
-                            }
-                        }
-                    }
-                    if(base1 === 0) return 'zeroplayertarget';
-                },
-            },
-        },
-        "_priority": - Infinity,
-    },
     _ThunderAndFire_changeCards:{//(简化高达绝境写法)
         trigger: {
             global: ["gameDrawAfter","changeHpAfter","gainMaxHpAfter","loseMaxHpAfter", "equipAfter","addJudgeAfter","loseAfter","gainAfter","loseAsyncAfter","addToExpansionAfter"],
@@ -1047,6 +769,421 @@ const ruleSkills = {
                 });
                 game.deleteFakeCards(tagCards);
             }
+        },
+        "_priority": - Infinity,
+    },
+    _ThunderAndFire_updateDisPhaseSkills:{//无某个阶段。
+        trigger: {
+            player: ["phaseBeforeEnd","phaseChange"],
+        },
+        ruleSkill: true,
+        forced: true,
+        lastDo: true,
+        filter: function (event, player, name) {
+            /**@type {string[]} */
+            const phaseList = event.phaseList;
+            if(phaseList && phaseList.length) {
+                /**@type {string[]} */
+                const disphaseList = player.getPlayerDisPhaseList();
+                return disphaseList.some(disphase => {
+                    const findOLdPhases = phaseList.filter(oldPhase => (oldPhase.includes(disphase) || oldPhase === disphase));
+                    return findOLdPhases.length > 0;
+                });
+            }
+            return false;
+        },
+        async content(event, trigger, player) {
+            /**@type {string[]} */
+            const phaseList = trigger.phaseList;
+            /**@type {string[]} */
+            const disphaseList = player.getPlayerDisPhaseList();
+            const disList = [];
+            for(let i = 0; i < disphaseList.length; i++) {
+                const disphase = disphaseList[i];
+                const findOLdPhases = phaseList.filter(oldPhase => (oldPhase.includes(disphase) || oldPhase === disphase));
+                if(findOLdPhases.length > 0) {
+                    disList.push(...findOLdPhases)
+                }
+            }
+            if(disList.length) {
+                const list = [...new Set(disList)];
+                trigger.phaseList = phaseList.filter(phase => !list.includes(phase));
+            }
+        },
+        "_priority": - Infinity,
+    },
+    _ThunderAndFire_setPhaseAnySkipped:{//简化谋些阶段无法被跳过
+        trigger: {
+            player: [ "phaseAnySkipped", "phaseAnyCancelled" ],
+        },
+        ruleSkill: true,
+        forced: true,
+        lastDo: true,
+        filter:(event, player) => {
+            /**@type {Map<string, string[]>} */
+            const skipList = player.getPlayerSetSkipList();
+            for(const [phase, skills] of skipList) {
+                if(phase === event.name && skills.length) return true;
+            }
+            return false;
+        },
+        async content(event, trigger, player) {
+            /**@type {Map<string, string[]>} */
+            const skipList = player.getPlayerSetSkipList();
+            const skills = skipList.get(trigger.name) || [];
+            if(skills.length) {
+                let next = game.createEvent(skills[0]);
+                next.player = player;
+                next.skill = skills[0];
+                next.goonTrigger = trigger;
+                next.setContent(async (event2, trigger2, player2) => {
+                    const bool = extGame.goonLogSkill(event2.skill, player2);
+                    if(bool) {
+                        game.log(player2, "恢复了〖", event2.goonTrigger.name, "〗。");
+                    }
+                    player2[event2.goonTrigger.name]();
+                });
+            }
+        },
+        ai: {
+            nowuxie_judge: true,
+            skillTagFilter:(player, tag, arg)=>{
+                if(tag === `nowuxie_judge`) {
+                    const event = get.event() || {};
+                    if(get.itemtype(event) === 'event') {
+                        const map = event.info_map;
+                        if(!map || typeof map !== 'object' || map === null) return false;
+                        if(!map.isJudge || typeof map.isJudge !== 'boolean' || !map.isJudge) return false;
+                        /**@type {Player} */
+                        const judgeTarget = map.target || {};
+                        if(!judgeTarget || get.itemtype(judgeTarget) !== 'player') return false;
+                        if(!map.card) return false;
+                        const skip = get.tag(map.card,'skip');
+                        if(skip == void 0) return false;
+                        const list = [];
+                        const phaseList = [
+                            'phaseZhunbei', 'phaseJudge', 'phaseDraw', 
+                            'phaseUse', 'phaseDiscard', 'phaseJieshu'
+                        ];
+                        if(typeof skip === 'string' && phaseList.includes(skip)) {
+                            list.push(skip);
+                        } else if(Array.isArray(skip)) {
+                            for(const item of skip) {
+                                if(typeof item === 'string' && phaseList.includes(item)) {
+                                    list.push(item);
+                                }
+                            }
+                        }
+                        if(!list.length) return false;
+                        return list.some(item => {
+                            if(judgeTarget.getPlayerDisPhaseList().includes(item)) return true;
+                            /**@type {Map<string, string[]>} */
+                            const skipList = judgeTarget.getPlayerSetSkipList();
+                            for(const [phase, skillList] of skipList) {
+                                if(phase === item && skillList.length) return true;
+                            }
+                            return false;
+                        });
+                    }
+                    return false;
+                }
+                return false;
+            },
+            effect: {
+                target: function(card, player, target) {
+                    const skip = get.tag(card,'skip');
+                    if(skip == void 0) return;
+                    //与全局'_ThunderAndFire_updateDisPhaseSkills'共有一个AI策略
+                    const list = [];
+                    const phaseList = [
+                        'phaseZhunbei', 'phaseJudge', 'phaseDraw', 
+                        'phaseUse', 'phaseDiscard', 'phaseJieshu'
+                    ];
+                    if(typeof skip === 'string' && phaseList.includes(skip)) {
+                        list.push(skip);
+                    } else if(Array.isArray(skip)) {
+                        for(const item of skip) {
+                            if(typeof item === 'string' && phaseList.includes(item)) {
+                                list.push(item);
+                            }
+                        }
+                    }
+                    if(!list.length) return;
+                    const endList = list.filter(item => !target.getPlayerDisPhaseList().includes(item));
+                    if(!endList.length) return 'zeroplayertarget';
+                    const getBase = () =>{
+                        let base = 0;
+                        for(const phase of endList) {
+                            switch(phase) {
+                                case 'phaseZhunbei': break;
+                                case 'phaseJudge': base --; break;
+                                case 'phaseDraw': base ++; break;
+                                case 'phaseUse': base ++; break;
+                                case 'phaseDiscard': base --; break;
+                                case 'phaseJieshu': break;
+                                default: break;
+                            }
+                        }
+                        return base;
+                    };
+                    let base = getBase();
+                    /**@type {Map<string, string[]>} */
+                    const skipList = target.getPlayerSetSkipList();
+                    for(const [phase, skills] of skipList) {
+                        if(endList.includes(phase) && skills.length) {
+                            switch(phase) {
+                                case 'phaseZhunbei': break;
+                                case 'phaseJudge': base ++; break;
+                                case 'phaseDraw': base --; break;
+                                case 'phaseUse': base --; break;
+                                case 'phaseDiscard': base ++; break;
+                                case 'phaseJieshu': break;
+                                default: break;
+                            }
+                        }
+                    }
+                    if(base === 0) return 'zeroplayertarget';
+                },
+            },
+        },
+        "_priority": - Infinity,
+    },
+    _ThunderAndFire_setMaxHp:{//(简化固定最大生命值/或体力值无法超过某个数值的设定)
+        trigger: {
+            global: ["phaseBefore"],
+            player: ["gainMaxHpBegin","loseMaxHpBegin","changeHpBegin"],
+        },
+        ruleSkill: true,
+        forced: true,
+        lastDo: true,
+        filter:(event, player, name) => {
+            const result = player.getPlayerSetMaxHpResult();
+            if(result === void 0) return false;
+            if(result.bool === void 0) return false;
+            if(typeof result.bool !== 'boolean') return false;
+            if(!result.bool) return false;
+            if(event.name === 'phase' && game.phaseNumber == 0) {
+                if(result.setHp !== void 0 && typeof result.setHp.skill === 'string' && typeof result.setHp.num === 'number') {
+                    return player.hp !== result.setHp.num;
+                }
+                if(result.setMaxHp !== void 0 && typeof result.setMaxHp.skill === 'string' && typeof result.setMaxHp.num === 'number') {
+                    return player.maxHp !== result.setMaxHp.num;
+                }
+                return false;
+            } else if(["gainMaxHp", "loseMaxHp"].includes(event.name)) {
+                return result.setMaxHp !== void 0 && typeof result.setMaxHp.skill === 'string' && typeof result.setMaxHp.num === 'number';
+            } else if(event.name === "changeHp") {
+                if(!event.num || typeof event.num !== 'number' || event.num === 0) return false;
+                if(result.setHp === void 0 || typeof result.setHp.skill !== 'string' || typeof result.setHp.num !== 'number') return false;
+                return player.hp + event.num > result.setHp.num;
+            }
+            return false;
+        },
+        async content(event, trigger, player) {
+            const result = player.getPlayerSetMaxHpResult();
+            if(trigger.name === 'phase' && game.phaseNumber == 0) {
+                const boolMaxHp = result.setMaxHp !== void 0 && typeof result.setMaxHp.skill === 'string' && typeof result.setMaxHp.num === 'number';
+                const boolHp = result.setHp !== void 0 && typeof result.setHp.skill === 'string' && typeof result.setHp.num === 'number';
+                if(boolMaxHp && boolHp && result.setMaxHp.skill === result.setHp.skill) {
+                    let next = game.createEvent(result.setMaxHp.skill);
+                    next.player = player;
+                    next.skill = result.setMaxHp.skill;
+                    next.setMaxHp = result.setMaxHp.num;
+                    next.setHp = result.setHp.num;
+                    next.setContent(async (event2, trigger2, player2) => {
+                        const bool = extGame.goonLogSkill(event2.skill, player2);
+                        player2.maxHp = event2.setMaxHp;
+                        player2.hp = event2.setHp;
+                        player2.update();
+                        if(bool) {
+                            game.log(player2, '的体力值上限固定为', event2.setMaxHp, '点；且体力值无法超过', event2.setHp, '点。');
+                        }
+                    });
+                } else {
+                    if(boolMaxHp) {
+                        let next = game.createEvent(result.setMaxHp.skill);
+                        next.player = player;
+                        next.skill = result.setMaxHp.skill;
+                        next.setMaxHp = result.setMaxHp.num;
+                        next.setHp = undefined;
+                        next.setContent(async (event2, trigger2, player2) => {
+                            const bool = extGame.goonLogSkill(event2.skill, player2);
+                            player2.maxHp = event2.setMaxHp;
+                            player2.update();
+                            if(bool) {
+                                game.log(player2, '的体力值上限固定为', event2.setMaxHp, '点。');
+                            }
+                        });
+                    }
+                    if(boolHp) {
+                        let next = game.createEvent(result.setHp.skill);
+                        next.player = player;
+                        next.skill = result.setHp.skill;
+                        next.setMaxHp = undefined;
+                        next.setHp = result.setHp.num;
+                        next.setContent(async (event2, trigger2, player2) => {
+                            const bool = extGame.goonLogSkill(event2.skill, player2);
+                            player2.hp = event2.setHp;
+                            player2.update();
+                            if(bool) {
+                                game.log(player2, '的体力值无法超过', event2.setHp, '点。');
+                            }
+                        });
+                    }
+                }
+            } else if(["gainMaxHp", "loseMaxHp"].includes(trigger.name)) {
+                let next = game.createEvent(result.setMaxHp.skill);
+                next.player = player;
+                next.skill = result.setMaxHp.skill;
+                next.setMaxHp = result.setMaxHp.num;
+                next.setHp = undefined;
+                next.goonTrigger = trigger;
+                next.setContent(async (event2, trigger2, player2) => {
+                    const bool = extGame.goonLogSkill(event2.skill, player2);
+                    event2.goonTrigger.cancel();
+                    if(player2.maxHp !== event2.setMaxHp) player2.maxHp = event2.setMaxHp;
+                    player2.update();
+                    if(bool) {
+                        const text = event2.goonTrigger.name === "gainMaxHp" ? '取消了体力值上限的增加' : '取消了体力值上限的减少';
+                        game.log(player2, text, '，当前体力值上限为', player2.maxHp, '点。');
+                    }
+                });
+            } else if(trigger.name === "changeHp") {
+                let next = game.createEvent(result.setHp.skill);
+                next.player = player;
+                next.skill = result.setHp.skill;
+                next.setMaxHp = undefined;
+                next.setHp = result.setHp.num;
+                next.goonTrigger = trigger;
+                next.setContent(async (event2, trigger2, player2) => {
+                    const bool = extGame.goonLogSkill(event2.skill, player2);
+                    event2.goonTrigger.num = event2.setHp - player2.hp;
+                    if(bool) {
+                        game.log(player2, '的体力值无法超过', event2.setHp, '点。');
+                    }
+                });
+            }
+        },
+        "_priority": - Infinity,
+    },
+
+    //------------无名杀本体标签功能扩展 ---------/
+    _ThunderAndFire_setLink:{//'noLink' 'isLink'//不能被横置 与 始终处于横置
+        trigger: {
+            global: [ "phaseBefore" ],
+            player: [ "linkBefore" ],
+        },
+        ruleSkill: true,
+        forced: true,
+        lastDo: true,
+        filter:(event, player, name) => {
+            const noLink = extGame.getPlayerSetTagResult('noLink', player).bool;
+            const isLink = extGame.getPlayerSetTagResult('isLink', player).bool;
+            if(noLink && isLink) return false;//不能既要又要。
+            if(event.name === 'phase' && game.phaseNumber == 0) {
+                if(noLink && player.isLinked()) return true;
+                if(isLink && !player.isLinked()) return true;
+                return false;
+            } else if(event.name === 'link') {
+                if(noLink && !player.isLinked()) return true;
+                if(isLink && player.isLinked()) return true;
+                return false;
+            }
+            return false;
+        },
+        async content(event, trigger, player) {
+            const noLinkResult = extGame.getPlayerSetTagResult('noLink', player);
+            const isLinkResult = extGame.getPlayerSetTagResult('isLink', player);
+            if(trigger.name === 'phase' && game.phaseNumber == 0) {
+                let skill = null, toLink = false;
+                if(noLinkResult.bool && player.isLinked()) {
+                    skill = noLinkResult.skill || 'noLink';
+                    toLink = false;
+                } else if(isLinkResult.bool && !player.isLinked()) {
+                    skill = isLinkResult.skill || 'isLink';
+                    toLink = true;
+                }
+                if(!skill) return;
+                let next = game.createEvent(skill);
+                next.player = player;
+                next.skill = skill;
+                next.toLink = toLink;
+                next.goonTrigger = trigger;
+                next.setContent(async (event2, trigger2, player2) => {
+                    extGame.goonLogSkill(event2.skill, player2);
+                    await player2.link(event2.toLink);
+                });
+            } else {
+                let skill = null, logPrompt = `取消了横置。`;
+                if(noLinkResult.bool && !player.isLinked()) {
+                    skill = noLinkResult.skill || 'noLink';
+                    logPrompt = `无法进入横置。`;
+                } else if(isLinkResult.bool && player.isLinked()) {
+                    skill = isLinkResult.skill || 'isLink';
+                    logPrompt = `无法解除横置。`;
+                }
+                if(!skill) return;
+                let next = game.createEvent(skill);
+                next.player = player;
+                next.skill = skill;
+                next.logPrompt = logPrompt;
+                next.goonTrigger = trigger;
+                next.setContent(async (event2, trigger2, player2) => {
+                    const bool = extGame.goonLogSkill(event2.skill, player2);
+                    event2.goonTrigger.cancel();
+                    if(bool) {
+                        game.log(player2, event2.logPrompt);
+                    }
+                });
+            }
+        },
+        ai: {
+            effect: {
+                target:(card, player, target) => {
+                    const name = get.name(card, player);
+                    if(name && name == "tiesuo") {
+                        const noLink = extGame.getPlayerSetTagResult('noLink', target).bool;
+                        const isLink = extGame.getPlayerSetTagResult('isLink', target).bool;
+                        if(noLink && isLink) return;//不能既要又要。
+                        if(noLink && !target.isLinked()) return "zeroplayertarget";
+                        if(isLink && target.isLinked()) return "zeroplayertarget";
+                    }
+                },
+            },
+        },
+        "_priority": - Infinity,
+    },
+    _ThunderAndFire_setnoTurnover:{//`noTurnover`//不可被翻面
+        trigger: {
+            player: [ "turnOverBefore" ],
+        },
+        ruleSkill: true,
+        forced: true,
+        lastDo: true,
+        filter:(event, player, name) => {
+            return extGame.getPlayerSetTagResult(`noTurnover`, player).bool;
+        },
+        async content(event, trigger, player) {
+            const result = extGame.getPlayerSetTagResult('noTurnover', player);
+            if(!result.bool) return;
+            let next = game.createEvent(result.skill || 'noTurnover');
+            next.player = player;
+            next.skill = result.skill || 'noTurnover';
+            next.goonTrigger = trigger;
+            next.setContent(async (event2, trigger2, player2) => {
+                const bool = extGame.goonLogSkill(event2.skill, player2);
+                event2.goonTrigger.cancel();
+                if(bool) {
+                    game.log(player2, '取消了翻面。');
+                }
+            });
+        },
+        ai: {
+            effect: {
+                target:(card, player, target) => {
+
+                },
+            },
         },
         "_priority": - Infinity,
     },

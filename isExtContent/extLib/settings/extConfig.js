@@ -320,8 +320,6 @@ import { Button, Card, Character, Client, Content,Control, Dialog, GameEvent, No
  * @property {(skill: string, event: GameEvent, player: Player, result: {card: Card, fakeCard: Card, tags: string[], target: Player|undefined})=>void} [useFakeCard] ；(使用或打出拷贝牌的回调，必须有updateCards属性才执行)
  * @property {number|(skill: string, player: Player)=>number} [setMaxHp] - ；(简化固定最大生命值设定)
  * @property {number|(skill: string, player: Player)=>number} [setHp] - ；(简化体力值无法超过谋个数值)
- * @property {boolean} [noTurnover] - 不能被翻面 - 银竹离火扩展已添加对应功能。
- * @property {boolean} [noLink] - 不能被横置，有全局AI策略不用在技能上重复写 - 银竹离火扩展已添加对应功能。
  * @property {boolean|string[]|string|(skill: string, player: Player)=> boolean|string[]|string} [skipList] - 令玩家某些阶段无法被跳过，有全局AI策略不用在技能上重复写。phaseList = ['phaseZhunbei', 'phaseJudge', 'phaseDraw', 'phaseUse', 'phaseDiscard', 'phaseJieshu'];
  * @property {(player: Player, target: Player, card: Card|VCard|CardBaseUIData, map: {
  *   event: GameEvent,          // 触发伤害的事件对象
@@ -332,6 +330,19 @@ import { Button, Card, Character, Client, Content,Control, Dialog, GameEvent, No
  *   canRespondCards: Card[]|VCard[], // 除属性闪外其他可响应的卡牌
  *   basicAI: (name:'TAF_leishan'|'TAF_huoshan'|'TAF_bingshan') => number | undefined  // 各属性闪的基础AI评分函数/卡牌无此项
  * }) => number | void} [natureShan]  - 属性闪AI决策函数，返回值大于0表示使用该闪，无返回值则走默认AI逻辑
+ * 
+ * @property {boolean} [noTurnover] - 不能被翻面 - 银竹离火扩展已添加对应功能。
+ * @property {boolean} [noLink] - 不能被横置- 银竹离火扩展已添加对应功能。
+ * @property {boolean} [isLink] - 始终处于横置 - 银竹离火扩展已添加对应功能。
+ * @property {boolean} [nofire] - 不会受到火焰伤害 - 银竹离火扩展已添加对应功能。
+ * @property {boolean} [nothunder] - 不会受到雷电伤害 - 银竹离火扩展已添加对应功能。
+ * @property {boolean} [noice] - 不会受到冰属性伤害 - 银竹离火扩展已添加对应功能。
+ * @property {boolean} [nonature] - 不会受到属性伤害 - 银竹离火扩展已添加对应功能。
+ * @property {boolean} [nodamage] - 不会受到伤害 - 银竹离火扩展已添加对应功能。
+ * @property {boolean} [noTrick] - 锦囊对你使用无效 - 银竹离火扩展已添加对应功能。
+ * @property {boolean} [noTrick2] - 免疫锦囊伤害 - 银竹离火扩展已添加对应功能。
+ * 
+ * 
  * 
  * @property {boolean} [unequip] - 【无视防具1】放在自己身上，表示自己无视别人的防具
  * @property {boolean} [unequip2] - 【无视防具2】放在自己身上，表示自己的防具失效2
@@ -362,9 +373,7 @@ import { Button, Card, Character, Client, Content,Control, Dialog, GameEvent, No
  * @property {boolean} [left_hand] - 逆时针计算距离
  * @property {boolean} [right_hand] - 顺时针计算距离
  * @property {boolean} [undist] - 计算距离时，无视本单位
- * @property {boolean} [nofire] - 不会受到火焰伤害
- * @property {boolean} [nothunder] - 不会受到雷电伤害
- * @property {boolean} [nodamage] - 不会受到伤害
+
  * @property {boolean} [usedu] - 使用毒会有收益
  * @property {boolean} [nodu] - 不受毒影响
  * @property {boolean} [notrick] - 免疫锦囊伤害（暂定）
@@ -385,12 +394,12 @@ import { Button, Card, Character, Client, Content,Control, Dialog, GameEvent, No
  * @property {boolean} [fireAttack] - 此技能能在不使用火属性伤害牌的情况下造成火属性伤害
  * @property {boolean} [viewHandcard] - 【v1.9.102】用于观看其他角色的手牌，令其他角色的手牌对自己可见；只需令自己拥有viewHandcard的技能标签即可，通过调整skillTagFilter即可实现对特定角色的手牌可见。例：ai:{viewHandcard:true,skillTagFilter:function(player,tag,arg){if(player==arg)return false;}} 可看见除自己外所有人的手牌
  * @property {boolean} [ignoreSkill] - 是否忽略技能检测，用于get.effect，处理target时，检测是否处理target的result
- * @property {number|function(string|Card|{name:string}?,Player?):number|void} [order] - ai发动技能的优先度 【也用于卡牌的优先度】；要具体比什么先发动，可以使用函数返回结果
+ * @property {number|(card:string|Card|VCard|CardBaseUIData, player:Player) => number} [order] - ai发动技能的优先度 【也用于卡牌的优先度】；要具体比什么先发动，可以使用函数返回结果
  * @property {number} [expose] - 发动技能时身份暴露度（0~1，相当于概率），用于帮助AI判断身份；AI中未写expose其他AI将会无法判断其身份
  * @property {number|function(Player,Player):number|void} [threaten] - 嘲讽值：嘲讽值越大的角色越容易遭受到敌方的攻击，默认为1，一般在0~4中取值即可（缔盟threaten值为3）
  * @property {Object} [effect] - 效果：影响ai出牌等，效果值为正代表正效果，反之为负效果。ai里面的effect是上帝视角，target不代表目标角色，player也不代表拥有此技能的玩家本身，因为effect是写给别的AI看的，所以target代表玩家本身，player代表其他人（可以是正在犹豫是否要杀你的任何一位玩家）。返回值可有3种形式：1.一个数a,对目标总的收益为a*n；2.长度为2的数组[a,b],对目标的总收益为a*n+b；3.长度为4的数组[a,b,c,d],对目标的总收益为a*n+b,对使用者的总收益为c*n'+d。示例：防止火焰伤害 return 0；防止并摸1牌 return [0,1]；防止并令使用者弃1牌 return [0,0,1,-1]
- * @property {function(Card,Player,Player,number):"zeroplayer"|"zerotarget"|"zeroplayertarget"|number|number[]|void|boolean} [effect.player] - 返回你作为使用者时，对目标（对被使用者的影响）的修正。result1参数即当前ai.result.player的结果。返回字符串可指定最终收益置0：zeroplayer(使用者)/zerotarget(目标)/zeroplayertarget(双方)。返回数组[a,b,c,d]：对被使用者a*result+b 对使用者c*result+d
- * @property {function(Card,Player,Player,number):"zeroplayer"|"zerotarget"|"zeroplayertarget"|number|number[]|boolean|void} [effect.target] - 你作为目标时，即你成为牌的目标时，返回的是对被使用者的影响（对你的影响）。result2参数即当前ai.result.target的结果。返回字符串可指定最终收益置0：zeroplayer(使用者)/zerotarget(目标)/zeroplayertarget(双方)。返回数组[a,b,c,d]：对被使用者a*result+b 对使用者c*result+d
+ * @property {(card:string|Card|VCard|CardBaseUIData, player:Player, target:Player, result:number, linking:boolean|Record<string, any>)=>"zeroplayer"|"zerotarget"|"zeroplayertarget"|number|number[]|void|boolean} [effect.player] - 返回你作为使用者时，对目标（对被使用者的影响）的修正。result1参数即当前ai.result.player的结果。返回字符串可指定最终收益置0：zeroplayer(使用者)/zerotarget(目标)/zeroplayertarget(双方)。返回数组[a,b,c,d]：对被使用者a*result+b 对使用者c*result+d
+ * @property {(card:string|Card|VCard|CardBaseUIData, player:Player, target:Player, result:number,  linking:boolean|Record<string, any>)=>"zeroplayer"|"zerotarget"|"zeroplayertarget"|number|number[]|boolean|void} [effect.target] - 你作为目标时，即你成为牌的目标时，返回的是对被使用者的影响（对你的影响）。result2参数即当前ai.result.target的结果。返回字符串可指定最终收益置0：zeroplayer(使用者)/zerotarget(目标)/zeroplayertarget(双方)。返回数组[a,b,c,d]：对被使用者a*result+b 对使用者c*result+d
  * @property {Object} [result] - 收益：收益值未在AI声明默认为0（对玩家对目标均是如此）。一般用于主动技；在get.result中使用。
  * @property {number|(player:Player, target:Player, card:string|Card|VCard|CardBaseUIData, linking:boolean|Record<string, any>)=>number|void} [result.target] - ai如何选择目标（对目标的收益）：返回负，选敌人；返回正，选队友；没有返回值则不选
  * @property {number|(player:Player, target:Player, card:string|Card|VCard|CardBaseUIData, linking:boolean|Record<string, any>)=>number|void} [result.target_use] - 主要用于get.effect_use中，优先于上面的target

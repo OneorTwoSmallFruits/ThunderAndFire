@@ -15,8 +15,8 @@ const lists = Object.keys(character_one);
  */
 const banedlists = [
     "TAF_shen_tongyu_shadow",//瞳羽第二形态
-    "fire_jiangwei",//姜维
-    "ffire_zhangxingcai",//张星彩
+    //"fire_jiangwei",//姜维
+    "fire_zhangxingcai",//张星彩
 ];
 for(const baned of banedlists) {
     if (!characterFilter_one[baned]) {
