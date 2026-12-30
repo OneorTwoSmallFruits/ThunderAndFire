@@ -331,7 +331,7 @@ import { Button, Card, Character, Client, Content,Control, Dialog, GameEvent, No
  *   basicAI: (name:'TAF_leishan'|'TAF_huoshan'|'TAF_bingshan') => number | undefined  // 各属性闪的基础AI评分函数/卡牌无此项
  * }) => number | void} [natureShan]  - 属性闪AI决策函数，返回值大于0表示使用该闪，无返回值则走默认AI逻辑
  * 
- * @property {boolean} [noTurnover] - 不能被翻面 - 银竹离火扩展已添加对应功能。
+ * @property {boolean} [noTurnover] - 不可被翻面，其实是不可被翻至背面。 - 银竹离火扩展已添加对应功能。
  * @property {boolean} [noLink] - 不能被横置- 银竹离火扩展已添加对应功能。
  * @property {boolean} [isLink] - 始终处于横置 - 银竹离火扩展已添加对应功能。
  * @property {boolean} [nofire] - 不会受到火焰伤害 - 银竹离火扩展已添加对应功能。
@@ -339,10 +339,9 @@ import { Button, Card, Character, Client, Content,Control, Dialog, GameEvent, No
  * @property {boolean} [noice] - 不会受到冰属性伤害 - 银竹离火扩展已添加对应功能。
  * @property {boolean} [nonature] - 不会受到属性伤害 - 银竹离火扩展已添加对应功能。
  * @property {boolean} [nodamage] - 不会受到伤害 - 银竹离火扩展已添加对应功能。
- * @property {boolean} [noTrick] - 锦囊对你使用无效 - 银竹离火扩展已添加对应功能。
- * @property {boolean} [noTrick2] - 免疫锦囊伤害 - 银竹离火扩展已添加对应功能。
- * 
- * 
+ * @property {boolean} [noTrickDamage] - 免疫锦囊伤害 - 银竹离火扩展已添加对应功能。
+ * @property {boolean} [noTrickTarget] - 你使用锦囊牌对其他角色无效。
+ * @property {boolean} [noTrickPlayer] - 你使用锦囊牌对自己无效。
  * 
  * @property {boolean} [unequip] - 【无视防具1】放在自己身上，表示自己无视别人的防具
  * @property {boolean} [unequip2] - 【无视防具2】放在自己身上，表示自己的防具失效2

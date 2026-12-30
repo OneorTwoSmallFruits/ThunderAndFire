@@ -2360,28 +2360,34 @@ export const TAF_shuSkills = {
             link: {
                 lastDo: true,
                 forced: true,
-                popup: false,
-                silent: true,
+                //popup: false,
+                //silent: true,
                 ai:{
                     isLink: true,
+                    noTrick2: true,
                     effect:{
                         player:(card, player, target) => {
                             const name = get.name(card, player);
                             if(!name || typeof name !== "string" || name !== "tiesuo") return;
                             if(get.attitude(player, target) >=2) return;
-                            if(!target.isLinked() && !target.getPlayerSetTagResult('noLink').bool) {
-                                const hasLinked = game.hasPlayer(t =>{
-                                    if(t == target) return false;
-                                    return get.attitude(player, t) < 2 && t.isLinked();
-                                });
-                                if(hasLinked) return;
-                                const damageCards = player.getHasAllCards(true, `hs`, card => {
-                                    return get.tag(card,"damage") >= 1 && player.hasUseTarget(card,false,false);
-                                });
-                                console.log(damageCards);
-                                if(damageCards.length) {
-                                    return [1,1];
-                                }
+                            if(target.isLinked()) return;
+                            const noLink = extGame.getPlayerSetTagResult('noLink', target, {
+                                card:card,
+                                player:target,
+                                target:player,
+                            }).bool;
+                            if(noLink) return;
+                            const hasLinked = game.hasPlayer(t =>{
+                                if(t == target) return false;
+                                return get.attitude(player, t) < 2 && t.isLinked();
+                            });
+                            if(hasLinked) return;
+                            const damageCards = player.getHasAllCards(true, `hs`, card => {
+                                return get.tag(card,"damage") >= 1 && player.hasUseTarget(card,false,false);
+                            });
+                            console.log(damageCards);
+                            if(damageCards.length) {
+                                return [1,1];
                             }
                         },
                     },

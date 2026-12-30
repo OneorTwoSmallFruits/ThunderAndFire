@@ -1544,14 +1544,15 @@ class yzlhGame {
     };
     /**
      * 是否设置了谋些功能性的的技能标签
-     * @param {'noTurnover'|'noLink'|'isLink'|'nofire'|'nothunder'|'noice'|'nonature'|'nodamage'|'noTrick'|'noTrick2'} tag 标签名
+     * @param {'noTurnover'|'noLink'|'isLink'|'nofire'|'nothunder'|'noice'|'nonature'|'nodamage'|'noTrickDamage'|'noTrickTarget'|'noTrickPlayer'} tag 标签名
      * @param {Player} player 
+     * @param {GameEvent} [evt] 事件对象 或者普通对象
      * @example
      * game.getPlayerSetTagResult('noTurnover', game.me);
      * game.getPlayerSetTagResult('noLink', game.me);
      * game.getPlayerSetTagResult('nofire', game.me);
      */
-    getPlayerSetTagResult(tag, player){
+    getPlayerSetTagResult(tag, player, evt){
         const result = { bool: false, skill: undefined};
         if(!player || get.itemtype(player) !== 'player') return result;
         if(!tag || typeof tag !== 'string') return result;
@@ -1565,7 +1566,12 @@ class yzlhGame {
             const item = info.ai[tag];
             if(typeof item === 'boolean') {
                 skills.push(skill);
-                const tagResult = player.hasSkillTag(tag, null, { skill, player });
+                let tagResult = false;
+                if(evt && typeof evt === 'object' && evt !== null) {
+                    tagResult = player.hasSkillTag(tag, null, evt);
+                } else {
+                    tagResult = player.hasSkillTag(tag, null, { skill, player });
+                }
                 if(tagResult !== void 0 && typeof tagResult === 'boolean') {
                     if(tagResult) getTrue++;
                     else getFalse++;

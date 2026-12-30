@@ -1066,7 +1066,6 @@ const ruleSkills = {
         },
         "_priority": - Infinity,
     },
-
     //------------无名杀本体标签功能扩展 ---------/
     _ThunderAndFire_setLink:{//'noLink' 'isLink'//不能被横置 与 始终处于横置
         trigger: {
@@ -1077,8 +1076,8 @@ const ruleSkills = {
         forced: true,
         lastDo: true,
         filter:(event, player, name) => {
-            const noLink = extGame.getPlayerSetTagResult('noLink', player).bool;
-            const isLink = extGame.getPlayerSetTagResult('isLink', player).bool;
+            const noLink = extGame.getPlayerSetTagResult('noLink', player, event).bool;
+            const isLink = extGame.getPlayerSetTagResult('isLink', player, event).bool;
             if(noLink && isLink) return false;//不能既要又要。
             if(event.name === 'phase' && game.phaseNumber == 0) {
                 if(noLink && player.isLinked()) return true;
@@ -1092,8 +1091,8 @@ const ruleSkills = {
             return false;
         },
         async content(event, trigger, player) {
-            const noLinkResult = extGame.getPlayerSetTagResult('noLink', player);
-            const isLinkResult = extGame.getPlayerSetTagResult('isLink', player);
+            const noLinkResult = extGame.getPlayerSetTagResult('noLink', player, trigger);
+            const isLinkResult = extGame.getPlayerSetTagResult('isLink', player, trigger);
             if(trigger.name === 'phase' && game.phaseNumber == 0) {
                 let skill = null, toLink = false;
                 if(noLinkResult.bool && player.isLinked()) {
@@ -1141,19 +1140,23 @@ const ruleSkills = {
             effect: {
                 target:(card, player, target) => {
                     const name = get.name(card, player);
-                    if(name && name == "tiesuo") {
-                        const noLink = extGame.getPlayerSetTagResult('noLink', target).bool;
-                        const isLink = extGame.getPlayerSetTagResult('isLink', target).bool;
-                        if(noLink && isLink) return;//不能既要又要。
-                        if(noLink && !target.isLinked()) return "zeroplayertarget";
-                        if(isLink && target.isLinked()) return "zeroplayertarget";
-                    }
+                    if(!name || typeof name !== `string` || name !== "tiesuo") return;
+                    const evt = {
+                        card: card,
+                        player: target,
+                        source: player,
+                    };
+                    const noLink = extGame.getPlayerSetTagResult('noLink', target, evt).bool;
+                    const isLink = extGame.getPlayerSetTagResult('isLink', target, evt).bool;
+                    if(noLink && isLink) return;//不能既要又要。
+                    if(noLink && !target.isLinked()) return "zeroplayertarget";
+                    if(isLink && target.isLinked()) return "zeroplayertarget";
                 },
             },
         },
         "_priority": - Infinity,
     },
-    _ThunderAndFire_setnoTurnover:{//`noTurnover`//不可被翻面
+    _ThunderAndFire_setnoTurnover:{//`noTurnover`//不可被翻面，其实是不可被翻至背面。
         trigger: {
             player: [ "turnOverBefore" ],
         },
@@ -1161,10 +1164,10 @@ const ruleSkills = {
         forced: true,
         lastDo: true,
         filter:(event, player, name) => {
-            return extGame.getPlayerSetTagResult(`noTurnover`, player).bool;
+            return !player.isTurnedOver() && extGame.getPlayerSetTagResult(`noTurnover`, player, event).bool;
         },
         async content(event, trigger, player) {
-            const result = extGame.getPlayerSetTagResult('noTurnover', player);
+            const result = extGame.getPlayerSetTagResult('noTurnover', player, trigger);
             if(!result.bool) return;
             let next = game.createEvent(result.skill || 'noTurnover');
             next.player = player;
@@ -1187,6 +1190,175 @@ const ruleSkills = {
         },
         "_priority": - Infinity,
     },
+    _ThunderAndFire_setDamage:{//'nofire'|'nothunder'|'noice'|'nonature'|'nodamage'|'noTrickDamage'
+        trigger: {
+            player: [ "damageBegin4" ],
+        },
+        ruleSkill: true,
+        forced: true,
+        lastDo: true,
+        filter:(event, player, name) => {
+            if(!event.num || typeof event.num !== 'number') return false;
+            if(event.num <= 0) return false;
+            const nodamage = extGame.getPlayerSetTagResult('nodamage', player, event).bool;
+            if(nodamage) return true;//直接免疫所有伤害
+            const card = event.card;
+            if(card && get.type2(card) == "trick") {
+                const noTrickDamage = extGame.getPlayerSetTagResult('noTrickDamage', player, event).bool;
+                if(noTrickDamage) return true;//免疫所有锦囊牌的伤害。
+            }
+            const nonature = extGame.getPlayerSetTagResult('nonature', player, event).bool;
+            if(nonature) return typeof event.nature === "string" && event.nature !== "";
+            const natures = [`fire`,`thunder`,`ice`];
+            return natures.some(nature => {
+                const tag = `no${nature}`;
+                return extGame.getPlayerSetTagResult(tag, player, event).bool && event.nature === nature;
+            });
+        },
+        async content(event, trigger, player) {
+            const getPrompt = (trigger, player)=>{
+                const source = trigger.source;
+                const card = trigger.card;
+                const nature = trigger.nature || ``;
+                const damageNum = get.cnNumber(trigger.num || 0);
+                const end = nature === "" ? `${damageNum}点伤害。` : `${damageNum}点${get.translation(nature)}属性伤害。`;
+                if(source && card) {
+                    game.log(player, `免疫了`, source === player ? `自己`: source, `使用`, card,  `对自己造成的${end}`);
+                } else if(!source && card) {
+                    game.log(player, `免疫了`, card, `对自己造成的${end}`);
+                } else if(source && !card) {
+                    game.log(player, `免疫了`, source === player ? `自己`: source, `对自己造成的${end}`);
+                } else {
+                    game.log(player, `免疫了${end}`);
+                }
+            };
+            const nodamageResult = extGame.getPlayerSetTagResult('nodamage', player, trigger);
+            if(nodamageResult.bool) {
+                let next = game.createEvent(nodamageResult.skill || 'nodamage');
+                next.player = player;
+                next.skill = nodamageResult.skill || 'nodamage';
+                next.goonTrigger = trigger;
+                next.getPrompt = getPrompt;
+                next.setContent(async (event2, trigger2, player2) => {
+                    const bool = extGame.goonLogSkill(event2.skill, player2);
+                    event2.goonTrigger.cancel();
+                    if(bool) event2.getPrompt(event2.goonTrigger, player2);
+                });
+            } else {
+                const card = trigger.card;
+                if(card && get.type2(card) == "trick") {
+                    const noTrickDamage = extGame.getPlayerSetTagResult('noTrickDamage', player, trigger);
+                    if(noTrickDamage.bool) {
+                        let next = game.createEvent(noTrickDamage.skill || 'noTrickDamage');
+                        next.player = player;
+                        next.skill = noTrickDamage.skill || 'noTrickDamage';
+                        next.goonTrigger = trigger;
+                        next.getPrompt = getPrompt;
+                        next.setContent(async (event2, trigger2, player2) => {
+                            const bool = extGame.goonLogSkill(event2.skill, player2);
+                            event2.goonTrigger.cancel();
+                            if(bool) event2.getPrompt(event2.goonTrigger, player2);
+                        });
+                    }
+                }
+                const nonature = extGame.getPlayerSetTagResult('nonature', player, trigger);
+                if(nonature.bool && typeof trigger.nature === "string" && trigger.nature !== "") {
+                    let next = game.createEvent(nonature.skill || 'nonature');
+                    next.player = player;
+                    next.skill = nonature.skill || 'nonature';
+                    next.goonTrigger = trigger;
+                    next.getPrompt = getPrompt;
+                    next.setContent(async (event2, trigger2, player2) => {
+                        const bool = extGame.goonLogSkill(event2.skill, player2);
+                        event2.goonTrigger.cancel();
+                        if(bool) event2.getPrompt(event2.goonTrigger, player2);
+                    });
+                } else {
+                    const natures = [`fire`,`thunder`,`ice`];
+                    for(const nature of natures) {
+                        const tag = `no${nature}`;
+                        if(trigger.nature !== nature) continue;
+                        const result = extGame.getPlayerSetTagResult(tag, player, trigger);
+                        if(!result.bool) continue;
+                        let next = game.createEvent(result.skill || tag);
+                        next.player = player;
+                        next.skill = result.skill || tag;
+                        next.goonTrigger = trigger;
+                        next.getPrompt = getPrompt;
+                        next.setContent(async (event2, trigger2, player2) => {
+                            const bool = extGame.goonLogSkill(event2.skill, player2);
+                            event2.goonTrigger.cancel();
+                            if(bool) event2.getPrompt(event2.goonTrigger, player2);
+                        });
+                    }
+                }
+            }
+        },
+        ai: {
+            effect: {
+                target:(card, player, target) => {
+                    const damage = get.tag(card, "damage");
+                    if(!damage) return;
+                    const evt = {
+                        card: card,
+                        player: target,
+                        source: player,
+                        num: get.tag(card, "damage") || 0,
+                        nature: get.nature(card, player),
+                    };
+                    const nodamage = extGame.getPlayerSetTagResult('nodamage', target, evt).bool;
+                    if(nodamage) {
+                        return "zeroplayertarget";
+                    } else {
+                        const type = get.type2(card, player);
+                        if(type && type === "trick") {
+                            const noTrickDamage = extGame.getPlayerSetTagResult('noTrickDamage', target, evt).bool;
+                            if(noTrickDamage) return "zeroplayertarget";
+                        }
+                        const nonature = extGame.getPlayerSetTagResult('nonature', target, evt).bool;
+                        if(nonature && typeof evt.nature === "string" && evt.nature !== "") {
+                            return "zeroplayertarget";
+                        } else {
+                            const natures = [`fire`,`thunder`,`ice`];
+                            for(const nature of natures) {
+                                const tag = `no${nature}`;
+                                if(evt.nature !== nature) continue;
+                                const result = extGame.getPlayerSetTagResult(tag, target, evt);
+                                if(!result.bool) continue;
+                                return "zeroplayertarget";
+                            }
+                        }
+                    }
+                },
+            },
+        },
+        "_priority": - Infinity,
+    },
+    _ThunderAndFire_setNoTrick:{//'noTrickTarget'你使用锦囊牌对其他角色无效 | 'noTrickPlayer'你使用锦囊牌对自己无效
+        trigger: {
+            target: ["useCardToBefore"],
+            player: ["useCardToBefore"],
+        },
+        ruleSkill: true,
+        forced: true,
+        lastDo: true,
+        filter:(event, player, name) => {
+
+        },
+        async content(event, trigger, player) {
+
+        },
+        ai: {
+            effect: {
+                target:(card, player, target) => {
+
+                },
+            },
+        },
+        "_priority": - Infinity,
+    },
+
+
     //------------十周年将灵装备规则 ---------/
     _ThunderAndFire_SznJLCardsRuleSkills:{//游戏开局玩家装备将灵装备牌！
         trigger: {

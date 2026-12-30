@@ -2970,44 +2970,13 @@ class yzlhPlayer {
     };
     /**
      * 是否设置了谋些功能性的的技能标签
-     * @param {'noTurnover'|'noLink'|'nofire'|'nothunder'|'nodamage'} tag 标签名
-     * @example
+     * @param {GameEvent} [evt] 
      * game.me.getPlayerSetTagResult('noTurnover');
      * game.me.getPlayerSetTagResult('noLink');
      */
-    getPlayerSetTagResult(tag){
+    getPlayerSetTagResult(tag, evt){
         const player = this.player;
-        const result = { bool: false, skill: undefined};
-        if(!tag || typeof tag !== 'string') return result;
-        const skills = [];
-        /**@type {string[]} */
-        const allSkills = game.expandSkills(player.getSkills(null));
-        let getTrue = 0, getFalse = 0;
-        for(const skill of allSkills) {
-            const info = get.info(skill);
-            if(!info || !info.ai || !info.ai[tag]) continue;
-            const item = info.ai[tag];
-            if(typeof item === 'boolean') {
-                skills.push(skill);
-                const tagResult = player.hasSkillTag(tag, null, { skill, player });
-                if(tagResult !== void 0 && typeof tagResult === 'boolean') {
-                    if(tagResult) getTrue++;
-                    else getFalse++;
-                } else {
-                    if(item) getTrue++;
-                    else getFalse++;
-                }
-            }
-        }
-        if(getTrue > getFalse && getTrue > 0) {
-            result.bool = true;
-            const sorted = skills.sort((a,b) => {
-                if(get.priority(a) !== get.priority(b)) return get.priority(b) - get.priority(a);
-                return allSkills.indexOf(a) - allSkills.indexOf(b);
-            });
-            result.skill = sorted[0];
-        }
-        return result;
+        return extGame.getPlayerSetTagResult(tag, player, evt);
     };
     /**
      * 获取不可被跳过的阶段列表
