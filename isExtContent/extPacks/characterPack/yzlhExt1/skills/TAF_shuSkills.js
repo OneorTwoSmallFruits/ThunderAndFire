@@ -2376,11 +2376,7 @@ export const TAF_shuSkills = {
                                 target: target,
                                 source: player,
                             };
-                            const noLink = extGame.getPlayerSetTagResult('noLink', target, {
-                                card:card,
-                                player:target,
-                                target:player,
-                            }).bool;
+                            const noLink = extGame.getPlayerSetTagResult('noLink', target, evt).bool;
                             if(noLink) return;
                             const hasLinked = game.hasPlayer(t =>{
                                 if(t == target) return false;
