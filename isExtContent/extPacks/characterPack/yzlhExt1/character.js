@@ -438,7 +438,7 @@ const 期期离火 = {
         dieAudios: [],
         isZhugong: false,
         isUnseen: false,
-        isAiForbidden: false,
+        isAiForbidden: true,//暂定AI不可选
         trashBin : [],
         tempname: [],
         isNull: false,
