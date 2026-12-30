@@ -2360,17 +2360,22 @@ export const TAF_shuSkills = {
             link: {
                 lastDo: true,
                 forced: true,
-                //popup: false,
-                //silent: true,
+                popup: false,
+                silent: true,
                 ai:{
                     isLink: true,
-                    noTrick2: true,
                     effect:{
                         player:(card, player, target) => {
                             const name = get.name(card, player);
                             if(!name || typeof name !== "string" || name !== "tiesuo") return;
                             if(get.attitude(player, target) >=2) return;
                             if(target.isLinked()) return;
+                            const evt = {
+                                card: card,
+                                player: target,
+                                target: target,
+                                source: player,
+                            };
                             const noLink = extGame.getPlayerSetTagResult('noLink', target, {
                                 card:card,
                                 player:target,

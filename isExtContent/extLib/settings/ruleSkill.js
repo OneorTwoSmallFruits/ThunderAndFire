@@ -1144,6 +1144,7 @@ const ruleSkills = {
                     const evt = {
                         card: card,
                         player: target,
+                        target: target,
                         source: player,
                     };
                     const noLink = extGame.getPlayerSetTagResult('noLink', target, evt).bool;
@@ -1302,6 +1303,7 @@ const ruleSkills = {
                     const evt = {
                         card: card,
                         player: target,
+                        target: target,
                         source: player,
                         num: get.tag(card, "damage") || 0,
                         nature: get.nature(card, player),
