@@ -2463,7 +2463,7 @@ const otherSkills = {
                 const type = event.type;
                 const valueCards = getValue(type);
                 if(!valueCards.length) return 0;
-                const order = extGet.originalOrder(vCard, player);
+                const order = extGet.olOrder(vCard, player);
                 if(type === "phase" && player.hasValueTarget(vCard)) {
                     return order + 0.125;
                 } else if(type === "dying") {

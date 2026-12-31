@@ -1,4 +1,5 @@
 import { lib, game, ui, get, ai, _status } from "../../../../noname.js";
+import { CacheContext } from "../../../../noname/library/cache/cacheContext.js";
 import { Get } from "../../../../noname/get/index.js";
 import { Card, Character, GameEvent, Player, VCard, Content } from '../../../../noname/library/element/index.js';
 import { extLib, extFunction, extGame } from "../main.js";
@@ -1980,227 +1981,196 @@ class yzlhGet {
         return viewAs;
     };
     /**
-     * 获取卡牌的原始优先级
-     * @param {string|Card|VCard} item 
-     * @param {Player|undefined} player 
-     * @example
-     * extGet.originalOrder('TAF_suijiyingbian_viewAs',game.me)
-     * get.originalOrder('sha',game.me)
-     * get.order({name:'TAF_wuleijue'},game.me)
+     * 获取卡牌索引
+     * @param {string} name2 
+     * @param {string} position 
+     * @param {Player} player
+     * @param {Card|VCard} card 
+     * @param {Card[]} cards 
+     * @param {number} max 
      */
-    originalOrder(item, player){
-        let order = -1;
-        let card, newPlayer;
-        if (typeof item === "string") {
-            const vcard = { name: item, nature: '', isCard: true };
-            card = get.autoViewAs(vcard, "unsure");
-        } else if (typeof item === "object" && item !== null && ('name' in item)) {
-            card = get.autoViewAs(item, "unsure");
-        }
-        if(!card) return order;
-        if(player && get.itemtype(player) === 'player') {
-            newPlayer = player;
-        } else {
-            newPlayer = get.player();
-        }
-        let info, isCard = true;
-        if(get.info(card, newPlayer)) {
-            info = get.info(card, newPlayer);
-        } else if(card.name && typeof card.name === 'string') {
-            info = get.info(card.name);
-            isCard = false;
-        }
-        if(!info || typeof info !== 'object' || info === null) return order;
-        const getAi = info.ai;
-        if(!getAi || typeof getAi !== 'object' || getAi === null) return order;
-        let orderFunc;
-        if(getAi.order) {
-            orderFunc = getAi.order;
-        } else if(getAi.basic) {
-            orderFunc = getAi.basic.order;
-        }
-        if(orderFunc == void 0) return order;
-        if(typeof orderFunc === 'number') {
-            return orderFunc;
-        } else if(typeof orderFunc == "function") {
-            const arg = isCard ? card : card.name;
-            const result = orderFunc(arg, newPlayer);
-            if(result && typeof result === 'number') {
-                return result;
-            } else {
-                return order;
+    #yzlhCardIndex(name2, position = `hs`, player, card, max = 1) {
+        let count = 0;
+        for (let item of player.iterableGetCards(position)) {
+            const name = get.name(item, player);
+            if (name === name2) {
+                if (card && typeof card === "object" && card !== null) {
+                    if(get.itemtype(card) === "card") {
+                        if(item === card) return count;
+                    } else {
+                        const cards = card.cards || [];
+                        for(const c of cards) {
+                            if(c === item) return count;
+                        }
+                    }
+                }
+                count++;
+                if (count >= max) {
+                    return count;
+                }
             }
         }
-        return order;
+        return -1;
+    };
+    /**
+     * @param {string|Card|VCard} item 
+     * @param {Player} player 
+     * @returns {string | VCard | undefined} 
+     * 如果返回字符串代表的是技能；如果返回的是对象代表的是虚拟牌；如果返回undefined则表示无效。
+     */
+    #originalItem(item, player = get.player() || game.me){
+        if (typeof item === "string") {
+            if(lib.card[item]) {
+                return extGame.creatAutoViewAs(item, player);
+            } else if(lib.skill[item]) {
+                return item;
+            }
+        }
+        return extGame.creatAutoViewAs(item, player);
+    };
+    /**
+     * 获取卡牌的原始优先级
+     * @param {string|Card|VCard} item 
+     * @param {Player} player 
+     * @example
+     * extGet.olOrder('TAF_suijiyingbian_viewAs',game.me)
+     * get.olOrder('sha',game.me)
+     * get.order({name:'TAF_wuleijue'},game.me)
+     */
+    olOrder(item, player = get.player() || game.me){
+        let cache = CacheContext.requireCacheContext();
+        let order = -1;
+        const card = this.#originalItem(item, player);
+        if(!card) return order;
+        const info = get.info(card);
+        if(!info || typeof info !== 'object' || info === null) return order;
+        const ai = info.ai;
+        if(!ai || typeof ai !== 'object' || ai === null) return order;
+        if (ai.order) order = ai.order;
+        else if (ai.basic && ai.basic.order) order = ai.basic.order;
+        if (order == void 0) return -1;
+        let num = order;
+        if (typeof order == "function") {
+            num = order(card, player);
+        }
+        if(typeof num === 'number') return num;
+        return -1;
+    };
+    #olValue(item, player = get.player() || game.me, method){
+        let result = 0;
+        let value;
+        const card = this.#originalItem(item, player);
+        if(!card) return result;
+        const isCard = typeof card === 'object' && card !== null;
+        if (isCard && card[`_modValue`] && typeof card[`_modValue`] === 'function') {
+            return card[`_modValue`](player, method);
+        }
+        const info = get.info(card);
+        if(!info || typeof info !== 'object' || info === null) return result;
+        const ai = info.ai;
+        if(!ai || typeof ai !== 'object' || ai === null) return result;
+        if (ai.value) value = ai.value;
+        else if (ai.basic && ai.basic.value) value = ai.basic.value;
+        if (value == void 0) return result;
+        if (typeof value == `number`) return value;
+        const name = isCard ? card.name : card;
+        const sCard = isCard ? (card.cards || []).length ? card.cards[0] : card : card;
+        const index = isCard ? this.#yzlhCardIndex(name, `hs`, player, sCard, 5) : 0;
+        if (typeof value == "function") {
+            result = value(sCard, player, index, method);
+        } else if (Array.isArray(value)) {
+            if (method == "raw") {
+                result = value[0];
+            } else {
+                if (index < value.length) {
+                    result = value[Math.max(0, index)];
+                } else {
+                    result = value[value.length - 1];
+                }
+            }
+        }
+        return typeof result === 'number' ? result : 0;
+    };
+    #olUseful(item, player = get.player() || game.me){
+        let result = -1;
+        let useful;
+        const card = this.#originalItem(item, player);
+        if(!card) return result;
+        const isCard = typeof card === 'object' && card !== null;
+        const sCard = isCard ? (card.cards || []).length ? card.cards[0] : card : card;
+        if (isCard) {
+            if (get.position(sCard) == "j") return result;
+            if (get.position(sCard) == "e") return get.equipValue(sCard);
+            if (card[`_modUseful`] && typeof card[`_modUseful`] === 'function') {
+                return card[`_modUseful`]();
+            }
+        }
+        const name = isCard ? card.name : card;
+        const index = isCard ? this.#yzlhCardIndex(name, `h`, player, sCard, player.countCards(`h`)) : 0;
+        const info = get.info(card);
+        if(!info || typeof info !== 'object' || info === null) return result;
+        const ai = info.ai;
+        if(!ai || typeof ai !== 'object' || ai === null) return result;
+        if (ai.useful) useful = ai.useful;
+        else if (ai.basic && ai.basic.useful) useful = ai.basic.useful;
+        if (useful == void 0) {
+            result = -1;
+        } else if (typeof useful == "function") {
+            result = useful(card, Math.max(0, index));
+        } else if (typeof useful == "number") {
+            result = useful;
+        } else if (Array.isArray(useful)) {
+            const i = Math.max(0, index);
+            if (i < useful.length) {
+                result = useful[i];
+            } else {
+                result = useful[useful.length - 1];
+            }
+        }
+        return typeof result === 'number' ? result : -1;
     };
     /**
      * 获取卡牌的原始价值
      * @param {string|Card|VCard} item 
-     * @param {Player|undefined} player 
-     * @param {"raw"|undefined} method - 获取原始价值
+     * @param {Player} player 
+     * @param {"raw"|"raw2"} method - 获取原始价值
      * @returns {number}
      * @example
-     * extGet.originalValue('sha',game.me)
-     * get.originalValue('sha',game.me)
-     * get.originalValue(game.me.getCards('hs')[1],game.me)
+     * extGet.olValue('sha',game.me)
+     * get.olValue('sha',game.me)
      * get.value({name:'TAF_wuleijue'},game.me)
      * get.value({name:'TAF_wanjianjue'},game.me)
      * 
+     * get.olValue(game.me.getCards('hs')[1],game.me)
+     * game.me.getCards('hs')[1]._modValue = function(player, method) {return 1314;}
+     * get.olValue(game.me.getCards('hs')[1],game.me)
+     * 
      */
-    originalValue(item, player, method){
-        let value = 0;
-        let card, newPlayer;
-        if (typeof item === "string") {
-            const vcard = { name: item, nature: '', isCard: true };
-            card = get.autoViewAs(vcard, "unsure");
-        } else if (typeof item === "object" && item !== null && ('name' in item)) {
-            card = get.autoViewAs(item, "unsure");
+    olValue(item, player = get.player() || game.me, method){
+        if (_status.event && _status.event.useCache) {
+            return game.callFuncUseStepCache("extGet.olValue", this.#olValue.bind(this), [item, player, method]);
         }
-        if(!card) return value;
-        if(player && get.itemtype(player) === 'player') {
-            newPlayer = player;
-        } else {
-            newPlayer = get.player();
-        }
-        const info = get.info(card, newPlayer);
-        if(!info || typeof info !== 'object' || info === null) return value;
-        const cards = card.cards || [];
-        const sCard = cards.length > 0 ? cards[0] : card;
-        let index = newPlayer.getCardIndex("hs", card.name, sCard, newPlayer.getCards('hs').length);
-        if(!index || typeof index !== 'number' || index < 0) index = 0;
-        if (card._modValue) {
-            return card._modValue(newPlayer, method);
-        }
-        const getAi = info.ai;
-        if(!getAi || typeof getAi !== 'object' || getAi === null) return value;
-        let valueFunc;
-        if(getAi.value) {
-            valueFunc = getAi.value;
-        } else if(getAi.basic) {
-            valueFunc = getAi.basic.value;
-        }
-        if(valueFunc == void 0) {
-            return value;
-        } else if(typeof valueFunc === 'number') {
-            return valueFunc;
-        } else if(typeof valueFunc == "function") {
-            const result = valueFunc(sCard, newPlayer, index, method);
-            if(result == void 0) {
-                return value;
-            } else if(typeof result == 'number') {
-                return result;
-            } else if(Array.isArray(result)) {
-                const numlist = result.filter(x => typeof x === 'number').sort((a,b) => b - a);
-                if(!numlist.length) return value;
-                if (method == "raw") {
-                    return numlist[0];
-                } else {
-                    if (index < numlist.length) {
-                        return numlist[Math.max(0, index)];
-                    } else {
-                        return numlist[numlist.length - 1];
-                    }
-                }
-            } else {
-                return value;
-            }
-        } else if(Array.isArray(valueFunc)) {
-            const numlist = valueFunc.filter(x => typeof x === 'number').sort((a,b) => b - a);
-            if(!numlist.length) return value;
-            if (method == "raw") {
-                return numlist[0];
-            } else {
-                if (index < numlist.length) {
-                    return numlist[Math.max(0, index)];
-                } else {
-                    return numlist[numlist.length - 1];
-                }
-            }
-        } else {
-            return value;
-        }
+        return this.#olValue(item, player, method);
     };
+
     /**
-     * 获取卡牌的原始使用价值
+     * 获取卡牌的原始保留价值
      * @param {string|Card|VCard} item 
      * @param {Player|undefined} player 
      * @returns {number}
      * @example
-     * extGet.originalUseful('sha',game.me)
-     * get.originalUseful('sha',game.me)
-     * get.originalUseful(game.me.getCards('hs')[1],game.me)
+     * extGet.olUseful('sha',game.me)
+     * get.olUseful('sha',game.me)
+     * get.olUseful(game.me.getCards('hs')[1],game.me)
+     * game.me.getCards('hs')[1]._modUseful = function(player, method) {return 1314;}
+     * get.useful(game.me.getCards('hs')[1],game.me)
      * get.useful({name:'TAF_daozhuanqiankun'},game.me)
      */
-    originalUseful(item, player){
-        let useful = -1;
-        let card, newPlayer;
-        if (typeof item === "string") {
-            const vcard = { name: item, nature: '', isCard: true };
-            card = get.autoViewAs(vcard, "unsure");
-        } else if (typeof item === "object" && item !== null && ('name' in item)) {
-            card = get.autoViewAs(item, "unsure");
+    olUseful(item, player){
+        if (_status.event && _status.event.useCache) {
+            return game.callFuncUseStepCache("extGet.olUseful", this.#olUseful.bind(this), [item, player]);
         }
-        if(!card) return useful;
-        if(player && get.itemtype(player) === 'player') {
-            newPlayer = player;
-        } else {
-            newPlayer = get.player();
-        }
-        const info = get.info(card, newPlayer);
-        if(!info || typeof info !== 'object' || info === null) return useful;
-        const cards = card.cards || [];
-        const sCard = cards.length > 0 ? cards[0] : card;
-        let index = newPlayer.getCardIndex("hs", card.name, sCard, newPlayer.getCards('hs').length);
-        if(!index || typeof index !== 'number' || index < 0) index = 0;
-        if (get.position(sCard) == "j") {
-            return -1;
-        }
-        if (get.position(sCard) == "e") {
-            return get.equipValue(sCard);
-        }
-        if (card._modUseful) {
-            return card._modUseful();
-        }
-        const getAi = info.ai;
-        if(!getAi || typeof getAi !== 'object' || getAi === null) return useful;
-        let usefulFunc;
-        if(getAi.useful) {
-            usefulFunc = getAi.useful;
-        } else if(getAi.basic) {
-            usefulFunc = getAi.basic.useful;
-        }
-        if(usefulFunc == void 0) {
-            return useful;
-        } else if(typeof usefulFunc == 'number') {
-            return usefulFunc;
-        } else if(typeof usefulFunc == 'function') {
-            const result = usefulFunc(sCard, index);
-            if(result == void 0) {
-                return useful;
-            } else if(typeof result == 'number') {
-                return result;
-            } else if(Array.isArray(result)) {
-                const numlist = result.filter(x => typeof x === 'number').sort((a,b) => b - a);
-                if(!numlist.length) return useful;
-                if(index < numlist.length) {
-                    return numlist[Math.max(0, index)];
-                } else {
-                    return numlist[numlist.length - 1];
-                }
-            } else {
-                return useful;
-            }
-        } else if(Array.isArray(usefulFunc)) {
-            const numlist = usefulFunc.filter(x => typeof x === 'number').sort((a,b) => b - a);
-            if(!numlist.length) return useful;
-            if(index < numlist.length) {
-                return numlist[Math.max(0, index)];
-            } else {
-                return numlist[numlist.length - 1];
-            }
-        } else {
-            return useful;
-        }
+        return this.#olUseful(item, player);
     };
     /**
      * 获取游戏开始后最初的场上所有玩家的顺位列表 - 领域额定列表。

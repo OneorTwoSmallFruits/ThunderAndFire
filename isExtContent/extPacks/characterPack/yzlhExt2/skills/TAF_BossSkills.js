@@ -1328,7 +1328,7 @@ const TAF_boss_shenguigaoda = {//神鬼高达
                 const ViewAs = get.info("TAF_boss_longhun").getViewAs();
                 for(const Vcard of ViewAs) {
                     if(suit === Vcard.suitInMap) {
-                        const original = extGet.originalValue(Vcard, player);
+                        const original = extGet.olValue(Vcard, player);
                         return Math.max(num, original);
                     }
                 }
@@ -1342,7 +1342,7 @@ const TAF_boss_shenguigaoda = {//神鬼高达
                 const ViewAs = get.info("TAF_boss_longhun").getViewAs();
                 for(const Vcard of ViewAs) {
                     if(suit === Vcard.suitInMap) {
-                        const original = extGet.originalUseful(Vcard, player);
+                        const original = extGet.olUseful(Vcard, player);
                         return Math.max(num, original);
                     }
                 }
@@ -1627,7 +1627,7 @@ const TAF_boss_shenguigaoda = {//神鬼高达
                         if(NowPlayer.hasSkillTag('noh')) {
                             return zhugeCards.length === 1 ? get.name(card, NowPlayer) !== 'zhuge' : true;
                         } else {
-                            return get.value(card, NowPlayer) < extGet.originalValue('tao', NowPlayer);
+                            return get.value(card, NowPlayer) < extGet.olValue('tao', NowPlayer);
                         }
                     }).sort((a, b) => get.value(a, NowPlayer) - get.value(b, NowPlayer));
                     if(getValueCards && getValueCards.length > 0) {
@@ -1974,11 +1974,11 @@ const TAF_boss_shenguigaoda = {//神鬼高达
                 if(playerxx && get.itemtype(playerxx) === 'player') player = playerxx;
                 const equip = player.getCards('he', card => get.subtype(card, player) == "equip1");
                 if(equip.length) {
-                    const orderList = equip.map(card => extGet.originalOrder(card, player));
-                    const min = Math.min(...orderList, extGet.originalOrder('sha', player));
+                    const orderList = equip.map(card => extGet.olOrder(card, player));
+                    const min = Math.min(...orderList, extGet.olOrder('sha', player));
                     return Math.max(1, min * 0.95);
                 } else {
-                    return extGet.originalOrder('sha', player) * 0.95;
+                    return extGet.olOrder('sha', player) * 0.95;
                 }
             },
             result:{
@@ -3218,7 +3218,7 @@ const TAF_boss_yangjian = {//杨戬
                 const ViewAs = get.info("TAF_boss_xuanjian").getViewAs(player);
                 for(const Vcard of ViewAs) {
                     if(suit === Vcard.suitInMap) {
-                        const original = extGet.originalValue(Vcard, player);
+                        const original = extGet.olValue(Vcard, player);
                         return Math.max(num, original);
                     }
                 }
@@ -3232,7 +3232,7 @@ const TAF_boss_yangjian = {//杨戬
                 const ViewAs = get.info("TAF_boss_xuanjian").getViewAs(player);
                 for(const Vcard of ViewAs) {
                     if(suit === Vcard.suitInMap) {
-                        const original = extGet.originalUseful(Vcard, player);
+                        const original = extGet.olUseful(Vcard, player);
                         return Math.max(num, original);
                     }
                 }

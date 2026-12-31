@@ -555,6 +555,18 @@ class yzlhGame {
         }, [bool, event, player, allSkills], extLib, extFunction, extGame, lib, game, ui, get, ai, _status);
         return player;
     };
+    #getPosition(arg){
+        let position = `h`;
+        if(arg && typeof arg === 'string' && arg.length) {
+            let form = ``;
+            const positions = ['h', 'e', 's', 'j', 'x'];
+            for(const item of positions){
+                if(arg.includes(item)) form += item;
+            }
+            if(form.length) position = form;
+        }
+        return position;
+    };
     /**
      * 检查谋个技能是否是技能
      * @param {string} skill 
@@ -1613,6 +1625,167 @@ class yzlhGame {
             player.logSkill(sourceSkill);
         }, sourceSkill, player, extGame);
         return true;
+    };
+    /**
+     * 以玩家视角创建虚拟牌
+     * @param {Card | VCard | string} card 
+     * @param {Player} owner 
+     * @returns {VCard | undefined} 转换后的虚拟牌；单参数传入VCard时直接返回原对象
+     */
+    #creatAutoViewAs(card, owner = get.player() || game.me){
+        let card2 = undefined, modValue = undefined, modUseful = undefined;
+        if (typeof card == "string" && lib.card[card]) {
+            card = { name: card, cards: [], isCard: true };
+            card2 = get.autoViewAs(card, card.cards, owner);
+        } else if(typeof card === 'object' && card !== null && `name` in card && typeof card.name === 'string' && lib.card[card.name]) {
+            if(card[`_modValue`] && typeof card[`_modValue`] === 'function') {
+                modValue = card[`_modValue`];
+            }
+            if(card[`_modUseful`] && typeof card[`_modUseful`] === 'function') {
+                modUseful = card[`_modUseful`];
+            }
+            if(get.itemtype(card) === 'card') {
+                card2 = get.autoViewAs(card, [card], owner);
+            } else {
+                const cards = card.cards || [];
+                card2 = get.autoViewAs(card, cards, owner); 
+            }
+        }
+        if(card2 === undefined) return undefined;
+        const items = [`name`,`number`,`nature`,`suit`];
+        for(const item of items) {
+            if(item in card2) card2[item] = get[item](card, owner);
+        }
+        if(typeof modValue === `function` && card2.name === card.name) {
+            card2[`_modValue`] = modValue;
+        }
+        if(typeof modUseful === `function` && card2.name === card.name) {
+            card2[`_modUseful`] = modUseful;
+        }
+        return card2;
+    };
+    /**
+     * 以玩家视角创建虚拟牌
+     * @param {Card | VCard | string} card 
+     * @param {Player} owner 
+     * @returns {VCard | undefined} 转换后的虚拟牌；单参数传入VCard时直接返回原对象
+     */
+    creatAutoViewAs(card, owner = get.player() || game.me){
+        return this.#creatAutoViewAs(card, owner);
+    };
+    /**
+     * player能否对target使用card
+     * @param {Card | VCard | string} card 
+     * @param {Player} player - 使用卡牌的玩家
+     * @param {Player} target - 目标玩家
+     * @param {boolean} distance - 是否考虑距离
+     * @param {boolean} includecard - 是否受使用次数限制，可以填入用于检测的事件
+     * @returns {boolean} 是否能使用
+     */
+    #yzlhcanUseCard(card, player, target,  distance = true,  includecard = true){
+        if(!player || get.itemtype(player) !== 'player') return false;
+        if(!target || get.itemtype(target) !== 'player') return false;
+        const card2 = this.#creatAutoViewAs(card, player);
+        if(card2 === undefined) return false;
+        return player.canUse(card2, target, distance, includecard);
+    };
+    /**
+     * player能否对target使用card
+     * @param {Card | VCard | string} card 
+     * @param {Player} player - 使用卡牌的玩家
+     * @param {Player} target - 目标玩家
+     * @param {boolean} distance - 是否考虑距离
+     * @param {boolean} includecard - 是否受使用次数限制，可以填入用于检测的事件
+     * @returns {boolean} 是否能使用
+     */
+    yzlhcanUseCard(card, player, target,  distance = true,  includecard = true){
+        return this.#yzlhcanUseCard(card, player, target, distance, includecard);
+    };
+    #checkPlayerHasZhuge(player = get.player() || game.me){
+        if(!player || get.itemtype(player) !== 'player') return false;
+        const zhugeNames = [`zhuge`, `zc26_zhuge`, `real_zhuge`];
+        const zhugeSkills = [`zhuge_skill`, `zc26_zhuge_skill`, `real_zhuge_skill`];
+        if(zhugeSkills.some(skill => player.hasSkill(skill))) return true;
+        return player.hasCards(`hs`, card => {
+            const name = get.name(card, player);
+            if(!zhugeNames.includes(name)) return false;
+            return player.canEquip(card,true) && this.#yzlhcanUseCard(card, player, player);
+        });
+    };
+    /**
+     * 检查玩家是否装备了诸葛连弩或有诸葛连弩技能或有诸葛连弩牌牌
+     * @param {Player} player 
+     * @returns {boolean} 
+     */
+    checkPlayerHasZhuge(player = get.player() || game.me){
+        return this.#checkPlayerHasZhuge(player);
+    };
+    /**
+     * 获取一张卡牌的实际可使用次数
+     * @param {Card | VCard | string} card 
+     * @param {Player} player - 使用卡牌的玩家
+     * @param {boolean} [distance = true] 是否考虑距离
+     * @returns {number} 实际可使用次数
+     * @example
+     * game.getCardUsable(game.me.getCards(`h`)[1], game.me);
+     * game.me.getCardUsable(game.me.getCards(`h`)[1]);
+     */
+    yzlhCardUsable(card, player, distance = true){
+        if(!player || get.itemtype(player) !== 'player') return 0;
+        const card2 = this.#creatAutoViewAs(card, player);
+        if(card2 === undefined) return 0;
+        const usable = player.getCardUsable(card2);
+        const cardUsableTarget = (() => {//是否不考虑次数限制
+            if(get.name(card2, player) === 'sha' && this.#checkPlayerHasZhuge(player)) return true;
+            if(usable === Infinity) return true;
+            return game.hasPlayer2((target)=> game.checkMod(card2, player, target, false, "cardUsableTarget", player), true);
+        })();
+        const includecard = cardUsableTarget ? false : true;
+        const bool = game.hasPlayer2((target)=> this.#yzlhcanUseCard(card, player, target, distance, includecard), true);
+        if(!bool) return 0;
+        if(usable === Infinity) return usable;
+        if(cardUsableTarget) return Infinity;
+        return usable;
+    };
+    /**
+     * 获取玩家所有可使用的卡牌，按可使用次数分类组。
+     * @param {...(Player | string | Card[] | (card:Card, player:Player) =>boolean)} args 
+     * @returns {Object<number, Card[]>} 
+     * @example
+     * const usableMap = game.getPlayerUsableCardsMap(game.me);
+     */
+    getPlayerUsableCardsMap(...args){
+        let player = get.player(), position = `h`, filterCard = null, cards = [];
+        for(const arg of args) {
+            if(typeof arg === 'string') {
+                position = this.#getPosition(arg);
+            } else if(typeof arg === 'function') {
+                filterCard = arg;
+            } else if(get.itemtype(arg) === 'player') {
+                player = arg;
+            } else if(Array.isArray(arg)) {
+                const getCards = arg.filter(card => {
+                    if(typeof card !== 'object' || card === null) return false;
+                    if(get.itemtype(card) === 'card') return true;
+                    if(!('name' in card) || typeof card.name !== 'string' || !lib.card[card.name]) return false;
+                    return true;  
+                });
+                if(getCards.length) cards = getCards;
+            }
+        }
+        if(!player || get.itemtype(player) !== 'player') return [];
+        if(!cards.length) cards = player.getCards(position, card => {
+            if(filterCard && typeof filterCard === 'function') return filterCard(card, player);
+            return true;
+        });
+        if(!cards.length) return [];
+        const usableMap = {};
+        for(const card of cards) {
+            const usable = extGame.yzlhCardUsable(card, player);
+            if(!usableMap[usable]) usableMap[usable] = [];
+            usableMap[usable].push(card);
+        }
+        return usableMap;
     };
 };
 extFunction.bindClassToPrototype(yzlhGame, Game.prototype, 'game');

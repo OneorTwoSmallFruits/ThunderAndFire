@@ -772,7 +772,7 @@ export const TAF_qunSkills = {
                     if (getComboFilter) {
                         return 1.5;//优先级一定要低于杀
                     } else {
-                        return shaCards.length + extGet.originalOrder('sha', player);//优先级一定要高于卡牌杀！
+                        return shaCards.length + extGet.olOrder('sha', player);//优先级一定要高于卡牌杀！
                     }
                 }
                 return 3;

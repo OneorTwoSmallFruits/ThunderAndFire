@@ -1540,7 +1540,7 @@ export const TAF_sunSkills = {
                 for(const Vcard of ViewAs) {
                     if(!filter(Vcard, player, event)) continue;
                     if(type === "phase" && player.hasValueTarget(Vcard)) {
-                        return extGet.originalOrder(Vcard, player) + 0.5;
+                        return extGet.olOrder(Vcard, player) + 0.5;
                     } else {
                         return 2;
                     }

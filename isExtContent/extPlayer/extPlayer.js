@@ -5878,6 +5878,7 @@ class yzlhPlayer {
         });
         return next;
     };
+
 };
 extFunction.bindClassToPrototype(yzlhPlayer, lib.element.Player.prototype, 'player');
 let extPlayer = new yzlhPlayer();

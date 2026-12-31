@@ -947,7 +947,7 @@ export const TAF_moyuanSkills = {
                 const list1 = ["sha","shan"];
                 const list2 = ["wuzhong","guohe","shunshou"];
                 const list = player.isPhaseUsing() ? list2 : list1;
-                const maxNum = Math.max(...list.map(name => extGet.originalValue(name, player)));
+                const maxNum = Math.max(...list.map(name => extGet.olValue(name, player)));
                 return maxNum * 1.125;
             },
             aiUseful: function(player, card, num) {
@@ -970,7 +970,7 @@ export const TAF_moyuanSkills = {
                 const list1 = ["sha","shan"];
                 const list2 = ["wuzhong","guohe","shunshou"];
                 const list = player.isPhaseUsing() ? list2 : list1;
-                const maxNum = Math.max(...list.map(name => extGet.originalUseful(name, player)));
+                const maxNum = Math.max(...list.map(name => extGet.olUseful(name, player)));
                 return maxNum * 1.125;
             },
             cardUsableTarget(card, player, target) {

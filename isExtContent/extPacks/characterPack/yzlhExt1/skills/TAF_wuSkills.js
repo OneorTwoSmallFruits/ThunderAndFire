@@ -554,7 +554,7 @@ export const TAF_wuSkills = {
                 const lowList = Object.keys(lowMap);
                 if(!lowList.length || !lowList.includes(suit)) return num;
                 const sorted = lowList.sort((a, b) => lowMap[b] - lowMap[a]);
-                const valueList = player.getCards("he").map(card => extGet.originalValue(card, player));
+                const valueList = player.getCards("he").map(card => extGet.olValue(card, player));
                 const min = Math.min(...valueList);
                 const suitIndex = sorted.indexOf(suit);
                 return min * (suitIndex + 1) / sorted.length;
@@ -576,7 +576,7 @@ export const TAF_wuSkills = {
                 const lowList = Object.keys(lowMap);
                 if(!lowList.length || !lowList.includes(suit)) return num;
                 const sorted = lowList.sort((a, b) => lowMap[b] - lowMap[a]);
-                const usefulList = player.getCards("h").map(card => extGet.originalUseful(card, player));
+                const usefulList = player.getCards("h").map(card => extGet.olUseful(card, player));
                 const min = Math.min(...usefulList);
                 const suitIndex = sorted.indexOf(suit);
                 return min * (suitIndex + 1) / sorted.length;
@@ -596,7 +596,7 @@ export const TAF_wuSkills = {
                 const useList = Object.keys(useMap);
                 if(!useList.length || !useList.includes(suit)) return num;
                 const sorted = useList.sort((a, b) => useMap[a] - useMap[b]);
-                const orderList = player.getCards("hs").map(card => extGet.originalOrder(card, player));
+                const orderList = player.getCards("hs").map(card => extGet.olOrder(card, player));
                 const max = Math.max(...orderList);
                 const suitIndex = sorted.indexOf(suit);
                 if(player.hasSkill(`watercuike`)) {
@@ -1738,13 +1738,13 @@ export const TAF_wuSkills = {
             aiValue: function(player, card, num) {
                 const tagCards = player.getCards("s", card => card.hasGaintag("waterhuiling_tag"));
                 if(!tagCards.includes(card)) return num;
-                const original = extGet.originalValue('wuxie', player);
+                const original = extGet.olValue('wuxie', player);
                 return Math.max(num, original);
             },
             aiUseful: function(player, card, num) {
                 const tagCards = player.getCards("s", card => card.hasGaintag("waterhuiling_tag"));
                 if(!tagCards.includes(card)) return num;
-                const original = extGet.originalUseful('wuxie', player);
+                const original = extGet.olUseful('wuxie', player);
                 return Math.max(num, original);
             },
         },
@@ -2043,7 +2043,7 @@ export const TAF_wuSkills = {
                 } else {
                     const sorted = addList.sort((a, b) => addMap[b] - addMap[a]);
                     const suitIndex = sorted.indexOf(suit);
-                    const orderList = cards.map(card => extGet.originalOrder(card, player));
+                    const orderList = cards.map(card => extGet.olOrder(card, player));
                     const max = Math.max(...orderList);
                     const addlx = tagCards.includes(card) ? 1 : 0;
                     return max + addlx + (sorted.length - suitIndex) / sorted.length;

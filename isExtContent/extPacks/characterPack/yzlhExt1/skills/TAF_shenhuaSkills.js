@@ -4161,7 +4161,7 @@ const TAF_shenhua_skill = {
                 const ViewAs = get.info("TAFlonghun").getViewAs();
                 for(const Vcard of ViewAs) {
                     if(suit === Vcard.suitInMap) {
-                        const original = extGet.originalValue(Vcard, player);
+                        const original = extGet.olValue(Vcard, player);
                         return Math.max(num, original);
                     }
                 }
@@ -4175,7 +4175,7 @@ const TAF_shenhua_skill = {
                 const ViewAs = get.info("TAFlonghun").getViewAs();
                 for(const Vcard of ViewAs) {
                     if(suit === Vcard.suitInMap) {
-                        const original = extGet.originalUseful(Vcard, player);
+                        const original = extGet.olUseful(Vcard, player);
                         return Math.max(num, original);
                     }
                 }

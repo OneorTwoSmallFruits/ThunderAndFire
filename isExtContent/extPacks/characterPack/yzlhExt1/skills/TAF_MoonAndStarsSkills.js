@@ -1860,7 +1860,7 @@ export const TAF_MoonAndStarsSkills = {
                 for(const tag in tagsMap) {
                     if(card.hasGaintag(tag)) {
                         if(tagsMap[tag].effect(player, true) > 0){
-                            const orderList = player.getCards("hs").map(card => extGet.originalOrder(card, player));
+                            const orderList = player.getCards("hs").map(card => extGet.olOrder(card, player));
                             const max = Math.max(...orderList);
                             return max + tagsMap[tag].effect(player, true);
                         } else {

@@ -627,7 +627,7 @@ export const TAF_shuSkills = {
                 }
                 const useList = Object.keys(suitMap);
                 const sorted = useList.sort((a, b) => suitMap[b] - suitMap[a]);
-                const valueList = player.getCards("he").map(card => extGet.originalValue(card, player));
+                const valueList = player.getCards("he").map(card => extGet.olValue(card, player));
                 const min = Math.min(...valueList);
                 const suitIndex = sorted.indexOf(suit);
                 return min * (suitIndex + 1) / sorted.length;
@@ -647,7 +647,7 @@ export const TAF_shuSkills = {
                 }
                 const useList = Object.keys(suitMap);
                 const sorted = useList.sort((a, b) => suitMap[b] - suitMap[a]);
-                const valueList = player.getCards("he").map(card => extGet.originalUseful(card, player));
+                const valueList = player.getCards("he").map(card => extGet.olUseful(card, player));
                 const min = Math.min(...valueList);
                 const suitIndex = sorted.indexOf(suit);
                 return min * (suitIndex + 1) / sorted.length;
@@ -666,7 +666,7 @@ export const TAF_shuSkills = {
                 const useList = Object.keys(suitMap);
                 const sorted = useList.sort((a, b) => suitMap[a] - suitMap[b]);
                 const suitIndex = sorted.indexOf(suit);
-                const orderList = player.getCards("hs").map(card => extGet.originalOrder(card, player));
+                const orderList = player.getCards("hs").map(card => extGet.olOrder(card, player));
                 const max = Math.max(...orderList);
                 return max +  (sorted.length - suitIndex) / sorted.length;
             },
@@ -877,6 +877,11 @@ export const TAF_shuSkills = {
         },
         selectCard: 1,
         position: "h",
+        ai1:(card)=>{
+            const player = get.owner(card);
+            const aiCards = extAI.yzlhAIchooseCards(1, false, `h`, player);
+            return aiCards.includes(card);
+        },
         filterTarget:(card, player, target) => {
             return target.isIn();
         },
@@ -917,71 +922,72 @@ export const TAF_shuSkills = {
             order:100,
             result:{
                 player:(player, target)=>{
+                    const aiCards = extAI.yzlhAIchooseCards(1, false, `h`, player);
+                    if(!aiCards.length) return 0;
                     const bool = player.storage[`firedichou`];
                     const att = get.attitude(player, target);
+                    const isHeartMulti = (card) => {
+                        if(get.suit(card, player) !== 'heart') return false;
+                        const info = get.info(card, player);
+                        return info.allowMultiple !== false && info.multitarget !== false;
+                    };
+                    const friendHeartOk = (t, excludeAi) => player.hasCards('hs', card => {
+                        if(excludeAi && aiCards.includes(card)) return false;
+                        if(!isHeartMulti(card)) return false;
+                        if(player.isDamaged() && t.isDamaged()) {
+                            return player.canSaveCard(card, t) && player.canSaveCard(card, player);
+                        }
+                        if(extAI.getJudgeCards(t).length) {
+                            return [`gain`,`discard`].some(tag => get.tag(card, tag) && player.canUse(card,t,false,true));
+                        }
+                        return get.tag(card,`draw`) && (player.canUse(card,t,false,true) || player.canUse(card,player,false,true));
+                    });
+                    const enemyHeartOk = (t, excludeAi) => player.hasCards('hs', card => {
+                        if(excludeAi && aiCards.includes(card)) return false;
+                        if(!isHeartMulti(card)) return false;
+                        return [`gain`,`discard`,`damage`].some(tag => get.tag(card, tag) && player.canUse(card,t,false,true));
+                    });
+                    const diamondOk = (t, pos, p3, p4, excludeAi) => player.hasCards(pos, card => {
+                        if(excludeAi && aiCards.includes(card)) return false;
+                        if(get.suit(card, player) !== 'diamond') return false;
+                        return [`gain`,`discard`,`damage`].some(tag => get.tag(card, tag) && player.canUse(card,t,p3,p4));
+                    });
+                    const finalScore = () => {
+                        if(att < 2) {
+                            if(!target.isLinked()) return 3;
+                            return 1;
+                        }
+                        if(!target.isLinked()) {
+                            if(player === target) return 2;
+                            return 0.5;
+                        }
+                        return 0;
+                    };
                     if(!bool) {//阳，对处于横置状态的角色使用♥牌，无距离限制且可额外指定任意名处于此状态的角色为目标
-                        const thisValue = game.hasPlayer(t => {
+                        const yang = game.hasPlayer(t => {
                             if(t === player || !t.isLinked()) return false;
                             const isFriend = get.attitude(player, t) >= 2;
-                            if(isFriend) {
-                                if(player.isDamaged() && t.isDamaged()) {
-                                    return player.hasCards('h', card => {
-                                        if(get.suit(card, player) !== 'heart') return false;
-                                        const info = get.info(card, player);
-                                        if (info.allowMultiple === false) return false;
-                                        if (info.multitarget === false) return false;
-                                        return player.canSaveCard(card, t) && player.canSaveCard(card, player);
-                                    });
-                                }
-                                return player.hasCards('h', card => {
-                                    if(get.suit(card, player) !== 'heart') return false;
-                                    const info = get.info(card, player);
-                                    if (info.allowMultiple === false) return false;
-                                    if (info.multitarget === false) return false;
-                                    return get.tag(card,"draw");
-                                });
-                            } else {
-                                return player.hasCards('h', card => {
-                                    if(get.suit(card, player) !== 'heart') return false;
-                                    const info = get.info(card, player);
-                                    if (info.allowMultiple === false) return false;
-                                    if (info.multitarget === false) return false;
-                                    const tags = ["gain","discard","damage"];
-                                    return tags.some(tag => get.tag(card, tag) && player.canUse(card,t));
-                                });
-                            }
+                            return isFriend ? friendHeartOk(t, false) : enemyHeartOk(t, false);
                         });
-                        if(thisValue) return 0;
-                        if(att < 2) {
-                            if(!target.isLinked()) return 3;
-                            else return 1;
-                        } else {
-                            if(!target.isLinked()) {
-                                if(player === target) return 2;
-                                else return 0.5;
-                            }
-                            return 0;
-                        }
+                        if(yang) return 0;
+                        const needChangeyin = game.hasPlayer(t => {
+                            if(get.attitude(player, t) >= 2) return false;
+                            return diamondOk(t, 'hs', true, false, true);
+                        });
+                        if(!needChangeyin) return 0;
+                        return finalScore();
                     } else {//阴，对处于横置状态的角色使用♦牌，无次数限制且无视目标防具。
-                        const thisValue = game.hasPlayer(t => {
+                        const yin = game.hasPlayer(t => {
                             if(!t.isLinked() || get.attitude(player, t) >= 2) return false;
-                            return player.hasCards('h', card => {
-                                if(get.suit(card, player) !== 'diamond') return false;
-                                const tags = ["gain","discard","damage"];
-                                return tags.some(tag => get.tag(card, tag) && player.canUse(card,t));
-                            });
+                            return diamondOk(t, 'h', true, false, false);
                         });
-                        if(thisValue) return 0;
-                        if(att < 2) {
-                            if(!target.isLinked()) return 3;
-                            else return 1;
-                        } else {
-                            if(!target.isLinked()) {
-                                if(player === target) return 2;
-                                else return 0.5;
-                            }
-                            return 0;
-                        }
+                        if(yin) return 0;
+                        const needChangeyang = game.hasPlayer(t => {
+                            const isFriend = get.attitude(player, t) >= 2;
+                            return isFriend ? friendHeartOk(t, true) : enemyHeartOk(t, true);
+                        });
+                        if(!needChangeyang) return 0;
+                        return finalScore();
                     }
                 },
             },
@@ -1481,7 +1487,7 @@ export const TAF_shuSkills = {
                 const ViewAs = get.info("firefengpo").getViewAs();
                 for(const Vcard of ViewAs) {
                     if(suit === Vcard.suitInMap) {
-                        const original = extGet.originalValue(Vcard, player);
+                        const original = extGet.olValue(Vcard, player);
                         return Math.max(num, original);
                     }
                 }
@@ -1497,7 +1503,7 @@ export const TAF_shuSkills = {
                 const ViewAs = get.info("firefengpo").getViewAs();
                 for(const Vcard of ViewAs) {
                     if(suit === Vcard.suitInMap) {
-                        const original = extGet.originalUseful(Vcard, player);
+                        const original = extGet.olUseful(Vcard, player);
                         return Math.max(num, original);
                     }
                 }
@@ -2240,7 +2246,7 @@ export const TAF_shuSkills = {
                 const ViewAs = get.info(`firejuemou`).getViewAs(player);
                 if(!ViewAs) return 0;
                 //get.order(`firejuemou`, game.me);
-                return extGet.originalOrder(ViewAs, player) + 2;
+                return extGet.olOrder(ViewAs, player) + 2;
             },
             effect: {
                 player: function(card, player, target) {
@@ -2355,7 +2361,7 @@ export const TAF_shuSkills = {
         async content(event, trigger, player) {
             player.addGaintag(event.cards, `firefuzhan_tag`);
         },
-        group: ["firefuzhan_link","firefuzhan_nature","firefuzhan_recover"],
+        group: ["firefuzhan_link","firefuzhan_recover"],
         subSkill: {
             link: {
                 lastDo: true,
@@ -2386,30 +2392,10 @@ export const TAF_shuSkills = {
                             const damageCards = player.getHasAllCards(true, `hs`, card => {
                                 return get.tag(card,"damage") >= 1 && player.hasUseTarget(card,false,false);
                             });
-                            console.log(damageCards);
-                            if(damageCards.length) {
-                                return [1,1];
-                            }
+                            if(damageCards.length) return [1,1];
+                            //待定
                         },
                     },
-                },
-                sub: true,
-                sourceSkill: "firefuzhan",
-                "_priority": -Infinity,
-            },
-            nature: {
-                audio: "firefuzhan",
-                trigger: {
-                    player: ["damageBegin4"],
-                },
-                forced: true,
-                lastDo: true,
-                filter:(event, player) => {
-                    return event.nature && typeof event.nature === "string" && event.num > 1;
-                },
-                async content(event, trigger, player) {
-                    trigger.num = 1;
-                    game.log(player, '受到的属性伤害无法超过1点。');
                 },
                 sub: true,
                 sourceSkill: "firefuzhan",
@@ -2431,7 +2417,7 @@ export const TAF_shuSkills = {
                 },
                 async content(event, trigger, player) {
                     await player.recoverTo(1);
-                    //await player.draw(player.maxHp);
+                    await player.draw();
                 },
                 sub: true,
                 sourceSkill: "firefuzhan",

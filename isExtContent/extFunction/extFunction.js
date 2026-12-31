@@ -534,7 +534,7 @@ class yzlhFunction {
      * @returns {number} 
      */
     compareValue(player, item) {
-        return get.originalValue(player, item);
+        return get.olValue(player, item);
     };
     /**
      * 获取某个卡牌的优先级。
@@ -543,7 +543,7 @@ class yzlhFunction {
      * @returns {number} 
      */
     compareOrder(player, item) {
-        return get.originalOrder(player, item);
+        return get.olOrder(player, item);
     };
     /**
      * 获取某个卡牌的保留价值。
@@ -552,7 +552,7 @@ class yzlhFunction {
      * @returns {number} 
      */
     compareUseful(player,item) {
-        return get.originalUseful(player, item);
+        return get.olUseful(player, item);
     };
     /**
      * 用于观星类AI改判函数

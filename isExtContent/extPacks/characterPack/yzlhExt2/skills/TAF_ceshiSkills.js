@@ -68,7 +68,7 @@ export const TAF_ceshiSkills = {
                     return type === 'basic' || type === "trick";
                 });
                 if(!viewAs.length) return num;
-                const list = viewAs.map(card => extGet.originalValue(card, player))
+                const list = viewAs.map(card => extGet.olValue(card, player))
                 return Math.max(...list);
             },
             aiUseful: (player, card, num) => {
@@ -81,7 +81,7 @@ export const TAF_ceshiSkills = {
                     return type === 'basic' || type === "trick";
                 });
                 if(!viewAs.length) return num;
-                const list = viewAs.map(card => extGet.originalUseful(card, player))
+                const list = viewAs.map(card => extGet.olUseful(card, player))
                 return Math.max(...list);
             },
         },

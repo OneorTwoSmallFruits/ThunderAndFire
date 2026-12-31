@@ -177,7 +177,7 @@ class yzlhAI {
      * @param  {...(string | Player | boolean | (card:Card, player:Player) => boolean)} args 
      * @returns {Card[]}
      * @example
-     * game.me.yzlhSortCards(`hs`,true)//布尔值代表是否反向排序
+     * game.me.yzlhSortCards(`hs`,true)//布尔值代表是否反向排序  为什么计算19张牌就卡一会儿呢
      * extAI.yzlhSortCards(game.me,`hs`, true)
      */
     yzlhSortCards(...args){
@@ -195,13 +195,10 @@ class yzlhAI {
             }
         }
         if(!target || get.itemtype(target) !== "player") return [];
-        const cards = target.getCards(position, (card) => {
-            if(filter && typeof filter === 'function') return filter(card, target);
+        const cards = target.getCards(position, card => {
+            if(filter) return filter(card, target);
             return true;
-        }).sort((a,b)=>{
-            if(target.isPhaseUsing()) return target.getUseValue(a) - target.getUseValue(b);
-            return get.value(a,target) - get.value(b,target);
-        });
+        }).sort((a,b)=> extGet.olValue(a,target) - extGet.olValue(b,target));
         return isReverse ? cards.reverse() : cards;
     };
     /**
@@ -209,8 +206,11 @@ class yzlhAI {
      * @param {number|number[]} num - 选择的卡牌数量，默认1
      * @param {boolean} forced - 是否强制选择卡牌，默认false
      * @param  {...(string | Player | boolean | (card:Card, player:Player) => boolean)} args 
+     * @returns {Card[]}
      * @example 
      * const cards = game.me.yzlhAIchooseCards(2, false, `hs`, game.me.next);
+     * game.me.yzlhAIchooseCards()
+     * game.me.yzlhAIchooseCards(3)
      */
     yzlhAIchooseCards(num = 1, forced = false, ...args){
         let chooseCards = [];
@@ -218,19 +218,29 @@ class yzlhAI {
         if(typeof num === 'number') chooseNum = Math.max(0, Math.round(num));
         if(chooseNum <= 0) return chooseCards;
         const player = this.player;
-        let target = player;
+        let target = player, position = `h`, filter = null, isReverse = false;
         for(const arg of args) {
             if(get.itemtype(arg) === "player") {
                 target = arg;
-                break;
+            } else if(typeof arg === 'string') {
+                position = this.#getPosition(arg);
+            } else if(typeof arg === 'function') {
+                filter = arg;
+            } else if(typeof arg === 'boolean') {
+                isReverse = arg;
             }
         }
         if(!target || get.itemtype(target) !== "player") return chooseCards;
-        const cards = this.yzlhSortCards(...args);
+        const cards = this.yzlhSortCards(target, position, filter, isReverse);
         if(!cards.length || chooseNum > cards.length) return chooseCards;
+        const filterCard = (card) =>{
+            if(target.isHealthy()) return true;
+            if(get.tag(card, "save") && get.tag(card, "save") >= 1) return !target.canSaveCard(card, target);
+            return !["TAF_leishan", "TAF_huoshan", "TAF_bingshan", "caochuan"].includes(get.name(card, target));
+        };
         for(const card of cards) {
             if(chooseCards.length >= chooseNum) break;
-            if(target.isDamaged() && target.canSaveCard(card, target) && get.tag(card, 'recover') && get.tag(card, 'recover') >= 1) continue;
+            if(!filterCard(card)) continue;
             chooseCards.push(card);
             if(chooseCards.length >= chooseNum) break;
         }

@@ -734,7 +734,7 @@ export const 锦囊牌 = {
                         return hsNum > num + 2;
                     };
                     const list = ['wuzhong','guohe','shunshou']
-                    const orders = list.map(item => extGet.originalOrder(item, player));
+                    const orders = list.map(item => extGet.olOrder(item, player));
                     const max = Math.max(...orders);
                     return filter() ? max * 1.125 : 1;
                 },
@@ -851,7 +851,7 @@ export const 锦囊牌 = {
                         return damageCars.some(c => get.effect(e, c, player, player) > 0);
                     });
                     const list = ['wuzhong','guohe','shunshou']
-                    const orders = list.map(item => extGet.originalOrder(item, player));
+                    const orders = list.map(item => extGet.olOrder(item, player));
                     const min = Math.min(...orders);
                     return damageBool ? min * 0.985 : 0;
                 },
@@ -1175,7 +1175,7 @@ export const 锦囊牌 = {
                     const ybCards = extGet.allYingBianCards(player);
                     if(!ybCards.length) return 0;
                     const vCard = player.storage[`sunzhaoxinViewAs`];
-                    return extGet.originalOrder(vCard, player) + 0.125;
+                    return extGet.olOrder(vCard, player) + 0.125;
                 },
                 value: function (card, player, index, method) {
                     let value = 0.15;
@@ -1183,7 +1183,7 @@ export const 锦囊牌 = {
                     const ybCards = extGet.allYingBianCards(player);
                     if(!ybCards.length) return 0;
                     const vCard = player.storage[`sunzhaoxinViewAs`];
-                    return extGet.originalValue(vCard, player) * 0.5;
+                    return extGet.olValue(vCard, player) * 0.5;
                 },
                 useful: 0,
             },
@@ -3032,7 +3032,7 @@ export const 阵法牌 = {
                     const result = lib.card.TAF_daozhuanqiankun.setUseCard(player);
                     if(result && result > 0) {
                         const list = ['shan','tao','jiu']
-                        const usefuls = list.map(item => extGet.originalUseful(item, player));
+                        const usefuls = list.map(item => extGet.olUseful(item, player));
                         const min = Math.min(...usefuls);
                         return min * 1.125;
                     } else {
@@ -4610,20 +4610,20 @@ export const 功法牌 = {
             basic: {
                 order: function (card, player) {
                     const list = ['sha','tiesuo'];
-                    const orders = list.map(item => extGet.originalOrder(item, player));
+                    const orders = list.map(item => extGet.olOrder(item, player));
                     return Math.min(...orders) * 0.985;
                 },
                 value: function (card, player, index, method) {
                     if(player && get.itemtype(player) === "player") {
                         const list = ["shunshou","guohe", {name: "sha", nature: "thunder"}];
-                        const values = list.map(item => extGet.originalValue(item, player));
+                        const values = list.map(item => extGet.olValue(item, player));
                         if(player.isPhaseUsing()) {
                             const max = Math.max(...values);
                             /**@type {Player[]} */
                             const targets = game.filterPlayer2(target => {
                                 return player.canUse(card, target) && !extGet.checkTargetHas(target,'杨戬') && get.attitude(player, target) < 0;
                             });
-                            const taoValue = extGet.originalValue('tao', player);
+                            const taoValue = extGet.olValue('tao', player);
                             if(!targets.length) {
                                 return Math.min(max + 0.125, taoValue * 0.85);
                             } else {
@@ -4877,20 +4877,20 @@ export const 功法牌 = {
             basic: {
                 order: function (card, player) {
                     const list = ["shunshou","guohe","wuzhong","tiesuo"];
-                    const orders = list.map(item => extGet.originalOrder(item, player));
+                    const orders = list.map(item => extGet.olOrder(item, player));
                     return Math.min(...orders) * 0.985;
                 },
                 value: function (card, player, index, method) {
                     if(player && get.itemtype(player) === "player") {
                         const list = ["shunshou","guohe", {name: "sha", nature: "thunder"}];
-                        const values = list.map(item => extGet.originalValue(item, player));
+                        const values = list.map(item => extGet.olValue(item, player));
                         if(player.isPhaseUsing()) {
                             const max = Math.max(...values);
                             /**@type {Player[]} */
                             const targets = game.filterPlayer2(target => {
                                 return player.canUse(card, target) && !extGet.checkTargetHas(target,'杨戬') && get.attitude(player, target) < 0;
                             }).sort((a, b) => a.countDiscardableCards(a,'he') - b.countDiscardableCards(b,'he'));
-                            const taoValue = extGet.originalValue('tao', player);
+                            const taoValue = extGet.olValue('tao', player);
                             if(!targets.length) {
                                 return Math.min(max + 0.25, taoValue * 0.985);
                             } else {
@@ -5024,7 +5024,7 @@ export const 召唤牌 = {
                 value: function (card, player, index, method) {
                     if(player && get.itemtype(player) === "player") {
                         const list = ["shunshou","guohe","wuzhong"];
-                        const values = list.map(item => extGet.originalValue(item, player));
+                        const values = list.map(item => extGet.olValue(item, player));
                         return Math.max(...values) + 0.125;
                     }
                     return 3.5;
