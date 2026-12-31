@@ -530,29 +530,29 @@ class yzlhFunction {
     /**
      * 获取某个卡牌的价值。
      * @param {Player} player 
-     * @param {String | Card | VCard} item 
+     * @param {string|Card|VCard} item 
      * @returns {number} 
      */
     compareValue(player, item) {
-        return get.olValue(player, item);
+        return get.olValue(item, player);
     };
     /**
      * 获取某个卡牌的优先级。
      * @param {Player} player 
-     * @param {String | Card | VCard} item 
+     * @param {string|Card|VCard} item 
      * @returns {number} 
      */
     compareOrder(player, item) {
-        return get.olOrder(player, item);
+        return get.olOrder(item, player);
     };
     /**
      * 获取某个卡牌的保留价值。
      * @param {Player} player 
-     * @param {String | Card | VCard} item
+     * @param {string|Card|VCard} item 
      * @returns {number} 
      */
     compareUseful(player,item) {
-        return get.olUseful(player, item);
+        return get.olUseful(item, player);
     };
     /**
      * 用于观星类AI改判函数
