@@ -441,45 +441,6 @@ class yzlhPlayer {
             }
         },player.playerid, str);
     };
-    /**
-     * 给一些牌加上Gaintag，并令这些牌对拥有特定技能且未失效的玩家可见。
-     * //旧函数已废除 请勿删除有套壳使用的地方
-     * @param { Card | Card[] } cards
-     * @param { string } skill - 触发的技能，也是tag的id
-     * @param { boolean } storage - 是否存储到卡牌的storage属性中，默认为false
-     */
-    addGainShownTag(cards, skill, storage = false) {
-        const player = this.player;
-        if(get.itemtype(player) !== "player") return;
-        if(get.itemtype(cards) == "card") cards = [cards];
-        const skillInfo = get.info(skill);
-        if(!skillInfo || typeof skillInfo !== 'object' || Object.keys(skillInfo).length === 0) return;
-        game.broadcastAll(function(player2, cards2, skill2, storage2, _status2) {
-            if(!_status2._ThunderAndFire_shownCard) _status2._ThunderAndFire_shownCard = { tag: {}, storage: {} };
-            if(!storage2) {
-                const newTag = skill + "_tag";
-                const fanyi = lib.translate[newTag];
-                const addTag = (fanyi && typeof fanyi ==='string') ? newTag : skill;
-                if(!_status2._ThunderAndFire_shownCard.tag[skill]) _status2._ThunderAndFire_shownCard.tag[skill] = [];
-                if(!_status2._ThunderAndFire_shownCard.tag[skill].includes(addTag)) {
-                    _status2._ThunderAndFire_shownCard.tag[skill].push(addTag);
-                }
-                player2.addGaintag(cards2, addTag);
-            } else {
-                const newStorage = skill + "_tag";
-                const fanyi = lib.translate[newStorage];
-                const addStorage = (fanyi && typeof fanyi ==='string') ? newStorage : skill;
-                if(!_status2._ThunderAndFire_shownCard.storage[skill]) _status2._ThunderAndFire_shownCard.storage[skill] = [];
-                if(!_status2._ThunderAndFire_shownCard.storage[skill].includes(addStorage)) {
-                    _status2._ThunderAndFire_shownCard.storage[skill].push(addStorage);
-                }
-                for(const card of cards2) {
-                    if(!card.storage[addStorage]) card.storage[addStorage] = true;
-                    card.storage[addStorage] = true;
-                }
-            }
-        },player, cards, skill, storage, _status);
-    };
     //-----------------------------分界线：以下是本扩展获得卡牌的集合--------------------//
     /**
      * 获取指定区域（牌堆或玩家区域）的卡牌列表；本体拷贝卡牌除外(仅限玩家区域内)。

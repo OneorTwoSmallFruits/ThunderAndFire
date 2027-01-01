@@ -17,6 +17,7 @@ export const TAF_ceshiSkills = {
             player: ['damageAfter'],
         },
         forced: true,
+        ceshiTag: true,
         getIndex:(event, player, name) => {
             if(name === 'phaseAfter') return 1;
             const source = event.source;
@@ -93,6 +94,9 @@ export const TAF_ceshiSkills = {
         },
         enable:["chooseToUse","chooseToRespond"],
         locked: false,
+        ceshiTag: (skill, player) => {
+            return skill === 'fruit_two';
+        },
         filter:(event, player) => {
             const cards = player.getCards('h', card => card.isTurnedOver());
             if(!cards.length) return false;
@@ -315,6 +319,7 @@ export const TAF_ceshiSkills = {
         limited: true,
         skillAnimation: true,
         animationColor: "fire",
+        ceshiTag: true,
         filter(event, player, name, target) {
             return extGet.cardsForm('cardPile').length > 0 && !player.storage['fruit_three'];
         },

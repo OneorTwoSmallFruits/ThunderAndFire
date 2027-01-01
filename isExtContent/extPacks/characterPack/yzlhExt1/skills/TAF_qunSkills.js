@@ -370,7 +370,7 @@ export const TAF_qunSkills = {
                     const cards = trigger.getg(player);
                     if (cards && cards.length > 0) {
                         const totagCards = cards.filter(card => card.storage.icefalu);
-                        player.addGainShownTag(totagCards, "icefalu");
+                        player.addGaintag(totagCards, "icefalu_tag");
                         const ZQY = game.players.filter(o => o.hasSkill('icefalu'));
                         if(ZQY && ZQY.length > 0) game.addCardKnower(totagCards, ZQY);
                     }

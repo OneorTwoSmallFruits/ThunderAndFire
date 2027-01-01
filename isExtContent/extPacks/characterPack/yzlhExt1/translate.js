@@ -294,12 +294,17 @@ const 期期离火_ol = {
 
     firejuemou: "绝谋",
     firejuemou_info: `转换技，可将一张锦囊牌当作：阳，一张${get.poptip('firejuemouSha')}使用或打出，摸一张牌并受到一点🔥伤害；阴，一张${get.poptip('jiu')}使用或打出，摸一张牌并受到一点⚡伤害。`,
+    firejuemou: "绝谋",
+    firejuemou_info: `转换技，可将一张锦囊牌当作：阳，一张${get.poptip('firejuemouSha')}使用或打出，并摸一张牌；阴，一张${get.poptip('jiu')}使用或打出，并摸一张牌。`,
+    
     firejuemouSha:"【杀】",
     firejuemouSha_info:`你的勾玉为绿/黄/红色时，为〖杀〗/〖雷杀〗/〖火杀〗。`,
     firejuemouShan:"闪",
     firejuemouShan_info:`你的勾玉为绿/黄/红色时，为〖闪〗/〖雷闪〗/〖火闪〗。`,
     firefuzhan: "复盏",
-    firefuzhan_info: `锁定技，①你始终处于横置状态，你对处于横置状态的角色使用牌无距离与次数限制；②你获得的第偶数张牌，视为${get.poptip('tiesuo')}，且无法被重铸；③若你不因牌而受到伤害后进入濒死，你将体力值回复至1点并摸一张牌。`,
+    firefuzhan_info: `锁定技，你对处于横置状态的角色使用牌无次数限制；你获得的第偶数张牌，视为${get.poptip('tiesuo')}，且无法被重铸；③若你不因牌而受到伤害后进入濒死，你将体力值回复至1点并摸一张牌。`,
+    firefuzhan: "复盏",
+    firefuzhan_info: `锁定技，你对处于横置状态的角色使用牌无次数限制；你获得的第偶数张牌，视为${get.poptip('tiesuo')}，且无法被重铸。`,
     firefuzhan_tag:"<font color= #FF2400>复盏</font>",
     fireyujun:"与君",
     fireyujun_info:`${get.poptip('fettersSkill')}「钟会」，当一名其他角色脱离濒死状态后，每轮游戏限一次，你可摸两张并交予其一张牌，然后令其将获得的牌展示之，若如此做：①其回复一点体力，并摸此牌名字数张牌：②本轮游戏结束时，你横置并受到一点无来源的⚡伤害。`,

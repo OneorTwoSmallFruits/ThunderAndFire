@@ -1,8 +1,8 @@
 import { lib, game, ui, get, ai, _status } from '../../../../../../noname.js';
 import { Card, Character, GameEvent, Player, VCard} from '../../../../../../noname/library/element/index.js';
 import { extLib, extFunction, extGame, extGet, extPlayer, extAI, extSkin } from'../../../main.js';
-/** @typedef {import('../../../extLib/settings//extConfig.js').Skill} extSkill */
-/** @typedef {import('../../../extLib/settings//extConfig.js').sznJLCards} sznJLCards */
+/** @typedef {import('../../../extLib/settings/extConfig.js').Skill} extSkill */
+/** @typedef {import('../../../extLib/settings/extConfig.js').sznJLCards} sznJLCards */
 /** @type {Object<string, extSkill}*/
 const sznJL武器牌 = {
     szn_bawangjingleigong: {

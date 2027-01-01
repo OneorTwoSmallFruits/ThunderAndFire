@@ -2220,7 +2220,7 @@ export const TAF_shuSkills = {
             const bool = player.storage[`firejuemou`];
             const nature = !bool ? `fire` : `thunder`;
             await player.draw();
-            await player.damage(1, nature, player).set(`skill`, `firejuemou`);
+            //await player.damage(1, nature, player).set(`skill`, `firejuemou`);
             player.changeZhuanhuanji(`firejuemou`);
         },
         promptfunc:(event, player) => {
@@ -2363,6 +2363,7 @@ export const TAF_shuSkills = {
         },
         group: ["firefuzhan_link","firefuzhan_recover"],
         subSkill: {
+            /*
             link: {
                 lastDo: true,
                 forced: true,
@@ -2401,6 +2402,7 @@ export const TAF_shuSkills = {
                 sourceSkill: "firefuzhan",
                 "_priority": -Infinity,
             },
+            */
             recover: {
                 audio: "firefuzhan",
                 trigger: {

@@ -8,6 +8,7 @@ import { Card, Character, GameEvent, Player, VCard, Content } from '../../../../
 import createMenu from "./settings/createMenu.js";
 import skills from "./settings/skill.js";
 import ruleSkills from "./settings/ruleSkill.js";
+import { createSkillTag, extSkillTag } from "./settings/createSkillTag/createSkillTag.js";
 import { translate, dynamicTranslate } from "./settings/translate.js";
 import NewProxy from "./settings/NewProxy.js";
 import { yzlhSkillTips, extSkillTips } from "./settings/yzlhSkillTips/yzlhSkillTips.js";
@@ -330,6 +331,7 @@ class yzlhLib {
             }
         });
     };
+    #extSkillTag = new createSkillTag();
     #yzlhSkillTips = new yzlhSkillTips();
     get getYzlhSkillTips() {
         return this.#yzlhSkillTips;
@@ -524,6 +526,7 @@ lib.ThunderAndFire = extLib;
 await extLib.init();
 lib.arenaReady.push(async () => {
     extSkillTips.init();
+    extSkillTag.init();
     await extLib.yzlhCharacterSubstitute();
 });
 console.log("Hello, this is My 《银竹离火扩展》- yzlhLib", lib.ThunderAndFire);
