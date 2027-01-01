@@ -654,11 +654,6 @@ export const TAF_wuSkills = {
                 player.storage[`waterjunlve_used`]++;
                 if(player.storage[`waterjunlve_used`] % 2 == 0) {
                     player.storage[`waterjunlve`]++;
-                    if(player.storage[`waterjunlve`] >=3) {
-                        await player.changeSkins(1);
-                    } else {
-                        await player.changeSkins(0);
-                    }
                 }
                 for(const item of keys) {
                     if(player.storage[item] >= 4) player.storage[item] = 0;
@@ -949,6 +944,12 @@ export const TAF_wuSkills = {
         enable: "phaseUse",
         zhuanhuanji:(player, skill) => {
             player.storage[skill] = !player.storage[skill];
+            const bool = player.storage[skill];
+            if(!bool) {
+                player.changeSkins(0);
+            } else {
+                player.changeSkins(1);
+            }
         },
         locked:false,
         filter:(event, player) => {
