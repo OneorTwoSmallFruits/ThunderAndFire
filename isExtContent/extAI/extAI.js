@@ -1176,7 +1176,6 @@ CacheContext.inject(yzlhAI.prototype, [
     "getTargetIsFriend", "getTargetIsEnemy",
     "sortPlayers",
     "getAliveNum", "getAliveBool",
-
 ]);
 let extAI = new yzlhAI();
 extFunction.bindClassToPrototype(yzlhAI, lib.element.Player.prototype, 'player');

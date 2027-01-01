@@ -841,14 +841,7 @@ export const TAF_wuSkills = {
                     const result = await player.chooseCard(prompt, 'he', 1, (card) => {
                         return cards.includes(card);
                     }).set('ai', (card) => {
-                        const values = [];
-                        const sortedCards = cards.sort((a,b) => get.value(a,player) - get.value(b,player));
-                        for(const card of sortedCards) {
-                            if(extAI.yzlhIsValueCard(card, player)) continue;
-                            values.push(card);
-                            break;
-                        }
-                        return values.includes(card) ? 1 : 0;
+                        return extAI.yzlhAIchooseCards(1, false, player, cards).includes(card) ? 1 : 0;
                     }).forResult();
                     if (result.bool) {
                         map[id].type = "偶数";
