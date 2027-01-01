@@ -652,18 +652,17 @@ export const TAF_wuSkills = {
                     if(!(item in player.storage) || typeof player.storage[item] !== "number") player.storage[item] = 0;
                 }
                 player.storage[`waterjunlve_used`]++;
-                if(player.storage[`waterjunlve_used`] % 2 == 0) {//每两次前进一格，最后循环
+                if(player.storage[`waterjunlve_used`] % 2 == 0) {
                     player.storage[`waterjunlve`]++;
-                    if(player.storage[`waterjunlve`] >=2) {
+                    if(player.storage[`waterjunlve`] >= 4) {
+                        for(const item of keys) player.storage[item] = 0;
+                    }
+                    if(player.storage[`waterjunlve`] >= 2) {//皮肤切换时机调整
                         player.changeSkins(1);
                     } else {
                         player.changeSkins(0);
                     }
-                    if(player.storage[`waterjunlve`] >= 4) {
-                        for(const item of keys) player.storage[item] = 0;
-                    }
                 }
-
             }
         },
         ai:{
