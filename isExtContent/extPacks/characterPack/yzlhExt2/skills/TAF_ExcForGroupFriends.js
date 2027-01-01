@@ -221,7 +221,7 @@ const TAF_ExcForGroupFriends_skill = {
         getValueCards:(viewAs, player, type) => {
             const cards = player.getCards('h');
             /**@type {Card[]} */
-            const canAliveCards = player.getCanAliveCards('h').sort((a, b) => get.value(a, player) - get.value(b, player));
+            const canAliveCards = player.getCanAliveCards('h').slice().sort((a, b) => get.value(a, player) - get.value(b, player));
             const otherCards = cards.filter(cardx => !canAliveCards.includes(cardx)).sort((a, b) => get.value(a, player) - get.value(b, player));
             /**@type {Card[]} */
             const sortEd = otherCards.concat(canAliveCards);

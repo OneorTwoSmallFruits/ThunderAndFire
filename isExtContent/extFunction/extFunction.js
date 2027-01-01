@@ -173,7 +173,10 @@ class yzlhFunction {
      * @param {string} prefix - 方法名前缀，用于避免覆盖现有方法
      */
     bindClassToPrototype(classFunc, targetPrototype, contextPropName = 'player', prefix = '') {
-        game.broadcastAll(function(classFunc, targetPrototype, contextPropName, prefix) {
+        if (!targetPrototype || typeof targetPrototype !== 'object') return;
+        const dev = !!lib.config.dev;
+        const targetName = (targetPrototype.constructor && targetPrototype.constructor.name) || 'unknown';
+        game.broadcastAll(function(classFunc, targetPrototype, contextPropName, prefix, dev, targetName) {
             const isES6Class = (func) => {
                 if (typeof func !== 'function') return false;
                 return Function.prototype.toString.call(func).startsWith('class ');
@@ -192,6 +195,10 @@ class yzlhFunction {
 
             const bindClass = (func, target, contextPropName, prefix = '') => {
                 if (!isES6Class(func)) return;
+                const logSkip = (name, from) => {
+                    if (dev) console.log(`[银竹离火][bindClassToPrototype] 跳过已有属性: "${name}" (目标: ${targetName}.prototype, 类: ${func.name}, 来源: ${from})`);
+                };
+                if (dev) console.log(`[银竹离火][bindClassToPrototype] 开始绑定: ${func.name} → ${targetName}.prototype`);
                 const instance = new func();
                 const createBoundMethod = (methodName) => {
                     return function(...args) {
@@ -207,29 +214,33 @@ class yzlhFunction {
                 };
 
                 for (const key in instance) {
-                    if (!instance.hasOwnProperty(key)) continue; 
+                    if (!instance.hasOwnProperty(key)) continue;
                     const propertyName = prefix + key;
-                    if (!target[propertyName]) {
+                    if (!(propertyName in target)) {
                         if (typeof instance[key] === 'function') {
                             target[propertyName] = createBoundMethod(key);
                         } else {
                             target[propertyName] = instance[key];
                         }
+                    } else {
+                        logSkip(propertyName, '实例字段');
                     }
                 }
 
-                const prototypeMethods = Object.getOwnPropertyNames(func.prototype);
+                const prototypeMethods = func.prototype ? Object.getOwnPropertyNames(func.prototype) : [];
                 prototypeMethods.forEach(methodName => {
                     if (methodName !== 'constructor') {
                         const methodNameWithPrefix = prefix + methodName;
-                        if (!target[methodNameWithPrefix]) {
+                        if (!(methodNameWithPrefix in target)) {
                             target[methodNameWithPrefix] = createBoundMethod(methodName);
+                        } else {
+                            logSkip(methodNameWithPrefix, '原型方法');
                         }
                     }
                 });
 
                 const getInstanceMethodName = prefix + 'getInstance';
-                if (!target[getInstanceMethodName]) {
+                if (!(getInstanceMethodName in target)) {
                     target[getInstanceMethodName] = function() {
                         const instanceName = `_${func.name}Instance`;
                         if (!this[instanceName]) {
@@ -240,11 +251,13 @@ class yzlhFunction {
                         }
                         return this[instanceName];
                     };
+                } else {
+                    logSkip(getInstanceMethodName, 'getInstance');
                 }
             };
 
             classFunc.forEach(func => bindClass(func, targetPrototype, contextPropName, prefix));
-        }, classFunc, targetPrototype, contextPropName, prefix);
+        }, classFunc, targetPrototype, contextPropName, prefix, dev, targetName);
     };
     /**
      * @description 将普通对象的属性绑定到目标原型对象上
@@ -253,7 +266,10 @@ class yzlhFunction {
      * @param {string} prefix - 属性名前缀，用于避免命名冲突
      */
     bindObjectToPrototype(source, targetPrototype, prefix = '') {
-        game.broadcastAll(function(source, targetPrototype, prefix) {
+        if (!targetPrototype || typeof targetPrototype !== 'object') return;
+        const dev = !!lib.config.dev;
+        const targetName = (targetPrototype.constructor && targetPrototype.constructor.name) || 'unknown';
+        game.broadcastAll(function(source, targetPrototype, prefix, dev, targetName) {
             if (typeof source === 'object' && source !== null && !Array.isArray(source)) {
                 source = [source];
             }
@@ -261,15 +277,21 @@ class yzlhFunction {
                 source = source.filter(item => typeof item === 'object' && item !== null);
             }
             if (!source || source.length === 0) return;
+            const logSkip = (name) => {
+                if (dev) console.log(`[银竹离火][bindObjectToPrototype] 跳过已有属性: "${name}" (目标: ${targetName})`);
+            };
+            if (dev) console.log(`[银竹离火][bindObjectToPrototype] 开始绑定: ${source.length} 个源对象 → ${targetName}`);
             for (const obj of source) {
                 Object.entries(obj).forEach(([key, value]) => {
                     const propertyName = prefix + key;
-                    if (!targetPrototype[propertyName]) {
+                    if (!(propertyName in targetPrototype)) {
                         targetPrototype[propertyName] = value;
+                    } else {
+                        logSkip(propertyName);
                     }
                 });
             }
-        },source, targetPrototype, prefix);
+        }, source, targetPrototype, prefix, dev, targetName);
     };
     /**
      * Fisher-Yates 洗牌

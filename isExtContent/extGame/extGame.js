@@ -1,4 +1,5 @@
 import { lib, game, ui, get, ai, _status } from "../../../../noname.js";
+import { CacheContext } from "../../../../noname/library/cache/cacheContext.js";
 import { Game } from "../../../../noname/game/index.js";
 import { Card, Character, GameEvent, Player, VCard, Content } from '../../../../noname/library/element/index.js';
 import { extLib, extSkillTips, extFunction } from "../main.js";
@@ -22,6 +23,18 @@ class yzlhGame {
     };
     extGameBasicPath() {
         return lib.init.getCurrentFileLocation(import.meta.url);
+    };
+    #getPosition(arg){
+        let position = `h`;
+        if(arg && typeof arg === 'string' && arg.length) {
+            let form = ``;
+            const positions = ['h', 'e', 's', 'j', 'x'];
+            for(const item of positions){
+                if(arg.includes(item)) form += item;
+            }
+            if(form.length) position = form;
+        }
+        return position;
     };
     /**
      * 添加扩展包
@@ -554,18 +567,6 @@ class yzlhGame {
             extGame.yzlhKeepUIControls();
         }, [bool, event, player, allSkills], extLib, extFunction, extGame, lib, game, ui, get, ai, _status);
         return player;
-    };
-    #getPosition(arg){
-        let position = `h`;
-        if(arg && typeof arg === 'string' && arg.length) {
-            let form = ``;
-            const positions = ['h', 'e', 's', 'j', 'x'];
-            for(const item of positions){
-                if(arg.includes(item)) form += item;
-            }
-            if(form.length) position = form;
-        }
-        return position;
     };
     /**
      * 检查谋个技能是否是技能
@@ -1736,7 +1737,7 @@ class yzlhGame {
         if(card2 === undefined) return 0;
         const usable = player.getCardUsable(card2);
         const cardUsableTarget = (() => {//是否不考虑次数限制
-            if(get.name(card2, player) === 'sha' && this.#checkPlayerHasZhuge(player)) return true;
+            if(get.name(card2, player) === 'sha' && extGame.checkPlayerHasZhuge(player)) return true;
             if(usable === Infinity) return true;
             return game.hasPlayer2((target)=> game.checkMod(card2, player, target, false, "cardUsableTarget", player), true);
         })();
@@ -1767,8 +1768,7 @@ class yzlhGame {
                 const getCards = arg.filter(card => {
                     if(typeof card !== 'object' || card === null) return false;
                     if(get.itemtype(card) === 'card') return true;
-                    if(!('name' in card) || typeof card.name !== 'string' || !lib.card[card.name]) return false;
-                    return true;  
+                    return 'name' in card && typeof card.name === 'string' && lib.card[card.name];  
                 });
                 if(getCards.length) cards = getCards;
             }
@@ -1788,6 +1788,11 @@ class yzlhGame {
         return usableMap;
     };
 };
+CacheContext.inject(yzlhGame.prototype, [
+    "yzlhcanUseCard","checkPlayerHasZhuge","yzlhCardUsable",
+    "checkCardHasSha","checkCardHasThunder","checkCardHasFire",
+    "checkIsDiyTagSkill",
+]);
 extFunction.bindClassToPrototype(yzlhGame, Game.prototype, 'game');
 let extGame = new yzlhGame();
 lib.arenaReady.push(() => {

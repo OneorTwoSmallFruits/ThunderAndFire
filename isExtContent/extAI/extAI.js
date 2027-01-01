@@ -1,4 +1,5 @@
 import { lib, game, ui, get, ai, _status } from "../../../../noname.js";
+import { CacheContext } from "../../../../noname/library/cache/cacheContext.js";
 import { Card, Character, GameEvent, Player, VCard, Content } from '../../../../noname/library/element/index.js';
 import { extLib, extFunction, extGame, extGet, extSkin} from "../main.js";
 class yzlhAI {
@@ -107,7 +108,7 @@ class yzlhAI {
         if(!target || get.itemtype(target) !== "player") return [];
         return this.#getHasAllCards(target, position, hasViewAs, (card, player) => {
             return player.canSaveCard(card, player);
-        });
+        }).slice();
     };
     /**
      * 获得玩家自身区域内可大概率自保的卡牌
@@ -132,14 +133,14 @@ class yzlhAI {
         return this.#getHasAllCards(target, position, hasViewAs, (card, player) => {
             if(player.canSaveCard(card, player)) return true;
             return ["TAF_leishan", "TAF_huoshan", "TAF_bingshan", "caochuan"].includes(get.name(card, player));
-        });
+        }).slice();
     };
     /**
      * 获取玩家自身判定区的含有判定函数的卡牌(一般指的是延时锦囊牌)
      * @param {Player} target - 目标玩家，默认为当前玩家
      * @returns {Card[]} 
      * @example
-     * game.me.getJudgeCards(game.me.next)
+     * game.me.getJudgeCards()
      * extAI.getJudgeCards(game.me)
      */
     getJudgeCards(target) {
@@ -154,7 +155,7 @@ class yzlhAI {
                 JudgeCards.push(card);
             }
         }
-        return JudgeCards;
+        return JudgeCards.slice();
     };
     /**
      * 获取玩家自身判定区的含有判定函数的卡牌中，对于自身角度来讲收益为负的卡牌。
@@ -170,36 +171,90 @@ class yzlhAI {
         if(get.itemtype(player) !== "player") return [];
         const cards = player.getJudgeCards();
         if(!cards || cards.length === 0) return [];
-        return cards.filter(card => get.effect(player, card, player, player) <= 0);
+        return cards.filter(card => get.effect(player, card, player, player) <= 0).slice();
     };
     /**
-     * 对目标玩家区域内所有可用卡牌进行排序(收益或价值从低到高) - 加入布尔值反向排序
-     * @param  {...(string | Player | boolean | (card:Card, player:Player) => boolean)} args 
-     * @returns {Card[]}
-     * @example
-     * game.me.yzlhSortCards(`hs`,true)//布尔值代表是否反向排序  为什么计算19张牌就卡一会儿呢
-     * extAI.yzlhSortCards(game.me,`hs`, true)
+     * 粗略判断卡牌价值
+     * @param {Card |VCard} card 
+     * @param {Player} target 
+     * @returns {boolean}
+     */
+    #yzlhIsValueCard(card, target){
+        let player = this.player;
+        if(target && get.itemtype(target) === 'player') player = target;
+        if(!player || get.itemtype(player) !== 'player') return false;
+        switch(get.name(card, player)) {
+            case "TAF_leishan":
+            case "TAF_huoshan":
+            case "TAF_bingshan":
+            case "caochuan":
+            case "shan":
+                return extGet.yzlhCardIndex(card, `hs`, player) <= 0;
+            default:
+                const inPhase = player.isPhaseUsing();
+                if(!inPhase) {
+                    return game.hasPlayer2( t => player.getTargetIsFriend(t) && player.canSaveCard(card, t));
+                } else {
+                    return game.hasPlayer2( t => {
+                        const isFriend = player.getTargetIsFriend(t);
+                        if(isFriend) {
+                            if(player.canSaveCard(card, t)) return true;
+                            if(get.tag(card, `draw`) && extGame.yzlhcanUseCard(card, player, t)) return true;
+                            return extAI.getJudgeCards(t).length && [`gain`,`discard`].some(tag => get.tag(card, tag) && extGame.yzlhcanUseCard(card, player, t));
+                        } else {
+                            return [`gain`,`discard`].some(tag => get.tag(card, tag) && extGame.yzlhcanUseCard(card, player, t));
+                        }
+                    });
+                }
+        }
+    };
+    /**
+     * 粗略判断卡牌价值
+     * @param {Card |VCard} card 
+     * @param {Player} target 
+     * @returns {boolean}
+     * @example 
+     * game.me.yzlhIsValueCard({name: `TAF_leishan`});
+     * game.me.yzlhIsValueCard({name: `shan`});
+     * game.me.yzlhIsValueCard(game.me.getCards(`h`)[0]);
+     * extAI.yzlhIsValueCard({name: `sha`}, game.me);
+     */
+    yzlhIsValueCard(card, target){
+        return this.#yzlhIsValueCard(card, target);
+    };
+    /**
+     * 对目标玩家区域内所有可用卡牌进行排序(收益或价值从高到低) - 加入布尔值反向排序
+     * @param  {...(string | Player | boolean | Card[] | VCard[])} args 
+     * @returns {Card[] | VCard[]}
+     * @example 
+     * game.me.yzlhSortCards(`hs`)
+     * extAI.yzlhSortCards(game.me, `hs`)
      */
     yzlhSortCards(...args){
         const player = this.player;
-        let target = player, position = `h`, filter = null, isReverse = false;
+        let target = player, position = `h`, cards = [], isReverse = false;
         for(const arg of args) {
             if(get.itemtype(arg) === "player") {
                 target = arg;
             } else if(typeof arg === 'string') {
                 position = this.#getPosition(arg);
-            } else if(typeof arg === 'function') {
-                filter = arg;
             } else if(typeof arg === 'boolean') {
                 isReverse = arg;
+            } else if(Array.isArray(arg)) {
+                const getCards = arg.filter(card => {
+                    if(typeof card !== 'object' || card === null) return false;
+                    if(get.itemtype(card) === 'card') return true;
+                    return 'name' in card && typeof card.name === 'string' && lib.card[card.name];  
+                });
+                if(getCards.length) cards = getCards;
             }
         }
-        if(!target || get.itemtype(target) !== "player") return [];
-        const cards = target.getCards(position, card => {
-            if(filter) return filter(card, target);
-            return true;
-        }).sort((a,b)=> extGet.olValue(a,target) - extGet.olValue(b,target));
-        return isReverse ? cards.reverse() : cards;
+        if(!target || get.itemtype(target) !== 'player') return [];
+        if(!cards.length) cards = target.getCards(position);
+        if(!cards.length) return [];
+        return cards.slice().sort((a,b)=> {
+            return !isReverse ? extGet.olValue(a,target) - extGet.olValue(b,target) : extGet.olValue(b,target) - extGet.olValue(a,target);
+        });
     };
     /**
      * 银竹离火AI选择卡牌的辅助函数
@@ -208,9 +263,8 @@ class yzlhAI {
      * @param  {...(string | Player | boolean | (card:Card, player:Player) => boolean)} args 
      * @returns {Card[]}
      * @example 
-     * const cards = game.me.yzlhAIchooseCards(2, false, `hs`, game.me.next);
-     * game.me.yzlhAIchooseCards()
-     * game.me.yzlhAIchooseCards(3)
+     * game.me.yzlhAIchooseCards(3, true, `hs`);
+     * extAI.yzlhAIchooseCards(3, true, game.me, `hs`);
      */
     yzlhAIchooseCards(num = 1, forced = false, ...args){
         let chooseCards = [];
@@ -218,29 +272,28 @@ class yzlhAI {
         if(typeof num === 'number') chooseNum = Math.max(0, Math.round(num));
         if(chooseNum <= 0) return chooseCards;
         const player = this.player;
-        let target = player, position = `h`, filter = null, isReverse = false;
+        let target = player, position = `h`, cards = [], isReverse = false;
         for(const arg of args) {
             if(get.itemtype(arg) === "player") {
                 target = arg;
             } else if(typeof arg === 'string') {
                 position = this.#getPosition(arg);
-            } else if(typeof arg === 'function') {
-                filter = arg;
             } else if(typeof arg === 'boolean') {
                 isReverse = arg;
+            } else if(Array.isArray(arg)) {
+                const getCards = arg.filter(card => {
+                    if(typeof card !== 'object' || card === null) return false;
+                    if(get.itemtype(card) === 'card') return true;
+                    return 'name' in card && typeof card.name === 'string' && lib.card[card.name];  
+                });
+                if(getCards.length) cards = getCards;
             }
         }
         if(!target || get.itemtype(target) !== "player") return chooseCards;
-        const cards = this.yzlhSortCards(target, position, filter, isReverse);
-        if(!cards.length || chooseNum > cards.length) return chooseCards;
-        const filterCard = (card) =>{
-            if(target.isHealthy()) return true;
-            if(get.tag(card, "save") && get.tag(card, "save") >= 1) return !target.canSaveCard(card, target);
-            return !["TAF_leishan", "TAF_huoshan", "TAF_bingshan", "caochuan"].includes(get.name(card, target));
-        };
-        for(const card of cards) {
-            if(chooseCards.length >= chooseNum) break;
-            if(!filterCard(card)) continue;
+        const sortedCards = this.yzlhSortCards(target, position, isReverse, cards);
+        if(!sortedCards.length || chooseNum > sortedCards.length) return chooseCards;
+        for(const card of sortedCards) {
+            if(extAI.yzlhIsValueCard(card, target)) continue;
             chooseCards.push(card);
             if(chooseCards.length >= chooseNum) break;
         }
@@ -332,8 +385,8 @@ class yzlhAI {
             if(target.getTargetIsFriend(o)) friends.push(o);
             else enemies.push(o);
         }
-        result.friends = !isReverse ? friends.sort(this.#yzlhSortPlayers) : friends.sort(this.#yzlhSortPlayers).reverse();
-        result.enemies = !isReverse ? enemies.sort(this.#yzlhSortPlayers) : enemies.sort(this.#yzlhSortPlayers).reverse();
+        result.friends = (!isReverse ? friends.sort(this.#yzlhSortPlayers) : friends.sort(this.#yzlhSortPlayers).reverse()).slice();
+        result.enemies = (!isReverse ? enemies.sort(this.#yzlhSortPlayers) : enemies.sort(this.#yzlhSortPlayers).reverse()).slice();
         return result;
     };
     /**
@@ -421,7 +474,7 @@ class yzlhAI {
             });
             badJudges = badJudges.concat(judges);
         }
-        return badJudges;
+        return badJudges.slice();
     };
     /**
      * 用于观星类AI改判函数
@@ -1106,6 +1159,15 @@ class yzlhAI {
         return extGet.hasPhase(findPhase);
     };
 };
+CacheContext.inject(yzlhAI.prototype, [
+    "getCanSaveCards", "getCanAliveCards",
+    "getJudgeCards", "getbadJudgeCards", "getbadJudges",
+    "yzlhIsValueCard","yzlhSortCards", "yzlhAIchooseCards",
+    "getTargetIsFriend", "getTargetIsEnemy",
+    "sortPlayers",
+    "getAliveNum", "getAliveBool",
+
+]);
 let extAI = new yzlhAI();
 extFunction.bindClassToPrototype(yzlhAI, lib.element.Player.prototype, 'player');
 export {

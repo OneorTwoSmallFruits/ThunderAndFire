@@ -24,6 +24,18 @@ class yzlhPlayer {
     extPlayerBasicPath() {
         return lib.init.getCurrentFileLocation(import.meta.url);
     };
+    #getPosition(arg){
+        let position = `h`;
+        if(arg && typeof arg === 'string' && arg.length) {
+            let form = ``;
+            const positions = ['h', 'e', 's', 'j', 'x'];
+            for(const item of positions){
+                if(arg.includes(item)) form += item;
+            }
+            if(form.length) position = form;
+        }
+        return position;
+    };
     //-----------------------------分界线：以下是本扩展技能相关的设定--------------------//
     addTAFextArgs() {
         const player = this.player;

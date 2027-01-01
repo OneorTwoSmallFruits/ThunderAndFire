@@ -56,6 +56,18 @@ class yzlhGet {
     extGetBasicPath() {
         return lib.init.getCurrentFileLocation(import.meta.url);
     };
+    #getPosition(arg){
+        let position = `h`;
+        if(arg && typeof arg === 'string' && arg.length) {
+            let form = ``;
+            const positions = ['h', 'e', 's', 'j', 'x'];
+            for(const item of positions){
+                if(arg.includes(item)) form += item;
+            }
+            if(form.length) position = form;
+        }
+        return position;
+    };
     /**
      * 
      * @param {string} name 
@@ -1981,36 +1993,59 @@ class yzlhGet {
         return viewAs;
     };
     /**
-     * 获取卡牌索引
-     * @param {string} name2 
-     * @param {string} position 
-     * @param {Player} player
-     * @param {Card|VCard} card 
-     * @param {Card[]} cards 
-     * @param {number} max 
+     * 获取卡牌索引或判断是否有对应牌名
+     * @param {Card|VCard|string} card 
+     * @param {...(Player|string|number)} args 
      */
-    #yzlhCardIndex(name2, position = `hs`, player, card, max = 1) {
+    #yzlhCardIndex(card, ...args) {
         let count = 0;
-        for (let item of player.iterableGetCards(position)) {
+        let player, position = `h`, max = 1;
+        for(const arg of args) {
+            if(get.itemtype(arg) === `player`) {
+                player = arg;
+            } else if(get.itemtype(arg) === `string`) {
+                position = this.#getPosition(arg);
+            } else if(typeof arg === 'number') {
+                max = arg;
+            }
+        }
+        if(!player || get.itemtype(player) !== `player`) return -1;
+        card = extGame.creatAutoViewAs(card, player);
+        if(!card) return -1;
+        const name2 = card.name;
+        const cards = card.cards || [];
+        const list = game.callFuncUseStepCache(
+            "extGet.yzlhCardList",
+            (p, pos, nm) => Array.from(p.iterableGetCards(pos)).filter(it => get.name(it, p) === nm),
+            [player, position, name2]
+        );
+        for (let item of list) {
             const name = get.name(item, player);
             if (name === name2) {
-                if (card && typeof card === "object" && card !== null) {
-                    if(get.itemtype(card) === "card") {
-                        if(item === card) return count;
-                    } else {
-                        const cards = card.cards || [];
-                        for(const c of cards) {
-                            if(c === item) return count;
-                        }
-                    }
+                if (cards.length) {
+                    if (cards.includes(item)) return count;
+                    count++;
+                    continue;
                 }
                 count++;
                 if (count >= max) {
-                    return count;
+                    return count - 1;
                 }
             }
         }
         return -1;
+    };
+    /**
+     * 获取卡牌索引
+     * @param {Card|VCard|string} card 
+     * @param {...(Player|string|number)} args 
+     * @example
+     * get.yzlhCardIndex(`sha`, game.me, 1);
+     * get.yzlhCardIndex(game.me.getCards(`h`)[1], game.me, 5);
+     * get.yzlhCardIndex('sha', player, N) !== -1//玩家至少有N张杀
+     */
+    yzlhCardIndex(card, ...args) {
+        return this.#yzlhCardIndex(card, ...args);
     };
     /**
      * @param {string|Card|VCard} item 
@@ -2038,7 +2073,6 @@ class yzlhGet {
      * get.order({name:'TAF_wuleijue'},game.me)
      */
     olOrder(item, player = get.player() || game.me){
-        let cache = CacheContext.requireCacheContext();
         let order = -1;
         const card = this.#originalItem(item, player);
         if(!card) return order;
@@ -2053,8 +2087,7 @@ class yzlhGet {
         if (typeof order == "function") {
             num = order(card, player);
         }
-        if(typeof num === 'number') return num;
-        return -1;
+        return typeof num === 'number' ? num : -1;
     };
     #olValue(item, player = get.player() || game.me, method){
         let result = 0;
@@ -2073,9 +2106,8 @@ class yzlhGet {
         else if (ai.basic && ai.basic.value) value = ai.basic.value;
         if (value == void 0) return result;
         if (typeof value == `number`) return value;
-        const name = isCard ? card.name : card;
         const sCard = isCard ? (card.cards || []).length ? card.cards[0] : card : card;
-        const index = isCard ? this.#yzlhCardIndex(name, `hs`, player, sCard, 5) : 0;
+        const index = extGet.yzlhCardIndex(item, player, `hs`, 5);
         if (typeof value == "function") {
             result = value(sCard, player, index, method);
         } else if (Array.isArray(value)) {
@@ -2105,8 +2137,7 @@ class yzlhGet {
                 return card[`_modUseful`]();
             }
         }
-        const name = isCard ? card.name : card;
-        const index = isCard ? this.#yzlhCardIndex(name, `h`, player, sCard, player.countCards(`h`)) : 0;
+        const index = extGet.yzlhCardIndex(item, player, `h`, player.countCards(`h`));
         const info = get.info(card);
         if(!info || typeof info !== 'object' || info === null) return result;
         const ai = info.ai;
@@ -2147,12 +2178,12 @@ class yzlhGet {
      * 
      */
     olValue(item, player = get.player() || game.me, method){
-        if (_status.event && _status.event.useCache) {
+        const event = get.event() || {};
+        if(get.itemtype(event) === 'event' && event.useCache) {
             return game.callFuncUseStepCache("extGet.olValue", this.#olValue.bind(this), [item, player, method]);
         }
         return this.#olValue(item, player, method);
     };
-
     /**
      * 获取卡牌的原始保留价值
      * @param {string|Card|VCard} item 
@@ -2166,8 +2197,9 @@ class yzlhGet {
      * get.useful(game.me.getCards('hs')[1],game.me)
      * get.useful({name:'TAF_daozhuanqiankun'},game.me)
      */
-    olUseful(item, player){
-        if (_status.event && _status.event.useCache) {
+    olUseful(item, player = get.player() || game.me){
+        const event = get.event() || {};
+        if(get.itemtype(event) === 'event' && event.useCache) {
             return game.callFuncUseStepCache("extGet.olUseful", this.#olUseful.bind(this), [item, player]);
         }
         return this.#olUseful(item, player);
@@ -2399,13 +2431,7 @@ class yzlhGet {
             } else if(get.itemtype(arg) === "players") {
                 players.push(...arg);
             } else if(typeof arg === 'string') {
-                const list = ['h','e','s','j','x'];
-                const newlist = [...new Set(arg.split(''))];
-                let str = '';
-                for(const item of list) {
-                    if(newlist.includes(item)) str += item;
-                }
-                if(str.length) from = str;
+                from = this.#getPosition(arg);
             }
         }
         return [...new Set(players)].map(player => {
@@ -2512,6 +2538,15 @@ class yzlhGet {
         });
     };
 };
+CacheContext.inject(yzlhGet.prototype, [
+    "yzlhCardIndex",
+    "olValue", "olUseful", "olOrder",
+    "nowPhase", "hasPhase",
+    "yzlhCardTag", "cardSelect",
+    "sznLingyuNum", "sznLingyuTargets", "sznLingyuPlayers",
+    "shaInfoCards", "diyTagSkillTag",
+    "maxMagatama‌s", "magatamas‌", "damagedMagatama‌s"
+]);
 extFunction.bindClassToPrototype(yzlhGet, Get.prototype, 'get');
 let extGet = new yzlhGet();
 lib.arenaReady.push(() => {//缓存

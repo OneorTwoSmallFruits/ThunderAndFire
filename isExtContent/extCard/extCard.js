@@ -12,6 +12,18 @@ class yzlhCard {
     extCardBasicPath() {
         return lib.init.getCurrentFileLocation(import.meta.url);
     };
+    #getPosition(arg){
+        let position = `h`;
+        if(arg && typeof arg === 'string' && arg.length) {
+            let form = ``;
+            const positions = ['h', 'e', 's', 'j', 'x'];
+            for(const item of positions){
+                if(arg.includes(item)) form += item;
+            }
+            if(form.length) position = form;
+        }
+        return position;
+    };
     /**
      * 返回一张牌的是否是翻面状态
      */
