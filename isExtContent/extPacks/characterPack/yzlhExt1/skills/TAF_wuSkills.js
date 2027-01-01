@@ -844,7 +844,7 @@ export const TAF_wuSkills = {
                         const values = [];
                         const sortedCards = cards.sort((a,b) => get.value(a,player) - get.value(b,player));
                         for(const card of sortedCards) {
-                            if(player.canSaveCard(card, player)) continue;
+                            if(extAI.yzlhIsValueCard(card, player)) continue;
                             values.push(card);
                             break;
                         }

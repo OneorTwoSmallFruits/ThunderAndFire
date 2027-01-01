@@ -1414,14 +1414,11 @@ export const TAF_weiSkills = {
                 /** @param {Player} target */
                 const sortCards = (target) => {
                     const canRecasts = target.getCards('he', card => target.canRecast(card));
-                    return [...new Set(canRecasts)].sort((a,b)=>{
-                        if(target.isPhaseUsing()) return target.getUseValue(a) - target.getUseValue(b);
-                        return get.value(a,target) - get.value(b,target);
-                    });
+                    return [...new Set(canRecasts)].sort((a,b)=> get.value(a,target) - get.value(b,target));
                 };
                 const myCards = sortCards(player);
                 for(const card of myCards) {
-                    if(player.isDamaged() && player.canSaveCard(card, player) && get.tag(card, 'recover') && get.tag(card, 'recover') >= 1) continue;
+                    if(extAI.yzlhIsValueCard(card, player)) continue;
                     const suit = get.suit(card, false);
                     let arr = myCardsBySuit.get(suit);
                     if(!arr) {
@@ -1436,7 +1433,7 @@ export const TAF_weiSkills = {
                     if(!isFriend) return cards;
                     const values = [];
                     for(const card of cards) {
-                        if(target.isDamaged() && target.canSaveCard(card, target) && get.tag(card, 'recover') && get.tag(card, 'recover') >= 1) continue;
+                        if(extAI.yzlhIsValueCard(card, target)) continue;
                         values.push(card);
                     }
                     return values
@@ -1530,7 +1527,6 @@ export const TAF_weiSkills = {
                     player.when({global:['phaseAfter']}).assign({ firstDo: true }).filter((event2, player2, name2) => {
                         return true;
                     }).step(async (event2, trigger2, player2) => {
-                        debugger
                         player2.storage[`thunderqizhi_sameSuit`] = false;
                     });
                 }

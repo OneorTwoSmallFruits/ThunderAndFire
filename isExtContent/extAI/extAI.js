@@ -183,6 +183,7 @@ class yzlhAI {
         let player = this.player;
         if(target && get.itemtype(target) === 'player') player = target;
         if(!player || get.itemtype(player) !== 'player') return false;
+        const inPhase = player.isPhaseUsing();
         switch(get.name(card, player)) {
             case "TAF_leishan":
             case "TAF_huoshan":
@@ -190,8 +191,9 @@ class yzlhAI {
             case "caochuan":
             case "shan":
                 return extGet.yzlhCardIndex(card, `hs`, player) <= 0;
+            case "sha":
+                return inPhase && game.hasPlayer2( t => !player.getTargetIsFriend(t) && player.canSaveCard(card, t)) && extGet.yzlhCardIndex(card, `hs`, player) <= 0;
             default:
-                const inPhase = player.isPhaseUsing();
                 if(!inPhase) {
                     return game.hasPlayer2( t => player.getTargetIsFriend(t) && player.canSaveCard(card, t));
                 } else {
@@ -233,6 +235,7 @@ class yzlhAI {
     yzlhSortCards(...args){
         const player = this.player;
         let target = player, position = `h`, cards = [], isReverse = false;
+        let hasCards = false;
         for(const arg of args) {
             if(get.itemtype(arg) === "player") {
                 target = arg;
@@ -241,6 +244,7 @@ class yzlhAI {
             } else if(typeof arg === 'boolean') {
                 isReverse = arg;
             } else if(Array.isArray(arg)) {
+                hasCards = true;
                 const getCards = arg.filter(card => {
                     if(typeof card !== 'object' || card === null) return false;
                     if(get.itemtype(card) === 'card') return true;
@@ -250,10 +254,11 @@ class yzlhAI {
             }
         }
         if(!target || get.itemtype(target) !== 'player') return [];
+        if(hasCards && !cards.length) return [];
         if(!cards.length) cards = target.getCards(position);
         if(!cards.length) return [];
         return cards.slice().sort((a,b)=> {
-            return !isReverse ? extGet.olValue(a,target) - extGet.olValue(b,target) : extGet.olValue(b,target) - extGet.olValue(a,target);
+            return !isReverse ? get.value(a,target) - get.value(b,target) : get.value(b,target) - get.value(a,target);
         });
     };
     /**
@@ -273,6 +278,7 @@ class yzlhAI {
         if(chooseNum <= 0) return chooseCards;
         const player = this.player;
         let target = player, position = `h`, cards = [], isReverse = false;
+        let hasCards = false;
         for(const arg of args) {
             if(get.itemtype(arg) === "player") {
                 target = arg;
@@ -281,6 +287,7 @@ class yzlhAI {
             } else if(typeof arg === 'boolean') {
                 isReverse = arg;
             } else if(Array.isArray(arg)) {
+                hasCards = true;
                 const getCards = arg.filter(card => {
                     if(typeof card !== 'object' || card === null) return false;
                     if(get.itemtype(card) === 'card') return true;
@@ -290,6 +297,9 @@ class yzlhAI {
             }
         }
         if(!target || get.itemtype(target) !== "player") return chooseCards;
+        if(hasCards && !cards.length) return chooseCards;
+        if(!cards.length) cards = target.getCards(position);
+        if(!cards.length) return chooseCards;
         const sortedCards = this.yzlhSortCards(target, position, isReverse, cards);
         if(!sortedCards.length || chooseNum > sortedCards.length) return chooseCards;
         for(const card of sortedCards) {
@@ -304,7 +314,7 @@ class yzlhAI {
                 return chooseCards;
             } else {
                 const addNum = chooseNum - chooseCards.length;
-                const otherCards = cards.filter(card => !chooseCards.includes(card));
+                const otherCards = sortedCards.filter(card => !chooseCards.includes(card));
                 const addCards = otherCards.slice(0, addNum)
                 return chooseCards.concat(addCards);
             }

@@ -2157,7 +2157,7 @@ export const TAF_MoonAndStarsSkills = {
                                         const valueCards = canRecastcards.filter(card => card.hasGaintag(tag));
                                         if(valueCards.length) {
                                             for(const card of valueCards) {
-                                                if(player.isDamaged() && player.canSaveCard(card, player) && get.tag(card, 'recover') && get.tag(card, 'recover') >= 1) continue;
+                                                if(player.isDamaged() && player.canSaveCard(card, player)) continue;
                                                 getCard = card;
                                                 break;
                                             }
@@ -2177,20 +2177,15 @@ export const TAF_MoonAndStarsSkills = {
                                                 others.push(card);
                                             }
                                         }
-                                        const sortOthers = others.sort((a, b) => get.value(a, player) - get.value(b, player));
+                                        const sortOthers = extAI.yzlhSortCards(player, others);
                                         const sortEd = tagCards.concat(sortOthers);
                                         for(const card of sortEd) {
-                                            if(player.isDamaged() && player.canSaveCard(card, player) && get.tag(card, 'recover') && get.tag(card, 'recover') >= 1) continue;
+                                            if(extAI.yzlhIsValueCard(card, player)) continue;
                                             return [card];
                                         }
                                         return [sortEd[0]];
                                     } else {
-                                        const sortEd = canRecastcards.sort((a, b) => get.value(a, player) - get.value(b, player));
-                                        for(const card of sortEd) {
-                                            if(player.isDamaged() && player.canSaveCard(card, player) && get.tag(card, 'recover') && get.tag(card, 'recover') >= 1) continue;
-                                            return [card];
-                                        }
-                                        return [sortEd[0]];
+                                        return extAI.yzlhAIchooseCards(1, true, player, canRecastcards);
                                     }
                                 }
                             };
