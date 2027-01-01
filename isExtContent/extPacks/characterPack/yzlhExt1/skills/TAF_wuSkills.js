@@ -652,12 +652,18 @@ export const TAF_wuSkills = {
                     if(!(item in player.storage) || typeof player.storage[item] !== "number") player.storage[item] = 0;
                 }
                 player.storage[`waterjunlve_used`]++;
-                if(player.storage[`waterjunlve_used`] % 2 == 0) {
+                if(player.storage[`waterjunlve_used`] % 2 == 0) {//每两次前进一格，最后循环
                     player.storage[`waterjunlve`]++;
+                    if(player.storage[`waterjunlve`] >=2) {
+                        player.changeSkins(1);
+                    } else {
+                        player.changeSkins(0);
+                    }
+                    if(player.storage[`waterjunlve`] >= 4) {
+                        for(const item of keys) player.storage[item] = 0;
+                    }
                 }
-                for(const item of keys) {
-                    if(player.storage[item] >= 4) player.storage[item] = 0;
-                }
+
             }
         },
         ai:{
@@ -944,12 +950,6 @@ export const TAF_wuSkills = {
         enable: "phaseUse",
         zhuanhuanji:(player, skill) => {
             player.storage[skill] = !player.storage[skill];
-            const bool = player.storage[skill];
-            if(!bool) {
-                player.changeSkins(0);
-            } else {
-                player.changeSkins(1);
-            }
         },
         locked:false,
         filter:(event, player) => {
