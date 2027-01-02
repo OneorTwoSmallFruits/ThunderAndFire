@@ -8,7 +8,7 @@ import { Card, Character, GameEvent, Player, VCard, Content } from '../../../../
 import createMenu from "./settings/createMenu.js";
 import skills from "./settings/skill.js";
 import ruleSkills from "./settings/ruleSkill.js";
-import { createSkillTag, extSkillTag } from "./settings/createSkillTag/createSkillTag.js";
+import { extSkillTag } from "./settings/createSkillTag/createSkillTag.js";
 import { translate, dynamicTranslate } from "./settings/translate.js";
 import NewProxy from "./settings/NewProxy.js";
 import { yzlhSkillTips, extSkillTips } from "./settings/yzlhSkillTips/yzlhSkillTips.js";
@@ -331,7 +331,7 @@ class yzlhLib {
             }
         });
     };
-    #extSkillTag = new createSkillTag();
+    #extSkillTag = extSkillTag;
     #yzlhSkillTips = new yzlhSkillTips();
     get getYzlhSkillTips() {
         return this.#yzlhSkillTips;
